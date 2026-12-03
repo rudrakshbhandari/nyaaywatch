@@ -86,4 +86,15 @@ describe("Supreme Court NJDG extraction", () => {
   it("keeps the source-date contract explicit when the page lacks a defensible source snapshot timestamp", () => {
     expect(extractSupremeCourtSourceSnapshotAt(BASE_SUPREME_COURT_HTML)).toBeNull();
   });
+
+  it("extracts the current pending labels with colons and unregistered listed matters", () => {
+    const bundle = buildSupremeCourtCaptureBundle();
+    bundle.homePage.html = bundle.homePage.html
+      .replaceAll("Registered Cases", "Registered Cases :")
+      .replaceAll("Unregistered Cases", "Unregistered Listed Matters :");
+    const extracted = extractSupremeCourtCaptureBundle(bundle);
+    expect(extracted.pendingCivil).toEqual({ registeredCases: 54949, unregisteredCases: 17934, totalCases: 72883 });
+    expect(extracted.pendingCriminal).toEqual({ registeredCases: 15402, unregisteredCases: 3960, totalCases: 19362 });
+    expect(extracted.pendingUnregisteredCases).toBe(21894);
+  });
 });

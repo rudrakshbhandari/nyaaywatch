@@ -167,6 +167,11 @@ Do not treat the following as pilot requirements:
 ### 1. Registered / Unregistered Semantics
 
 Supreme Court NJDG explicitly distinguishes registered and unregistered pending matters.
+On 3 December 2026 the dashboard labelled the latter “Unregistered Listed
+Matters”; the extractor accepts that label and the earlier “Unregistered
+Cases” label. The source's displayed civil and criminal breakdowns summed to
+their respective pending totals at that observation. The label change alone
+does not establish whether the source's underlying definition changed.
 
 Rule:
 

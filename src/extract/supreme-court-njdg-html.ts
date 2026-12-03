@@ -39,10 +39,10 @@ export function extractSupremeCourtCaptureBundle(bundle: SupremeCourtCaptureBund
   const parsedBundle = SupremeCourtCaptureBundleSchema.parse(bundle);
   const html = parsedBundle.homePage.html;
   const collapsed = collapseWhitespace(stripTags(html));
-  const registeredValues = [...collapsed.matchAll(/\bRegistered Cases\b\s*([\d,]+)/gi)].map((match) =>
+  const registeredValues = [...collapsed.matchAll(/\bRegistered Cases\b\s*:?\s*([\d,]+)/gi)].map((match) =>
     parseIndianNumber(match[1] ?? ""),
   );
-  const unregisteredValues = [...collapsed.matchAll(/\bUnregistered Cases\b\s*([\d,]+)/gi)].map((match) =>
+  const unregisteredValues = [...collapsed.matchAll(/\bUnregistered (?:Cases|Listed Matters)\b\s*:?\s*([\d,]+)/gi)].map((match) =>
     parseIndianNumber(match[1] ?? ""),
   );
 
