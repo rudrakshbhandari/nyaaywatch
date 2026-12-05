@@ -87,14 +87,52 @@ describe("Supreme Court NJDG extraction", () => {
     expect(extractSupremeCourtSourceSnapshotAt(BASE_SUPREME_COURT_HTML)).toBeNull();
   });
 
-  it("extracts the current pending labels with colons and unregistered listed matters", () => {
-    const bundle = buildSupremeCourtCaptureBundle();
-    bundle.homePage.html = bundle.homePage.html
-      .replaceAll("Registered Cases", "Registered Cases :")
-      .replaceAll("Unregistered Cases", "Unregistered Listed Matters :");
-    const extracted = extractSupremeCourtCaptureBundle(bundle);
-    expect(extracted.pendingCivil).toEqual({ registeredCases: 54949, unregisteredCases: 17934, totalCases: 72883 });
-    expect(extracted.pendingCriminal).toEqual({ registeredCases: 15402, unregisteredCases: 3960, totalCases: 19362 });
+  const currentCards = BASE_SUPREME_COURT_HTML
+    .replaceAll(">Registered Cases<", ">Registered Cases :<")
+    .replaceAll(">Unregistered Cases<", ">Unregistered Listed\n Matters :<")
+    .replace(">17934<", ">10,611<")
+    .replace(">3960<", ">1,988<")
+    .replace(">21894<", ">12,599<")
+    .replace(">54949<", ">56,100<")
+    .replace(">15402<", ">18,506<")
+    .replace(">70351<", ">74,606<")
+    .replace("72883", "66,711")
+    .replace("19362", "20,494")
+    .replace("92245", "87,205");
+  const scrutiny = "<b>Note :</b> Under Scrutiny / Defective cases : 11,169 ( Civil 8,721 and Criminal 2,448)";
+
+  it("includes separately displayed scrutiny counts in the historical pending series", () => {
+    const extracted = extractSupremeCourtCaptureBundle(buildSupremeCourtCaptureBundle(undefined, currentCards + scrutiny));
+    expect(extracted.pendingCivil).toEqual({ registeredCases: 56100, unregisteredCases: 19332, totalCases: 75432 });
+    expect(extracted.pendingCriminal).toEqual({ registeredCases: 18506, unregisteredCases: 4436, totalCases: 22942 });
+    expect(extracted.pendingRegisteredCases).toBe(74606);
+    expect(extracted.pendingUnregisteredCases).toBe(23768);
+    expect(extracted.pendingTotalCases).toBe(98374);
+  });
+
+  it("rejects listed-only cards when their scrutiny breakdown is missing", () => {
+    expect(() => extractSupremeCourtCaptureBundle(buildSupremeCourtCaptureBundle(undefined, currentCards)))
+      .toThrow("Could not establish the full Supreme Court NJDG unregistered pending count");
+  });
+
+  it("rejects inconsistent scrutiny totals", () => {
+    const html = currentCards + scrutiny.replace("11,169", "11,170");
+    expect(() => extractSupremeCourtCaptureBundle(buildSupremeCourtCaptureBundle(undefined, html)))
+      .toThrow("Supreme Court NJDG pending counts do not reconcile");
+  });
+
+  it("rejects inconsistent displayed card totals", () => {
+    const html = currentCards.replace("87,205", "87,204") + scrutiny;
+    expect(() => extractSupremeCourtCaptureBundle(buildSupremeCourtCaptureBundle(undefined, html)))
+      .toThrow("Supreme Court NJDG pending counts do not reconcile");
+  });
+
+  it("keeps the old totals when the legacy cards already include scrutiny", () => {
+    const html = BASE_SUPREME_COURT_HTML
+      .replaceAll(">Registered Cases<", ">Registered Cases :<")
+      .replaceAll(">Unregistered Cases<", ">Unregistered Cases :<") + scrutiny;
+    const extracted = extractSupremeCourtCaptureBundle(buildSupremeCourtCaptureBundle(undefined, html));
     expect(extracted.pendingUnregisteredCases).toBe(21894);
+    expect(extracted.pendingTotalCases).toBe(92245);
   });
 });
