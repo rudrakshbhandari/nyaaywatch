@@ -167,6 +167,13 @@ Do not treat the following as pilot requirements:
 ### 1. Registered / Unregistered Semantics
 
 Supreme Court NJDG explicitly distinguishes registered and unregistered pending matters.
+In December 2026 the dashboard changed the cards to “Unregistered Listed
+Matters” and moved the under-scrutiny / defective counts to a separate note.
+The older dashboard included both groups in “Unregistered Cases”. To preserve
+that historical scope, the extractor adds the note’s civil and criminal counts
+to the new cards, after verifying the displayed and separate subtotals. If
+the note is missing or the counts do not reconcile, the capture fails rather
+than publishing a listed-only total under the historical series definition.
 
 Rule:
 
