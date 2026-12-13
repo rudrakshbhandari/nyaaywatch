@@ -130,13 +130,13 @@ jobs:
 
           if (publicSummary) {
             lines.push("## Public Alpha Sweep");
-            lines.push(`- Healthy states: ${publicSummary.healthyStates.length}/${publicSummary.totalStates}`);
-            lines.push(`- Stale states: ${publicSummary.staleStates.length ? publicSummary.staleStates.join(", ") : "none"}`);
+            lines.push(`- Healthy targets: ${publicSummary.healthyTargets.length}/${publicSummary.totalTargets}`);
+            lines.push(`- Stale targets: ${publicSummary.staleTargets.length ? publicSummary.staleTargets.join(", ") : "none"}`);
             lines.push(
-              `- Daily fetch lag states: ${publicSummary.dailyFetchLagStates.length ? publicSummary.dailyFetchLagStates.join(", ") : "none"}`,
+              `- Daily fetch lag targets: ${publicSummary.dailyFetchLagTargets.length ? publicSummary.dailyFetchLagTargets.join(", ") : "none"}`,
             );
             lines.push(
-              `- Verification failures: ${publicSummary.failingStates.length ? publicSummary.failingStates.join(", ") : "none"}`,
+              `- Verification failures: ${publicSummary.failingTargets.length ? publicSummary.failingTargets.join(", ") : "none"}`,
             );
             lines.push("");
           }
