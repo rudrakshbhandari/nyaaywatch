@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type { AlarmNotifier } from "../src/ops/alarm-notifier.js";
 import { runAutoPublish } from "../src/ops/auto-publish-runner.js";
@@ -28,229 +28,150 @@ const baseFetchResult = (qualityState: string, currentPending: number, previousP
 });
 
 describe("runAutoPublish", () => {
-  it("publishes when gate allows and calls operator with the run id", async () => {
+  it("holds a complete candidate for explicit operator review", async () => {
     const notifier = makeNotifier();
-    const runOperator = vi.fn().mockResolvedValue({ ok: true });
 
     const outcome = await runAutoPublish(
       {
-        scopeLabel: "Supreme Court (supreme-court)",
-        selector: { supremeCourt: true },
+        scopeLabel: "Supreme Court",
         fetchResult: baseFetchResult("complete", 10500, 10000),
         pendingField: "pendingTotalCases",
-        note: "daily auto-publish",
       },
-      { runOperator, notifier },
+      { notifier },
     );
 
-    expect(outcome.action).toBe("published");
-    expect(outcome.publishRunId).toBe("run_abc");
-    expect(runOperator).toHaveBeenCalledWith(
-      expect.objectContaining({ command: "publish", targetId: "run_abc", supremeCourt: true }),
-      expect.anything(),
-    );
-    expect(notifier.calls).toHaveLength(0);
+    expect(outcome).toMatchObject({
+      action: "skipped_review",
+      decision: { publish: false, reason: "manual_review_required" },
+    });
+    expect(notifier.calls).toHaveLength(1);
+    expect(notifier.calls[0].subject).toContain("review required");
+    expect(notifier.calls[0].message).toContain("manual_review_required");
   });
 
-  it("notifies and skips publish when delta exceeds threshold", async () => {
+  it("holds first-time publication candidates for explicit operator review", async () => {
     const notifier = makeNotifier();
-    const runOperator = vi.fn();
 
     const outcome = await runAutoPublish(
       {
-        scopeLabel: "State (HP)",
-        selector: { stateCode: "HP" },
-        fetchResult: baseFetchResult("complete", 20000, 10000),
-        pendingField: "pendingCases",
+        scopeLabel: "High Court (delhi)",
+        fetchResult: baseFetchResult("complete", 10500),
+        pendingField: "pendingTotalCases",
       },
-      { runOperator, notifier },
+      { notifier },
     );
 
-    expect(outcome.action).toBe("skipped_review");
-    expect(outcome.decision?.reason).toBe("outlier_pending_delta");
-    expect(runOperator).not.toHaveBeenCalled();
+    expect(outcome).toMatchObject({
+      action: "skipped_review",
+      decision: {
+        publish: false,
+        reason: "manual_review_required",
+        currentPending: 10500,
+      },
+    });
     expect(notifier.calls).toHaveLength(1);
-    expect(notifier.calls[0].subject).toContain("review required");
-    expect(notifier.calls[0].message).toContain("run_abc");
-    expect(notifier.calls[0].message).toContain("outlier_pending_delta");
   });
 
-  it("publishes through an isolated bad published baseline", async () => {
+  it("holds semantic changes even when the pending total is unchanged", async () => {
     const notifier = makeNotifier();
-    const runOperator = vi.fn().mockResolvedValue({ ok: true });
     const fetchResult = {
-      run: { id: "run_pb" },
+      run: { id: "run_compromised" },
       candidate: {
         snapshot: { qualityState: "complete" },
-        stats: { pendingCases: 1027146 },
-        trends: [
-          { pendingCases: 1031353 },
-          { pendingCases: 1031347 },
-          { pendingCases: 1031702 },
-          { pendingCases: 849713 },
-          { pendingCases: 1027146 },
-        ],
+        stats: {
+          pendingCases: 10000,
+          filedLastMonthCases: 9999,
+          clearedLastMonthCases: 1,
+        },
+        districts: [{ districtId: "attacker-choice", districtName: "Attacker Choice" }],
+        trends: [{ pendingCases: 10000 }, { pendingCases: 10000 }],
       },
     };
 
     const outcome = await runAutoPublish(
       {
-        scopeLabel: "State (PB)",
-        selector: { stateCode: "PB" },
+        scopeLabel: "State (HP)",
         fetchResult,
         pendingField: "pendingCases",
       },
-      { runOperator, notifier },
+      { notifier },
     );
 
-    expect(outcome.action).toBe("published");
-    expect(outcome.decision?.previousPending).toBe(1031350);
-    expect(notifier.calls).toHaveLength(0);
+    expect(outcome).toMatchObject({
+      action: "skipped_review",
+      decision: { publish: false, reason: "manual_review_required", deltaFraction: 0 },
+    });
+    expect(notifier.calls[0].message).toContain("Run: run_compromised");
   });
 
-  it("notifies when quality is not complete", async () => {
+  it("retains the outlier reason for operator diagnostics", async () => {
     const notifier = makeNotifier();
-    const runOperator = vi.fn();
 
     const outcome = await runAutoPublish(
       {
         scopeLabel: "State (HP)",
-        selector: { stateCode: "HP" },
+        fetchResult: baseFetchResult("complete", 20000, 10000),
+        pendingField: "pendingCases",
+      },
+      { notifier },
+    );
+
+    expect(outcome.action).toBe("skipped_review");
+    expect(outcome.decision?.reason).toBe("outlier_pending_delta");
+    expect(notifier.calls[0].message).toContain("outlier_pending_delta");
+  });
+
+  it("retains the incomplete-quality reason for operator diagnostics", async () => {
+    const notifier = makeNotifier();
+
+    const outcome = await runAutoPublish(
+      {
+        scopeLabel: "State (HP)",
         fetchResult: baseFetchResult("partial", 10000, 10000),
         pendingField: "pendingCases",
       },
-      { runOperator, notifier },
+      { notifier },
     );
 
     expect(outcome.action).toBe("skipped_review");
     expect(outcome.decision?.reason).toBe("quality_not_complete");
-    expect(runOperator).not.toHaveBeenCalled();
     expect(notifier.calls).toHaveLength(1);
   });
 
   it("reports missing gate inputs when the fetch result lacks a candidate", async () => {
     const notifier = makeNotifier();
-    const runOperator = vi.fn();
 
     const outcome = await runAutoPublish(
       {
         scopeLabel: "State (HP)",
-        selector: { stateCode: "HP" },
         fetchResult: { run: { id: "run_abc" } },
         pendingField: "pendingCases",
       },
-      { runOperator, notifier },
+      { notifier },
     );
 
     expect(outcome.action).toBe("gate_inputs_missing");
-    expect(runOperator).not.toHaveBeenCalled();
     expect(notifier.calls).toHaveLength(0);
   });
 
-  it("prefers previousPendingOverride over the candidate trends baseline", async () => {
+  it("collects held candidates for one caller-owned digest", async () => {
     const notifier = makeNotifier();
-    const runOperator = vi.fn();
+    const reviews: string[] = [];
 
-    // Candidate trends say previous=10000, current=11500 → 15% delta (would pass).
-    // Override forces the gate to compare against 9000 instead → 27.8% delta → blocked.
     const outcome = await runAutoPublish(
       {
-        scopeLabel: "Supreme Court (supreme-court)",
-        selector: { supremeCourt: true },
-        fetchResult: baseFetchResult("complete", 11500, 10000),
-        pendingField: "pendingTotalCases",
-        previousPendingOverride: 9000,
+        scopeLabel: "State (HP)",
+        fetchResult: baseFetchResult("complete", 10500, 10000),
+        pendingField: "pendingCases",
       },
-      { runOperator, notifier },
+      {
+        notifier,
+        onReview: (review) => { reviews.push(review.runId); },
+      },
     );
 
     expect(outcome.action).toBe("skipped_review");
-    expect(outcome.decision?.reason).toBe("outlier_pending_delta");
-    expect(outcome.decision?.previousPending).toBe(9000);
-    expect(runOperator).not.toHaveBeenCalled();
-    expect(notifier.calls).toHaveLength(1);
-  });
-
-  it("ignores a non-finite previousPendingOverride and falls back to candidate trends", async () => {
-    const notifier = makeNotifier();
-    const runOperator = vi.fn().mockResolvedValue({ ok: true });
-
-    const outcome = await runAutoPublish(
-      {
-        scopeLabel: "Supreme Court (supreme-court)",
-        selector: { supremeCourt: true },
-        fetchResult: baseFetchResult("complete", 10500, 10000),
-        pendingField: "pendingTotalCases",
-        previousPendingOverride: Number.NaN,
-      },
-      { runOperator, notifier },
-    );
-
-    expect(outcome.action).toBe("published");
-    expect(outcome.decision?.previousPending).toBe(10000);
-  });
-
-  it("notifies with failure subject when the publish call throws", async () => {
-    const notifier = makeNotifier();
-    const runOperator = vi.fn().mockRejectedValue(new Error("boom"));
-
-    const outcome = await runAutoPublish(
-      {
-        scopeLabel: "High Court (delhi)",
-        selector: { highCourtCode: "HC-DL" },
-        fetchResult: baseFetchResult("complete", 10500, 10000),
-        pendingField: "pendingTotalCases",
-      },
-      { runOperator, notifier },
-    );
-
-    expect(outcome.action).toBe("publish_failed");
-    expect(outcome.error).toBe("boom");
-    expect(notifier.calls).toHaveLength(1);
-    expect(notifier.calls[0].subject).toContain("auto-publish failed");
-  });
-
-  it("reconciles a committed publication when cache invalidation throws", async () => {
-    const notifier = makeNotifier();
-    const runOperator = vi.fn()
-      .mockRejectedValueOnce(new Error("Cloudflare purge failed"))
-      .mockResolvedValueOnce([{ run: { id: "run_abc" } }]);
-
-    const outcome = await runAutoPublish(
-      {
-        scopeLabel: "State (HP)",
-        selector: { stateCode: "HP" },
-        fetchResult: baseFetchResult("complete", 10500, 10000),
-        pendingField: "pendingCases",
-      },
-      { runOperator, notifier },
-    );
-
-    expect(outcome).toMatchObject({ action: "published", publishRunId: "run_abc" });
-    expect(outcome.warning).toContain("Publication committed");
-    expect(runOperator).toHaveBeenNthCalledWith(2, { command: "publications", stateCode: "HP" }, expect.anything());
-    expect(notifier.calls).toHaveLength(1);
-    expect(notifier.calls[0].subject).toContain("cache invalidation warning");
-  });
-
-  it("reports cache-warning delivery failure while preserving the committed publication", async () => {
-    const notifier = makeNotifier();
-    notifier.publish = vi.fn().mockRejectedValue(new Error("email delivery unavailable"));
-    const runOperator = vi.fn()
-      .mockRejectedValueOnce(new Error("Cloudflare purge failed"))
-      .mockResolvedValueOnce([{ run: { id: "run_abc" } }]);
-
-    const outcome = await runAutoPublish(
-      {
-        scopeLabel: "State (HP)",
-        selector: { stateCode: "HP" },
-        fetchResult: baseFetchResult("complete", 10500, 10000),
-        pendingField: "pendingCases",
-      },
-      { runOperator, notifier },
-    );
-
-    expect(outcome.action).toBe("published");
-    expect(outcome.warningDeliveryError).toBe("Cache invalidation warning delivery failed: email delivery unavailable");
+    expect(reviews).toEqual(["run_abc"]);
+    expect(notifier.calls).toHaveLength(0);
   });
 });

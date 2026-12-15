@@ -3,11 +3,12 @@ export const DEFAULT_AUTO_PUBLISH_DELTA_THRESHOLD = 0.2;
 export type AutoPublishSkipReason =
   | "quality_not_complete"
   | "current_pending_missing"
-  | "outlier_pending_delta";
+  | "outlier_pending_delta"
+  | "manual_review_required";
 
 export interface AutoPublishDecision {
-  publish: boolean;
-  reason?: AutoPublishSkipReason;
+  publish: false;
+  reason: AutoPublishSkipReason;
   qualityState: string;
   currentPending?: number;
   previousPending?: number;
@@ -39,7 +40,8 @@ export function evaluateAutoPublish(options: EvaluateAutoPublishOptions): AutoPu
   if (previousPending === undefined || previousPending <= 0) {
     return {
       ...base,
-      publish: true,
+      publish: false,
+      reason: "manual_review_required",
       currentPending: options.currentPending,
     };
   }
@@ -58,7 +60,8 @@ export function evaluateAutoPublish(options: EvaluateAutoPublishOptions): AutoPu
 
   return {
     ...base,
-    publish: true,
+    publish: false,
+    reason: "manual_review_required",
     currentPending: options.currentPending,
     previousPending,
     deltaFraction,
