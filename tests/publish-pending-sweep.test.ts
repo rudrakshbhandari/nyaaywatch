@@ -96,86 +96,19 @@ describe("publish-pending sweep review digests", () => {
     expect(mocks.publishAlert.mock.calls[1][1]).not.toContain("Run: cg");
   });
 
-  it("omits superseded holds and uses the successful publication baseline for later holds", async () => {
-    mocks.listRuns.mockResolvedValueOnce([run("latest-hold", 10), run("safe", 9), run("superseded", 8)]);
-    const pending: Record<string, number> = { superseded: 520038, safe: 450000, "latest-hold": 560000 };
+  it("holds within-threshold candidates and never dispatches publish", async () => {
+    mocks.listRuns.mockResolvedValueOnce([run("latest", 10), run("safe", 9), run("oldest", 8)]);
+    const pending: Record<string, number> = { oldest: 420000, safe: 450000, latest: 430000 };
     mocks.runOperator.mockImplementation(async ({ targetId }) => candidate(targetId, pending[targetId]));
 
     const summary = await runPublishPendingSweep({});
 
-    expect(summary).toMatchObject({ candidatesFound: 3, publishedCount: 1, skippedCount: 2, failedCount: 0 });
-    expect(mocks.runOperator).toHaveBeenCalledWith(expect.objectContaining({ command: "publish", targetId: "safe" }), {});
+    expect(summary).toMatchObject({ candidatesFound: 3, publishedCount: 0, skippedCount: 3, failedCount: 0 });
+    expect(mocks.runOperator.mock.calls.every(([request]) => request.command === "inspect")).toBe(true);
     expect(mocks.publishAlert).toHaveBeenCalledTimes(1);
     const message = mocks.publishAlert.mock.calls[0][1];
-    expect(message).toContain("Held runs requiring review: 1");
-    expect(message).toContain("Run: latest-hold");
-    expect(message).toContain("Historical baseline pending: 450000");
-    expect(message).not.toContain("Run: superseded");
-  });
-
-  it("sends no review digest after a later publication supersedes all held runs", async () => {
-    mocks.listRuns.mockResolvedValueOnce([run("safe", 9), run("superseded", 8)]);
-    mocks.runOperator.mockImplementation(async ({ targetId }) => candidate(targetId, targetId === "safe" ? 450000 : 520038));
-
-    const summary = await runPublishPendingSweep({});
-
-    expect(summary.publishedCount).toBe(1);
-    expect(mocks.publishAlert).not.toHaveBeenCalled();
-  });
-
-  it("alerts publish failures immediately without clearing earlier review holds", async () => {
-    mocks.listRuns.mockResolvedValueOnce([run("publish-fails", 9), run("held", 8)]);
-    mocks.runOperator.mockImplementation(async ({ command, targetId }) => {
-      if (command === "publish") throw new Error("database unavailable");
-      return candidate(targetId, targetId === "held" ? 520038 : 450000);
-    });
-
-    const summary = await runPublishPendingSweep({});
-
-    expect(summary).toMatchObject({ publishedCount: 0, skippedCount: 1, failedCount: 1 });
-    expect(mocks.publishAlert.mock.calls.map(([subject]) => subject)).toEqual([
-      "NyaayWatch auto-publish failed: State (CG)", "NyaayWatch review required: State (CG)",
-    ]);
-    expect(mocks.publishAlert.mock.calls[0][1]).toContain("Run: publish-fails");
-    expect(mocks.publishAlert.mock.calls[1][1]).toContain("Run: held");
-  });
-
-  it("clears earlier holds when publish committed before cache invalidation failed", async () => {
-    mocks.listRuns.mockResolvedValueOnce([run("committed", 9), run("held", 8)]);
-    mocks.runOperator.mockImplementation(async ({ command, targetId }) => {
-      if (command === "publish") throw new Error("Cloudflare purge failed");
-      if (command === "publications") return [{ run: { id: "committed" } }];
-      return candidate(targetId, targetId === "committed" ? 450000 : 520038);
-    });
-
-    const summary = await runPublishPendingSweep({});
-
-    expect(summary).toMatchObject({ candidatesFound: 2, publishedCount: 1, skippedCount: 1, failedCount: 0 });
-    expect(mocks.publishAlert).toHaveBeenCalledTimes(1);
-    expect(mocks.publishAlert.mock.calls[0][0]).toContain("cache invalidation warning");
-    expect(mocks.publishAlert.mock.calls[0][1]).toContain("Run: committed");
-    expect(mocks.publishAlert.mock.calls[0][1]).not.toContain("Run: held");
-  });
-
-  it("fails the sweep when the committed-publish warning cannot be delivered", async () => {
-    mocks.listRuns.mockResolvedValueOnce([run("committed", 9)]);
-    mocks.runOperator.mockImplementation(async ({ command }) => {
-      if (command === "publish") throw new Error("Cloudflare purge failed");
-      if (command === "publications") return [{ run: { id: "committed" } }];
-      return candidate("committed", 450000);
-    });
-    mocks.publishAlert.mockRejectedValue(new Error("email delivery unavailable"));
-
-    const summary = await runPublishPendingSweep({});
-
-    expect(summary).toMatchObject({ candidatesFound: 1, publishedCount: 1, skippedCount: 0, failedCount: 1 });
-    expect(summary.results[0]).toMatchObject({
-      runId: "committed",
-      autoPublish: "published",
-      ok: false,
-      error: "Cache invalidation warning delivery failed: email delivery unavailable",
-    });
-    expect(() => assertPublishPendingSweepSucceeded(summary)).toThrow("Publish-pending sweep failed for 1 run(s)");
+    expect(message).toContain("Held runs requiring review: 3");
+    expect(message).toContain("Run: safe\nReason: manual_review_required");
   });
 
   it("still reports collected holds when inspecting a later candidate fails", async () => {
@@ -191,20 +124,20 @@ describe("publish-pending sweep review digests", () => {
     expect(mocks.publishAlert).toHaveBeenCalledWith(expect.any(String), expect.stringContaining("Run: held"));
   });
 
-  it("records failed digest delivery and continues publishing later scopes", async () => {
+  it("records failed digest delivery for every held run and continues later scopes", async () => {
     mocks.listRuns.mockResolvedValueOnce([run("held-new", 9), run("held-old", 8)]).mockResolvedValueOnce([run("hp-safe", 8)]);
     mocks.runOperator.mockImplementation(async ({ targetId }) => candidate(targetId, targetId === "hp-safe" ? 450000 : 520038));
     mocks.publishAlert.mockRejectedValue(new Error("email delivery unavailable"));
 
     const summary = await runPublishPendingSweep({});
 
-    expect(summary).toMatchObject({ candidatesFound: 3, publishedCount: 1, skippedCount: 0, failedCount: 2 });
-    expect(summary.results.filter((result) => !result.ok)).toEqual([
-      expect.objectContaining({ runId: "held-old", autoPublish: "skipped_review", error: "Review digest notification failed: email delivery unavailable" }),
-      expect.objectContaining({ runId: "held-new", autoPublish: "skipped_review", error: "Review digest notification failed: email delivery unavailable" }),
-    ]);
-    expect(mocks.runOperator).toHaveBeenCalledWith(expect.objectContaining({ command: "publish", targetId: "hp-safe", stateCode: "HP" }), {});
-    expect(() => assertPublishPendingSweepSucceeded(summary)).toThrow("Publish-pending sweep failed for 2 run(s)");
+    expect(summary).toMatchObject({ candidatesFound: 3, publishedCount: 0, skippedCount: 0, failedCount: 3 });
+    expect(summary.results.every((result) =>
+      result.autoPublish === "skipped_review" &&
+      result.error === "Review digest notification failed: email delivery unavailable"
+    )).toBe(true);
+    expect(mocks.runOperator.mock.calls.every(([request]) => request.command === "inspect")).toBe(true);
+    expect(() => assertPublishPendingSweepSucceeded(summary)).toThrow("Publish-pending sweep failed for 3 run(s)");
     expect(mocks.endPool).toHaveBeenCalledOnce();
   });
 });

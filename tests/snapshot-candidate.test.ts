@@ -232,7 +232,7 @@ describe("snapshot candidate normalization", () => {
     expect(candidate.districts[0]?.flagReason).toContain("monthly clearance signal is unavailable");
   });
 
-  it("keeps the most recent published pending values in the trend window used by auto-publish", () => {
+  it("keeps the most recent published pending values in the publication-review trend window", () => {
     // Reproduce the MZ/GJ gate failure mode: several older April points plus a
     // recent July publish, then a new July candidate. The window must end with
     // [..., recentPublish, current], not [..., oldestApril, current].
@@ -293,7 +293,7 @@ describe("snapshot candidate normalization", () => {
       currentPending: candidate.stats.pendingCases,
       previousPending: candidate.trends.at(-2)?.pendingCases,
     });
-    expect(decision.publish).toBe(true);
+    expect(decision).toMatchObject({ publish: false, reason: "manual_review_required" });
     expect(decision.deltaFraction).toBeCloseTo(0.193, 3);
   });
 
@@ -364,7 +364,7 @@ describe("snapshot candidate normalization", () => {
     expect(candidate.trends.some((point) => point.snapshotDate.startsWith("2026-07"))).toBe(false);
   });
 
-  it("keeps a same-date published pending as the auto-publish baseline", () => {
+  it("keeps a same-date published pending as the publication-review baseline", () => {
     const previousSnapshots = [
       historySnapshot({ referenceDateAt: "2026-04-20T00:00:00.000Z", pendingCases: 7655 }),
       historySnapshot({ referenceDateAt: "2026-04-22T00:00:00.000Z", pendingCases: 7739 }),

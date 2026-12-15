@@ -159,8 +159,8 @@ function buildTrends(
   // publication for that day. Bound history by calendar day (not raw timestamp)
   // so a same-day shift from `captured_at` to an earlier `source_snapshot_at`
   // midnight does not drop the live publish as "future". Always append the
-  // current point after trimming priors so auto-publish's trends[-2] stays the
-  // live baseline — including same-day re-fetches.
+  // current point after trimming priors so the publication review's
+  // trends[-2] stays the live baseline — including same-day re-fetches.
   const currentDay = utcCalendarDay(snapshotDate);
   const seenDays = new Set<string>();
   const priorPoints: Array<{

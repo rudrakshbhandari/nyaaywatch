@@ -13,20 +13,20 @@ describe("evaluateAutoPublish", () => {
     expect(decision).toMatchObject({ publish: false, reason: "current_pending_missing" });
   });
 
-  it("publishes when no previous snapshot exists", () => {
+  it("holds for manual review when no previous snapshot exists", () => {
     const decision = evaluateAutoPublish({ qualityState: "complete", currentPending: 8500 });
-    expect(decision.publish).toBe(true);
+    expect(decision).toMatchObject({ publish: false, reason: "manual_review_required" });
     expect(decision.currentPending).toBe(8500);
     expect(decision.previousPending).toBeUndefined();
   });
 
-  it("publishes when delta is within threshold", () => {
+  it("holds for manual review when delta is within threshold", () => {
     const decision = evaluateAutoPublish({
       qualityState: "complete",
       currentPending: 10500,
       previousPending: 10000,
     });
-    expect(decision.publish).toBe(true);
+    expect(decision).toMatchObject({ publish: false, reason: "manual_review_required" });
     expect(decision.deltaFraction).toBeCloseTo(0.05, 5);
   });
 
@@ -63,7 +63,11 @@ describe("evaluateAutoPublish", () => {
       previousPendingCandidates: [1031353, 1031347, 1031702, 849713],
     });
 
-    expect(decision).toMatchObject({ publish: true, previousPending: 1031350 });
+    expect(decision).toMatchObject({
+      publish: false,
+      reason: "manual_review_required",
+      previousPending: 1031350,
+    });
     expect(decision.deltaFraction).toBeCloseTo(0.0041, 4);
   });
 

@@ -121,13 +121,6 @@ export async function runPublishPendingSweep(
         `Publish-pending candidates for ${scope.scopeLabel}: ${candidates.length} run(s) — ${candidates.map((c) => c.id).join(", ")}`,
       );
 
-      // The candidate's trends array — and therefore its historical baseline —
-      // is captured at fetch time. When we publish multiple candidates in one
-      // sweep, runs after the first need to be evaluated against the run we just
-      // published, not against whatever was the latest publication when this run
-      // was first captured. Track the running pending value here and feed it into
-      // the gate as previousPendingOverride.
-      let runningPreviousPending: number | undefined;
       const heldReviews: AutoPublishReview[] = [];
 
       for (const candidate of candidates) {
@@ -140,11 +133,8 @@ export async function runPublishPendingSweep(
           const outcome = await runAutoPublish(
             {
               scopeLabel: scope.scopeLabel,
-              selector: scope.selector,
               fetchResult: inspectResult,
               pendingField: scope.pendingField,
-              note: "Daily publish-pending sweep",
-              previousPendingOverride: runningPreviousPending,
             },
             {
               rawEnv,
@@ -153,24 +143,14 @@ export async function runPublishPendingSweep(
             },
           );
 
-          if (outcome.action === "published") {
-            // Candidates are chronological. A later successful publication
-            // supersedes earlier held runs, which no longer require review.
-            heldReviews.length = 0;
-            runningPreviousPending = outcome.decision?.currentPending;
-          }
-
-          const sweepFailed =
-            outcome.action === "publish_failed" ||
-            outcome.action === "gate_inputs_missing" ||
-            outcome.warningDeliveryError !== undefined;
+          const sweepFailed = outcome.action === "gate_inputs_missing";
           console.log(
             `Publish-pending outcome for ${scope.scopeLabel} run ${candidate.id}: ${outcome.action}${outcome.decision?.reason ? ` (${outcome.decision.reason})` : ""}`,
           );
 
           if (sweepFailed) {
             console.error(
-              `Publish-pending error for ${scope.scopeLabel} run ${candidate.id}: ${outcome.action}${outcome.error ? ` — ${outcome.error}` : ""}`,
+              `Publish-pending error for ${scope.scopeLabel} run ${candidate.id}: ${outcome.action}`,
             );
           }
 
@@ -182,7 +162,6 @@ export async function runPublishPendingSweep(
             ok: !sweepFailed,
             autoPublish: outcome.action,
             autoPublishReason: outcome.decision?.reason,
-            error: outcome.error ?? outcome.warningDeliveryError,
           });
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);
@@ -231,8 +210,8 @@ export async function runPublishPendingSweep(
   return {
     totalScopes: scopes.length,
     candidatesFound: results.length,
-    publishedCount: results.filter((r) => r.autoPublish === "published").length,
-    skippedCount: results.filter((r) => r.ok && r.autoPublish !== "published").length,
+    publishedCount: 0,
+    skippedCount: results.filter((r) => r.ok).length,
     failedCount: results.filter((r) => !r.ok).length,
     results,
   };

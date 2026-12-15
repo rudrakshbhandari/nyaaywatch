@@ -150,11 +150,13 @@ Use the same loop with `/v1/high-courts/$COURT_SLUG/archive` or `/v1/supreme-cou
 
 ```mermaid
 flowchart TD
-  scheduled["Scheduled internal fetches"] --> reviewed["Quality-complete runs"]
-  operator["Operator fetch or replay"] --> reviewed
-  reviewed --> gate{"Publish gate passes?"}
-  gate -->|yes| publish["Publish reviewed read model"]
-  gate -->|no| alert["Provider-configured alert and human review"]
+  scheduled["Scheduled internal fetches"] --> candidates["Quality-complete runs"]
+  operator["Operator fetch"] --> candidates
+  candidates --> sweep["Daily review-only sweep"]
+  sweep --> alert["Provider-configured review digest"]
+  alert --> review["Authenticated operator inspection"]
+  candidates --> review
+  review --> publish["Explicit operator publish"]
   publish --> current["Current public snapshot"]
   current --> rollback["Rollback stays one operator action"]
   rollback --> current
@@ -165,10 +167,13 @@ flowchart TD
 - Azure Blob Storage stores production and local raw scrape evidence,
   normalized snapshot candidates, and release evidence. Local development uses
   Azurite, the Azure Storage emulator.
-- Publish requires an operator action or a passing auto-publish gate. The change gate compares each complete run with an agreed median of its recent prior trend points, so one bad historical publication does not poison later comparisons while a sustained jump or conflicted short history still goes to review.
-- Auto-publish validates fresh internal runs against quality and delta guardrails,
-  publishes when safe, and sends the provider-configured alarm when blocked.
-- A daily publish-pending sweep walks quality-complete runs per scope from the past 3 days and runs each through the same gate. It sends one review digest per scope with held run IDs and gate values, excluding runs superseded by a later successful publication. Unresolved runs in that window appear in each daily reminder; publish failures still alert immediately.
+- Publish requires an explicit authenticated operator action. Scheduled jobs never
+  dispatch the publish command.
+- The review gate evaluates quality and pending-count deltas for operator context,
+  but holds every candidate, including first publications and within-threshold runs.
+- A daily publish-pending sweep walks quality-complete runs per scope from the past
+  3 days and sends one review digest per scope with held run IDs and gate values.
+  Unresolved runs in that window appear in each daily reminder.
 - Published snapshot read models drive every public surface; rollback is one operator call.
 - Azure is the production target. Deployment configuration lives under
   `infra/azure/production/`. Pull request previews use a separate,
@@ -186,7 +191,7 @@ flowchart TD
 | `src/storage/` | PostgreSQL plus Azure Blob storage |
 | `src/db/` | SQL migrations and migration tooling |
 | `src/dev/` | Operator CLIs, release helpers, schedule entrypoints, readiness checks, and local bootstrap scripts |
-| `src/ops/` | Auto-publish gate, publish-pending runner, and alarm notification |
+| `src/ops/` | Publication review gate, publish-pending review runner, and alarm notification |
 | `src/config/`, `src/lib/`, `src/preview/` | Environment parsing, shared utilities, and preview runtime helpers |
 | `infra/azure/` | Azure production and isolated PR preview Terraform and deployment configuration |
 | `.github/workflows/` | CI, Azure deployment and preview, watchdog, outreach, and scheduled-operations workflows |
