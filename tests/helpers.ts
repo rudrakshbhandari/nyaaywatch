@@ -54,7 +54,7 @@ const SYNTHETIC_STATE_PRESSURE_STATS = {
   } as const,
 };
 
-export async function createTestContext(options: { stateCode?: SupportedStateCode } = {}) {
+export async function createTestContext(options: { stateCode?: SupportedStateCode; newsletter?: ConstructorParameters<typeof PublishedSnapshotService>[5] } = {}) {
   const db = newDb({ autoCreateForeignKeyIndices: true, noAstCoverageCheck: true });
   db.public.registerFunction({
     name: "version",
@@ -71,7 +71,7 @@ export async function createTestContext(options: { stateCode?: SupportedStateCod
   const store = PgWarehouseStore.fromPool(pool);
   const artifactStore = new InMemoryArtifactStore();
   const sourceClient = createFixtureSourceClient(config.STATE_CODE);
-  const service = new PublishedSnapshotService(config, profile, store, artifactStore, sourceClient);
+  const service = new PublishedSnapshotService(config, profile, store, artifactStore, sourceClient, options.newsletter);
   const publicServices = Object.fromEntries(
     listStateProfiles().map((publicProfile) => {
       const publicService =

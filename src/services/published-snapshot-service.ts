@@ -25,6 +25,7 @@ import {
 } from "../storage/postgres.js";
 import { sha256 } from "../lib/hash.js";
 import type { NjdgStateProfile } from "../geographies.js";
+import type { NewsletterService } from "./newsletter-service.js";
 import { PublicCacheInvalidationService } from "./public-cache-invalidation.js";
 
 const RAW_CAPTURE_ARTIFACT_TYPE = "raw-njdg-html-bundle";
@@ -110,6 +111,7 @@ export class PublishedSnapshotService {
     private readonly store: PgWarehouseStore,
     private readonly artifactStore: ArtifactStore,
     private readonly sourceClient: NjdgSourceClient,
+    private readonly newsletter?: Pick<NewsletterService, "sendDigest">,
   ) {
     this.cacheInvalidation = new PublicCacheInvalidationService(config);
   }
@@ -420,10 +422,23 @@ export class PublishedSnapshotService {
       return { run, publication, snapshot };
     });
 
-    await this.cacheInvalidation.invalidatePublishedData(
-      this.profile.stateCode,
-      result.snapshot.payload.districts.map((district) => district.districtId),
-    );
+    try {
+      await this.cacheInvalidation.invalidatePublishedData(
+        this.profile.stateCode,
+        result.snapshot.payload.districts.map((district) => district.districtId),
+      );
+    } finally {
+      // A cache failure does not undo the committed publication. Only a new
+      // capture (not a replay or rollback) sends its exact committed payload.
+      if (this.newsletter && !result.run.replayOfRunId) {
+        const origin = this.config.CANONICAL_HOST ? `https://${this.config.CANONICAL_HOST}` : "https://nyaaywatch.in";
+        try {
+          await this.newsletter.sendDigest(result.snapshot.payload, origin, this.profile.stateCode, this.profile.stateSlug);
+        } catch (err) {
+          logError("[newsletter] sendDigest failed", { error: String(err) });
+        }
+      }
+    }
 
     return result;
   }
