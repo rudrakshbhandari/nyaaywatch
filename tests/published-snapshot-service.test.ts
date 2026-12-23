@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { PublicCacheInvalidationService } from "../src/services/public-cache-invalidation.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createScopedTestService, createTestContext, insertHistoricalPublishedSnapshot, seedTestSnapshot } from "./helpers.js";
 
@@ -8,6 +9,24 @@ describe("PublishedSnapshotService", () => {
   afterEach(async () => {
     while (pools.length > 0) {
       await pools.pop()?.end();
+    }
+  });
+
+  it("keeps a committed replay published when the cache purge fails", async () => {
+    const context = await createTestContext();
+    pools.push(context.pool);
+    const captured = await context.service.captureRun();
+    await context.service.publishRun(captured.run.id);
+    const purge = vi.spyOn(PublicCacheInvalidationService.prototype, "invalidatePublishedData")
+      .mockRejectedValueOnce(new Error("Cache purge unavailable"));
+    try {
+      const replayed = await context.service.replayRun(captured.run.id);
+      expect(replayed.cachePurgeWarning).toBe("Cache purge unavailable");
+      expect(replayed.run.status).toBe("replayed");
+      expect((await context.service.inspectRun(replayed.run.id))?.run.status).toBe("replayed");
+      expect((await context.service.listPublicationHistory())[0]?.publication.id).toBe(replayed.publication.id);
+    } finally {
+      purge.mockRestore();
     }
   });
 
@@ -37,6 +56,51 @@ describe("PublishedSnapshotService", () => {
     expect(stats?.stats.pendingCases).toBe(617086);
     expect(districts?.districts[0]?.districtName).toBe("Kullu");
     expect(districts?.districts).toHaveLength(12);
+  });
+
+  it("delivers only the newly committed capture and awaits its digest attempt", async () => {
+    const sendDigest = vi.fn().mockResolvedValue(1);
+    const context = await createTestContext({ newsletter: { sendDigest } });
+    pools.push(context.pool);
+    const captured = await context.service.captureRun();
+    expect(sendDigest).not.toHaveBeenCalled();
+    const published = await context.service.publishRun(captured.run.id);
+    expect(sendDigest).toHaveBeenCalledExactlyOnceWith(published.snapshot.payload, "https://nyaaywatch.in", "HP", "himachal-pradesh");
+    await expect(context.service.publishRun(captured.run.id)).rejects.toThrow("not ready to publish");
+    await context.service.replayRun(captured.run.id);
+    expect(sendDigest).toHaveBeenCalledOnce();
+  });
+
+  it("sends the exact committed capture once even when cache purge fails", async () => {
+    const sendDigest = vi.fn().mockResolvedValue(1);
+    const context = await createTestContext({ newsletter: { sendDigest } });
+    pools.push(context.pool);
+    const captured = await context.service.captureRun();
+    const purge = vi.spyOn(PublicCacheInvalidationService.prototype, "invalidatePublishedData")
+      .mockRejectedValue(new Error("fixture purge failure"));
+    try {
+      await expect(context.service.publishRun(captured.run.id)).rejects.toThrow("fixture purge failure");
+      const committed = await context.service.getPublishedSnapshot();
+      expect(committed?.runId).toBe(captured.run.id);
+      expect(sendDigest).toHaveBeenCalledExactlyOnceWith(committed?.payload, "https://nyaaywatch.in", "HP", "himachal-pradesh");
+      await expect(context.service.publishRun(captured.run.id)).rejects.toThrow("not ready to publish");
+      expect(sendDigest).toHaveBeenCalledOnce();
+      const replay = await context.service.replayRun(captured.run.id);
+      expect(replay.cachePurgeWarning).toBe("fixture purge failure");
+      expect(sendDigest).toHaveBeenCalledOnce();
+    } finally {
+      purge.mockRestore();
+    }
+  });
+
+  it("does not turn a committed publication into a failure when digest delivery fails", async () => {
+    const sendDigest = vi.fn().mockRejectedValue(new Error("fixture email failure"));
+    const context = await createTestContext({ newsletter: { sendDigest } });
+    pools.push(context.pool);
+    const captured = await context.service.captureRun();
+    const published = await context.service.publishRun(captured.run.id);
+    expect(published.run.status).toBe("published");
+    expect(sendDigest).toHaveBeenCalledOnce();
   });
 
   it("blocks publish until a run is completed", async () => {
@@ -138,7 +202,19 @@ describe("PublishedSnapshotService", () => {
       ["snapshot_unpublished", "run_unpublished", "lower_court_state", "HP", "HP", 1, JSON.stringify(current.snapshot.payload), "unpublished-checksum"],
     );
 
+    // A rollback can refer to a snapshot that already has a publish event.
+    await context.pool.query(
+      `INSERT INTO publication_history (
+        id, scope_type, scope_code, state_code, published_snapshot_id, action, previous_publication_id
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      ["publication_repeat", "lower_court_state", "HP", "HP", current.snapshot.id, "rollback", current.publication.id],
+    );
+    await seedTestSnapshot(createScopedTestService(context.pool, "PB"));
+
+    const query = vi.spyOn(context.pool, "query");
     const detail = await context.service.getDistrictDetail("kangra");
+    expect(query).toHaveBeenCalledTimes(2); // Current snapshot + one batch of historical snapshots.
+    query.mockRestore();
     const history = await context.service.listSnapshotHistory();
     const archive = await context.service.listSnapshotArchive(0, 1);
     const archiveSecondPage = await context.service.listSnapshotArchive(1, 1);

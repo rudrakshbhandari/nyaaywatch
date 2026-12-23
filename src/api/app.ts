@@ -55,6 +55,7 @@ import {
   renderSubscribePage,
   renderSubscribeConfirmPending,
   renderSubscribeConfirmed,
+  renderNewsletterAction,
   renderSubscribeAlreadyConfirmed,
   renderUnsubscribed,
 } from "./pages/subscribe.js";
@@ -73,10 +74,7 @@ const LOWER_COURT_GEOGRAPHY_NOT_AVAILABLE_BODY = "No published snapshot is avail
 
 export function createMigrationWriteFreezeMiddleware(enabled: boolean) {
   return (request: Request, response: Response, next: NextFunction) => {
-    const mutatingNewsletterMethod =
-      ["GET", "HEAD"].includes(request.method) &&
-      (/^\/subscribe\/confirm\//.test(request.path) || /^\/unsubscribe\//.test(request.path));
-    if (enabled && (mutatingNewsletterMethod || !["GET", "HEAD", "OPTIONS"].includes(request.method))) {
+    if (enabled && !["GET", "HEAD", "OPTIONS"].includes(request.method)) {
       response.status(503).json({ error: "Writes are temporarily paused for migration." });
       return;
     }
@@ -1673,17 +1671,7 @@ export function createApp(
 
         const result = await resolved.service.publishRun(runId, request.body?.note);
         response.status(201).json(result);
-        if (newsletterService) {
-          const stateCode = result.snapshot.stateCode as SupportedStateCode;
-          const stateProfile = getStateProfile(stateCode);
-          const origin = config.CANONICAL_HOST ? `https://${config.CANONICAL_HOST}` : "https://nyaaywatch.in";
-          const snap = await resolved.service.getPublishedSnapshot();
-          if (snap) {
-            newsletterService
-              .sendDigest(snap.payload, origin, stateProfile.stateCode, stateProfile.stateSlug)
-              .catch((err) => logError("[newsletter] sendDigest failed", err));
-          }
-        }
+
       }),
     );
 
@@ -1730,10 +1718,7 @@ export function createApp(
         return;
       }
 
-      const [entries, snapshot] = await Promise.all([
-        resolved.service.listPublicationHistory(),
-        resolved.service.getPublishedSnapshot(),
-      ]);
+      const entries = await resolved.service.listPublicationHistory();
 
       const origin = config.CANONICAL_HOST ? `https://${config.CANONICAL_HOST}` : "https://nyaaywatch.in";
       const stateUrl = `${origin}/states/${resolved.profile.stateSlug}`;
@@ -1747,7 +1732,6 @@ export function createApp(
           link: stateUrl,
           feedUrl,
           entries,
-          currentSnapshot: snapshot?.payload ?? null,
         }),
       );
     }),
@@ -1808,6 +1792,17 @@ export function createApp(
   app.get(
     "/subscribe/confirm/:token",
     asyncRoute(async (request, response) => {
+      response.set("Cache-Control", "no-store").set("Referrer-Policy", "no-referrer");
+      const profile = getStateProfile(config.STATE_CODE);
+      const availableProfiles = await listAvailablePublicProfiles(publicServices, profile);
+      const context = buildPublicPageContext(profile, availableProfiles);
+      response.send(renderNewsletterAction(context, "confirm", readRouteParam(request.params.token)));
+    }),
+  );
+
+  app.post(
+    "/subscribe/confirm/:token",
+    asyncRoute(async (request, response) => {
       const token = readRouteParam(request.params.token);
       const profile = getStateProfile(config.STATE_CODE);
       const availableProfiles = await listAvailablePublicProfiles(publicServices, profile);
@@ -1828,6 +1823,17 @@ export function createApp(
   );
 
   app.get(
+    "/unsubscribe/:token",
+    asyncRoute(async (request, response) => {
+      response.set("Cache-Control", "no-store").set("Referrer-Policy", "no-referrer");
+      const profile = getStateProfile(config.STATE_CODE);
+      const availableProfiles = await listAvailablePublicProfiles(publicServices, profile);
+      const context = buildPublicPageContext(profile, availableProfiles);
+      response.send(renderNewsletterAction(context, "unsubscribe", readRouteParam(request.params.token)));
+    }),
+  );
+
+  app.post(
     "/unsubscribe/:token",
     asyncRoute(async (request, response) => {
       const token = readRouteParam(request.params.token);

@@ -3,7 +3,8 @@ export const DEFAULT_AUTO_PUBLISH_DELTA_THRESHOLD = 0.2;
 export type AutoPublishSkipReason =
   | "quality_not_complete"
   | "current_pending_missing"
-  | "outlier_pending_delta";
+  | "outlier_pending_delta"
+  | "districts_missing";
 
 export interface AutoPublishDecision {
   publish: boolean;
@@ -13,6 +14,7 @@ export interface AutoPublishDecision {
   previousPending?: number;
   deltaFraction?: number;
   deltaThreshold: number;
+  missingDistrictIds?: string[];
 }
 
 export interface EvaluateAutoPublishOptions {
@@ -21,6 +23,7 @@ export interface EvaluateAutoPublishOptions {
   previousPending?: number;
   previousPendingCandidates?: number[];
   deltaThreshold?: number;
+  missingDistrictIds?: string[];
 }
 
 export function evaluateAutoPublish(options: EvaluateAutoPublishOptions): AutoPublishDecision {
@@ -33,6 +36,10 @@ export function evaluateAutoPublish(options: EvaluateAutoPublishOptions): AutoPu
 
   if (options.currentPending === undefined || !Number.isFinite(options.currentPending)) {
     return { ...base, publish: false, reason: "current_pending_missing" };
+  }
+
+  if (options.missingDistrictIds?.length) {
+    return { ...base, publish: false, reason: "districts_missing", missingDistrictIds: options.missingDistrictIds };
   }
 
   const previousPending = selectBaseline(options);
