@@ -157,16 +157,13 @@ export class PublishedSupremeCourtSnapshotService {
     logInfo("supreme_court_operator_fetch_started", { note: note ?? null });
 
     const bundle = await this.sourceClient.captureLatest();
-    const extracted = extractSupremeCourtCaptureBundle(bundle);
-    const referenceDateAt = extracted.sourceSnapshotAt ?? extracted.capturedAt;
-    const referenceDateKind = extracted.sourceSnapshotAt ? "source_snapshot_at" : "captured_at";
     const run = await this.store.insertRun({
       id: createId("run"),
       stateCode: this.profile.courtCode,
       scopeType: "supreme_court",
       scopeCode: this.profile.courtCode,
-      sourceLabel: extracted.sourceName,
-      sourceSnapshotAt: referenceDateAt,
+      sourceLabel: bundle.sourceName,
+      sourceSnapshotAt: bundle.capturedAt,
       methodologyVersion: "2026.04-supreme-court-draft",
       status: "pending",
       qualityState: "partial",
@@ -175,13 +172,11 @@ export class PublishedSupremeCourtSnapshotService {
 
     try {
       const rawArtifact = await this.artifactStore.uploadJson(
-        buildRawArtifactKey(this.config.DEPLOY_ENV, this.profile.courtCode, run.id, referenceDateAt),
+        buildRawArtifactKey(this.config.DEPLOY_ENV, this.profile.courtCode, run.id, bundle.capturedAt),
         bundle,
         {
           source: "sc-njdg",
           capturedat: bundle.capturedAt,
-          referencedateat: referenceDateAt,
-          referencedatekind: referenceDateKind,
         },
       );
 
@@ -196,13 +191,10 @@ export class PublishedSupremeCourtSnapshotService {
         metadata: {
           source: "sc-njdg",
           capturedAt: bundle.capturedAt,
-          referenceDateAt,
-          referenceDateKind,
-          sourceSnapshotAt: extracted.sourceSnapshotAt,
         },
       });
 
-      await this.buildAndStoreSnapshotCandidate(run.id, rawArtifact.key, rawArtifact.checksumSha256, note);
+      const candidate = await this.buildAndStoreSnapshotCandidate(run.id, rawArtifact.key, rawArtifact.checksumSha256, note);
       const inspection = await this.inspectRun(run.id);
       if (!inspection) {
         throw new Error(`Run ${run.id} was not found after Supreme Court capture.`);
@@ -210,8 +202,8 @@ export class PublishedSupremeCourtSnapshotService {
 
       logInfo("supreme_court_operator_fetch_completed", {
         runId: run.id,
-        referenceDateAt,
-        referenceDateKind,
+        referenceDateAt: candidate.snapshot.referenceDateAt,
+        referenceDateKind: candidate.snapshot.referenceDateKind,
         qualityState: inspection.run.qualityState,
         artifactCount: inspection.artifacts.length,
       });
@@ -439,9 +431,11 @@ export class PublishedSupremeCourtSnapshotService {
     await this.persistSnapshotCandidate(runId, candidate, note);
     await this.store.updateRun(runId, {
       status: "completed",
+      sourceSnapshotAt: candidate.snapshot.referenceDateAt,
       qualityState: candidate.snapshot.qualityState,
       note,
     });
+    return candidate;
   }
 
   private async persistSnapshotCandidate(runId: string, candidate: SupremeCourtSnapshotCandidate, _note?: string) {

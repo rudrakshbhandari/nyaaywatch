@@ -108,6 +108,7 @@ interface RunInsert {
 
 interface RunUpdate {
   status: string;
+  sourceSnapshotAt?: string;
   qualityState?: QualityState;
   note?: string | null;
 }
@@ -261,9 +262,10 @@ export class PgWarehouseStore {
       SET status = $2,
           quality_state = COALESCE($3, quality_state),
           note = COALESCE($4, note),
+          source_snapshot_at = COALESCE($5, source_snapshot_at),
           completed_at = CASE WHEN $2 IN ('completed', 'published', 'replayed') THEN NOW() ELSE completed_at END
       WHERE id = $1`,
-      [runId, input.status, input.qualityState ?? null, input.note ?? null],
+      [runId, input.status, input.qualityState ?? null, input.note ?? null, input.sourceSnapshotAt ?? null],
     );
 
     const refreshed = await this.getRunById(runId);
