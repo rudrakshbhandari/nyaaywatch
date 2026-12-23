@@ -12,7 +12,7 @@ import { SnapshotCandidateSchema, type SnapshotCandidate } from "../domain/snaps
 import { extractCaptureBundle } from "../extract/njdg-html.js";
 import type { NjdgSourceClient } from "../ingest/himachal-source-client.js";
 import { createId } from "../lib/ids.js";
-import { logError, logInfo } from "../lib/logger.js";
+import { logError, logInfo, logWarn } from "../lib/logger.js";
 import { freshnessDays } from "../lib/time.js";
 import { buildSnapshotCandidate } from "../normalize/snapshot-candidate.js";
 import type { ArtifactStore } from "../storage/artifact-store.js";
@@ -296,14 +296,11 @@ export class PublishedSnapshotService {
     });
 
     const bundle = await this.sourceClient.captureLatest();
-    const extracted = extractCaptureBundle(bundle);
-    const referenceDateAt = extracted.sourceSnapshotAt ?? extracted.capturedAt;
-    const referenceDateKind = extracted.sourceSnapshotAt ? "source_snapshot_at" : "captured_at";
     const run = await this.store.insertRun({
       id: createId("run"),
       stateCode: this.profile.stateCode,
-      sourceLabel: extracted.sourceName,
-      sourceSnapshotAt: referenceDateAt,
+      sourceLabel: bundle.sourceName,
+      sourceSnapshotAt: bundle.capturedAt,
       methodologyVersion: "2026.04-alpha",
       status: "pending",
       qualityState: "partial",
@@ -312,13 +309,11 @@ export class PublishedSnapshotService {
 
     try {
       const rawArtifact = await this.artifactStore.uploadJson(
-        buildRawArtifactKey(this.config.DEPLOY_ENV, this.profile.stateCode, run.id, referenceDateAt),
+        buildRawArtifactKey(this.config.DEPLOY_ENV, this.profile.stateCode, run.id, bundle.capturedAt),
         bundle,
         {
           source: "njdg",
           capturedat: bundle.capturedAt,
-          referencedateat: referenceDateAt,
-          referencedatekind: referenceDateKind,
           districtcount: String(bundle.districtPages.length),
         },
       );
@@ -334,14 +329,11 @@ export class PublishedSnapshotService {
         metadata: {
           source: "njdg",
           capturedAt: bundle.capturedAt,
-          referenceDateAt,
-          referenceDateKind,
-          sourceSnapshotAt: extracted.sourceSnapshotAt,
           districtCount: bundle.districtPages.length,
         },
       });
 
-      await this.buildAndStoreSnapshotCandidate(run.id, rawArtifact.key, rawArtifact.checksumSha256, note);
+      const candidate = await this.buildAndStoreSnapshotCandidate(run.id, rawArtifact.key, rawArtifact.checksumSha256, note);
       const inspection = await this.inspectRun(run.id);
       if (!inspection) {
         throw new Error(`Run ${run.id} was not found after capture.`);
@@ -349,8 +341,8 @@ export class PublishedSnapshotService {
 
       logInfo("operator_fetch_completed", {
         runId: run.id,
-        referenceDateAt,
-        referenceDateKind,
+        referenceDateAt: candidate.snapshot.referenceDateAt,
+        referenceDateKind: candidate.snapshot.referenceDateKind,
         qualityState: inspection.run.qualityState,
         artifactCount: inspection.artifacts.length,
       });
@@ -368,7 +360,7 @@ export class PublishedSnapshotService {
     }
   }
 
-  async publishRun(runId: string, note?: string): Promise<{ run: RunRecord; publication: PublicationRecord; snapshot: PublishedSnapshotRecord }> {
+  async publishRun(runId: string, note?: string): Promise<{ run: RunRecord; publication: PublicationRecord; snapshot: PublishedSnapshotRecord; cachePurgeWarning?: string }> {
     logInfo("operator_publish_started", {
       runId,
       note: note ?? null,
@@ -387,6 +379,8 @@ export class PublishedSnapshotService {
     );
 
     const result = await this.store.withTransaction(async (tx) => {
+      await tx.lockPublicationScope(this.profile.stateCode);
+      await tx.requireCurrentPublishableRun(runId);
       const snapshot = await tx.insertPublishedSnapshot({
         id: createId("snapshot"),
         runId,
@@ -427,6 +421,14 @@ export class PublishedSnapshotService {
         this.profile.stateCode,
         result.snapshot.payload.districts.map((district) => district.districtId),
       );
+    } catch (error) {
+      // The ordinary auto-publish caller already detects committed runs and
+      // alerts operators about purge failures. Replays need a distinct result
+      // so their outer failure handler does not overwrite committed state.
+      if (!inspection.run.replayOfRunId) throw error;
+      const cachePurgeWarning = error instanceof Error ? error.message : String(error);
+      logWarn("operator_publish_cache_purge_failed", { runId, publicationId: result.publication.id, error: cachePurgeWarning });
+      return { ...result, cachePurgeWarning };
     } finally {
       // A cache failure does not undo the committed publication. Only a new
       // capture (not a replay or rollback) sends its exact committed payload.
@@ -439,11 +441,10 @@ export class PublishedSnapshotService {
         }
       }
     }
-
     return result;
   }
 
-  async replayRun(runId: string, note?: string): Promise<{ run: RunRecord; publication: PublicationRecord; snapshot: PublishedSnapshotRecord }> {
+  async replayRun(runId: string, note?: string): Promise<{ run: RunRecord; publication: PublicationRecord; snapshot: PublishedSnapshotRecord; cachePurgeWarning?: string }> {
     logInfo("operator_replay_started", {
       sourceRunId: runId,
       note: note ?? null,
@@ -533,23 +534,26 @@ export class PublishedSnapshotService {
       throw new Error(`Publication ${publicationId} does not belong to ${this.profile.stateCode}.`);
     }
 
-    const latest = await this.store.getLatestPublication(this.profile.stateCode);
-    if (!latest) {
-      throw new Error("Rollback requires an existing publication history.");
-    }
-
     const targetSnapshot = await this.store.getPublishedSnapshotById(target.publishedSnapshotId);
     if (!targetSnapshot) {
       throw new Error(`Published snapshot ${target.publishedSnapshotId} was not found.`);
     }
 
-    const rollback = await this.store.insertPublication({
-      id: createId("publication"),
-      stateCode: this.profile.stateCode,
-      publishedSnapshotId: target.publishedSnapshotId,
-      action: "rollback",
-      note: note ?? `Rollback to publication ${target.id}`,
-      previousPublicationId: latest.id,
+    const rollback = await this.store.withTransaction(async (tx) => {
+      await tx.lockPublicationScope(this.profile.stateCode);
+      const latest = await tx.getLatestPublication(this.profile.stateCode);
+      if (!latest) {
+        throw new Error("Rollback requires an existing publication history.");
+      }
+
+      return tx.insertPublication({
+        id: createId("publication"),
+        stateCode: this.profile.stateCode,
+        publishedSnapshotId: target.publishedSnapshotId,
+        action: "rollback",
+        note: note ?? `Rollback to publication ${target.id}`,
+        previousPublicationId: latest.id,
+      });
     });
 
     logInfo("operator_rollback_completed", {
@@ -743,6 +747,7 @@ export class PublishedSnapshotService {
 
     await this.store.updateRun(runId, {
       status: "completed",
+      sourceSnapshotAt: candidate.snapshot.referenceDateAt,
       qualityState: candidate.snapshot.qualityState,
       note,
     });

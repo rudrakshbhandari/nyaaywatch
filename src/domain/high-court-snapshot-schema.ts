@@ -5,6 +5,12 @@ import { QualityStateSchema } from "./snapshot-schema.js";
 
 export const HighCourtReferenceDateKindSchema = z.enum(["source_snapshot_at", "captured_at"]);
 
+const CarriedMonthlyMetricSourceSchema = z.object({
+  referenceDateAt: z.string().datetime(),
+  publishedAt: z.string().datetime(),
+  publishedFromRunId: z.string().min(1),
+});
+
 export const HighCourtSnapshotMetadataSchema = z.object({
   courtTier: z.literal("high_court"),
   courtCode: z.string().min(1),
@@ -22,6 +28,12 @@ export const HighCourtSnapshotMetadataSchema = z.object({
   sourceAttribution: z.string().min(1),
   publishedFromRunId: z.string().min(1).optional(),
   replayedFromRunId: z.string().min(1).optional(),
+  // null = read directly from this capture; omitted object = legacy capture
+  // whose monthly values have no explicit carry-forward provenance.
+  monthlyMetricProvenance: z.object({
+    institutedLastMonth: CarriedMonthlyMetricSourceSchema.nullable(),
+    disposedLastMonth: CarriedMonthlyMetricSourceSchema.nullable(),
+  }).optional(),
 });
 
 export const HighCourtStatsSchema = z.object({

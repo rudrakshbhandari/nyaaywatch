@@ -137,6 +137,10 @@ export async function runPublishPendingSweep(
             rawEnv,
           );
 
+          const previousDistrictIds = scope.scopeType === "lower_court_state"
+            ? (await store.getLatestPublishedSnapshot(scope.scopeCode, scope.scopeType))?.payload.districts.map((district) => district.districtId)
+            : undefined;
+
           const outcome = await runAutoPublish(
             {
               scopeLabel: scope.scopeLabel,
@@ -145,6 +149,7 @@ export async function runPublishPendingSweep(
               pendingField: scope.pendingField,
               note: "Daily publish-pending sweep",
               previousPendingOverride: runningPreviousPending,
+              previousDistrictIds,
             },
             {
               rawEnv,

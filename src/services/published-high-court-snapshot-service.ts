@@ -10,7 +10,7 @@ import type { HighCourtProfile } from "../high-courts.js";
 import type { HighCourtSourceClient } from "../ingest/high-court-source-client.js";
 import { sha256 } from "../lib/hash.js";
 import { createId } from "../lib/ids.js";
-import { logError, logInfo } from "../lib/logger.js";
+import { logError, logInfo, logWarn } from "../lib/logger.js";
 import {
   buildHighCourtSnapshotCandidate,
   materializeHighCourtPublishedSnapshot,
@@ -160,16 +160,13 @@ export class PublishedHighCourtSnapshotService {
     });
 
     const bundle = await this.sourceClient.captureLatest();
-    const extracted = extractHighCourtCaptureBundle(bundle);
-    const referenceDateAt = extracted.sourceSnapshotAt ?? extracted.capturedAt;
-    const referenceDateKind = extracted.sourceSnapshotAt ? "source_snapshot_at" : "captured_at";
     const run = await this.store.insertRun({
       id: createId("run"),
       stateCode: this.profile.courtCode,
       scopeType: "high_court",
       scopeCode: this.profile.courtCode,
-      sourceLabel: extracted.sourceName,
-      sourceSnapshotAt: referenceDateAt,
+      sourceLabel: bundle.sourceName,
+      sourceSnapshotAt: bundle.capturedAt,
       methodologyVersion: "2026.04-high-court-draft",
       status: "pending",
       qualityState: "partial",
@@ -178,13 +175,11 @@ export class PublishedHighCourtSnapshotService {
 
     try {
       const rawArtifact = await this.artifactStore.uploadJson(
-        buildRawArtifactKey(this.config.DEPLOY_ENV, this.profile.courtCode, run.id, referenceDateAt),
+        buildRawArtifactKey(this.config.DEPLOY_ENV, this.profile.courtCode, run.id, bundle.capturedAt),
         bundle,
         {
           source: "hc-njdg",
           capturedat: bundle.capturedAt,
-          referencedateat: referenceDateAt,
-          referencedatekind: referenceDateKind,
           benchcount: String(bundle.benchOptions.length),
         },
       );
@@ -200,14 +195,11 @@ export class PublishedHighCourtSnapshotService {
         metadata: {
           source: "hc-njdg",
           capturedAt: bundle.capturedAt,
-          referenceDateAt,
-          referenceDateKind,
           benchCount: bundle.benchOptions.length,
-          sourceSnapshotAt: extracted.sourceSnapshotAt,
         },
       });
 
-      await this.buildAndStoreSnapshotCandidate(run.id, rawArtifact.key, rawArtifact.checksumSha256, note);
+      const candidate = await this.buildAndStoreSnapshotCandidate(run.id, rawArtifact.key, rawArtifact.checksumSha256, note);
       const inspection = await this.inspectRun(run.id);
       if (!inspection) {
         throw new Error(`Run ${run.id} was not found after High Court capture.`);
@@ -215,8 +207,8 @@ export class PublishedHighCourtSnapshotService {
 
       logInfo("high_court_operator_fetch_completed", {
         runId: run.id,
-        referenceDateAt,
-        referenceDateKind,
+        referenceDateAt: candidate.snapshot.referenceDateAt,
+        referenceDateKind: candidate.snapshot.referenceDateKind,
         qualityState: inspection.run.qualityState,
         artifactCount: inspection.artifacts.length,
       });
@@ -238,7 +230,7 @@ export class PublishedHighCourtSnapshotService {
   async publishRun(
     runId: string,
     note?: string,
-  ): Promise<{ run: RunRecord; publication: PublicationRecord; snapshot: HighCourtPublishedSnapshotRecord }> {
+  ): Promise<{ run: RunRecord; publication: PublicationRecord; snapshot: HighCourtPublishedSnapshotRecord; cachePurgeWarning?: string }> {
     logInfo("high_court_operator_publish_started", {
       runId,
       note: note ?? null,
@@ -257,6 +249,8 @@ export class PublishedHighCourtSnapshotService {
     );
 
     const result = await this.store.withTransaction(async (tx) => {
+      await tx.lockPublicationScope(this.profile.courtCode, "high_court");
+      await tx.requireCurrentPublishableRun(runId);
       const snapshot = await tx.insertHighCourtPublishedSnapshot({
         id: createId("snapshot"),
         runId,
@@ -296,15 +290,24 @@ export class PublishedHighCourtSnapshotService {
       return { run, publication, snapshot };
     });
 
-    await this.cacheInvalidation.invalidateHighCourtRoutes(this.profile);
-
+    try {
+      await this.cacheInvalidation.invalidateHighCourtRoutes(this.profile);
+    } catch (error) {
+      // The ordinary auto-publish caller already detects committed runs and
+      // alerts operators about purge failures. Replays need a distinct result
+      // so their outer failure handler does not overwrite committed state.
+      if (!inspection.run.replayOfRunId) throw error;
+      const cachePurgeWarning = error instanceof Error ? error.message : String(error);
+      logWarn("operator_publish_cache_purge_failed", { runId, publicationId: result.publication.id, error: cachePurgeWarning });
+      return { ...result, cachePurgeWarning };
+    }
     return result;
   }
 
   async replayRun(
     runId: string,
     note?: string,
-  ): Promise<{ run: RunRecord; publication: PublicationRecord; snapshot: HighCourtPublishedSnapshotRecord }> {
+  ): Promise<{ run: RunRecord; publication: PublicationRecord; snapshot: HighCourtPublishedSnapshotRecord; cachePurgeWarning?: string }> {
     logInfo("high_court_operator_replay_started", {
       sourceRunId: runId,
       note: note ?? null,
@@ -396,25 +399,28 @@ export class PublishedHighCourtSnapshotService {
       throw new Error(`Publication ${publicationId} does not belong to ${this.profile.courtCode}.`);
     }
 
-    const latest = await this.store.getLatestPublication(this.profile.courtCode, "high_court");
-    if (!latest) {
-      throw new Error("Rollback requires an existing publication history.");
-    }
-
     const targetSnapshot = await this.store.getHighCourtPublishedSnapshotById(target.publishedSnapshotId);
     if (!targetSnapshot) {
       throw new Error(`High Court published snapshot ${target.publishedSnapshotId} was not found.`);
     }
 
-    const rollback = await this.store.insertPublication({
-      id: createId("publication"),
-      stateCode: this.profile.courtCode,
-      scopeType: "high_court",
-      scopeCode: this.profile.courtCode,
-      publishedSnapshotId: targetSnapshot.id,
-      action: "rollback",
-      note: note ?? `Rollback to publication ${target.id}`,
-      previousPublicationId: latest.id,
+    const rollback = await this.store.withTransaction(async (tx) => {
+      await tx.lockPublicationScope(this.profile.courtCode, "high_court");
+      const latest = await tx.getLatestPublication(this.profile.courtCode, "high_court");
+      if (!latest) {
+        throw new Error("Rollback requires an existing publication history.");
+      }
+
+      return tx.insertPublication({
+        id: createId("publication"),
+        stateCode: this.profile.courtCode,
+        scopeType: "high_court",
+        scopeCode: this.profile.courtCode,
+        publishedSnapshotId: targetSnapshot.id,
+        action: "rollback",
+        note: note ?? `Rollback to publication ${target.id}`,
+        previousPublicationId: latest.id,
+      });
     });
 
     logInfo("high_court_operator_rollback_completed", {
@@ -480,6 +486,7 @@ export class PublishedHighCourtSnapshotService {
 
     await this.store.updateRun(runId, {
       status: "completed",
+      sourceSnapshotAt: candidate.snapshot.referenceDateAt,
       qualityState: candidate.snapshot.qualityState,
       note,
     });
