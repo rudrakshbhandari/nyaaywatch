@@ -62,6 +62,20 @@ async function createSupremeCourtTestContext() {
     implementation: () => "pg-mem",
   });
 
+  db.public.registerFunction({
+    name: "pg_advisory_xact_lock",
+    args: [DataType.integer, DataType.integer],
+    returns: DataType.integer,
+    implementation: () => 0,
+    impure: true,
+  });
+  db.public.registerFunction({
+    name: "clock_timestamp",
+    returns: DataType.timestamptz,
+    implementation: () => new Date(),
+    impure: true,
+  });
+
   const adapter = db.adapters.createPg();
   const pool = new adapter.Pool() as Pool;
   await runMigrations(pool);
