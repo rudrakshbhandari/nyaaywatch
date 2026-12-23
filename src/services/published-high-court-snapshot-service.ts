@@ -10,7 +10,7 @@ import type { HighCourtProfile } from "../high-courts.js";
 import type { HighCourtSourceClient } from "../ingest/high-court-source-client.js";
 import { sha256 } from "../lib/hash.js";
 import { createId } from "../lib/ids.js";
-import { logError, logInfo } from "../lib/logger.js";
+import { logError, logInfo, logWarn } from "../lib/logger.js";
 import {
   buildHighCourtSnapshotCandidate,
   materializeHighCourtPublishedSnapshot,
@@ -230,7 +230,7 @@ export class PublishedHighCourtSnapshotService {
   async publishRun(
     runId: string,
     note?: string,
-  ): Promise<{ run: RunRecord; publication: PublicationRecord; snapshot: HighCourtPublishedSnapshotRecord }> {
+  ): Promise<{ run: RunRecord; publication: PublicationRecord; snapshot: HighCourtPublishedSnapshotRecord; cachePurgeWarning?: string }> {
     logInfo("high_court_operator_publish_started", {
       runId,
       note: note ?? null,
@@ -290,15 +290,24 @@ export class PublishedHighCourtSnapshotService {
       return { run, publication, snapshot };
     });
 
-    await this.cacheInvalidation.invalidateHighCourtRoutes(this.profile);
-
+    try {
+      await this.cacheInvalidation.invalidateHighCourtRoutes(this.profile);
+    } catch (error) {
+      // The ordinary auto-publish caller already detects committed runs and
+      // alerts operators about purge failures. Replays need a distinct result
+      // so their outer failure handler does not overwrite committed state.
+      if (!inspection.run.replayOfRunId) throw error;
+      const cachePurgeWarning = error instanceof Error ? error.message : String(error);
+      logWarn("operator_publish_cache_purge_failed", { runId, publicationId: result.publication.id, error: cachePurgeWarning });
+      return { ...result, cachePurgeWarning };
+    }
     return result;
   }
 
   async replayRun(
     runId: string,
     note?: string,
-  ): Promise<{ run: RunRecord; publication: PublicationRecord; snapshot: HighCourtPublishedSnapshotRecord }> {
+  ): Promise<{ run: RunRecord; publication: PublicationRecord; snapshot: HighCourtPublishedSnapshotRecord; cachePurgeWarning?: string }> {
     logInfo("high_court_operator_replay_started", {
       sourceRunId: runId,
       note: note ?? null,

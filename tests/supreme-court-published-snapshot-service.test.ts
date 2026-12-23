@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { PublicCacheInvalidationService } from "../src/services/public-cache-invalidation.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { loadConfig } from "../src/config/env.js";
 import type { SupremeCourtCaptureBundle } from "../src/domain/supreme-court-capture-schema.js";
@@ -18,6 +19,24 @@ describe("PublishedSupremeCourtSnapshotService", () => {
   afterEach(async () => {
     while (pools.length > 0) {
       await pools.pop()?.end();
+    }
+  });
+
+  it("keeps a committed replay published when the cache purge fails", async () => {
+    const context = await createSupremeCourtTestContext();
+    pools.push(context.pool);
+    const captured = await context.service.captureRun();
+    await context.service.publishRun(captured.run.id);
+    const purge = vi.spyOn(PublicCacheInvalidationService.prototype, "invalidateSupremeCourtRoutes")
+      .mockRejectedValueOnce(new Error("Cache purge unavailable"));
+    try {
+      const replayed = await context.service.replayRun(captured.run.id);
+      expect(replayed.cachePurgeWarning).toBe("Cache purge unavailable");
+      expect(replayed.run.status).toBe("replayed");
+      expect((await context.service.inspectRun(replayed.run.id))?.run.status).toBe("replayed");
+      expect((await context.service.listPublicationHistory())[0]?.publication.id).toBe(replayed.publication.id);
+    } finally {
+      purge.mockRestore();
     }
   });
 

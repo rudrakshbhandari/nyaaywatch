@@ -49,6 +49,25 @@ the coverage change is intentional and verified, a maintainer may explicitly
 publish the reviewed run through the manual operator path, provided the
 remaining publication requirements (including the supersession check) pass.
 
+### Replay committed but cache purge failed
+
+An operator replay response in any court tier may include the optional
+`cachePurgeWarning` string. The returned run, publication and snapshot were
+committed successfully; cached public pages or API responses may still show
+the former publication. Use the returned publication/run IDs to verify the
+committed result via the operator publication history before taking recovery
+action. Do not replay again just to retry the purge.
+
+An authorized cache operator should repair the provider configuration or service
+failure and purge the affected scope's public URLs. For Supreme Court and High
+Court release-route purges, use the existing `release:purge-public-routes`
+command with `--supreme-court` or `--high-court=<court-slug>`, respectively,
+with production Cloudflare configuration. For lower courts and any additional
+affected routes not covered by that command, use the provider's targeted URL
+purge following the route list built by
+`src/services/public-cache-invalidation.ts`. Verify that public snapshot
+metadata and counts match the committed publication afterward.
+
 ## Operator commands
 
 Use the remote operator lane for production actions:
