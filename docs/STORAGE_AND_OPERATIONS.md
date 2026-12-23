@@ -34,6 +34,21 @@ The public API and website continue to resolve the latest publication event.
 Operator endpoints require `x-operator-token`; preview runtimes keep operator
 routes disabled by default.
 
+### Lower-court district coverage hold
+
+The publish-pending sweep compares each lower-court candidate's districts with
+the current published snapshot for the same scope. If previously published
+district IDs are missing, it holds the otherwise quality-complete run with
+review reason `districts_missing` (including the missing IDs), regardless of
+whether statewide totals pass the change gate.
+
+A coverage hold is not a failed capture. Inspect the candidate and stored
+source evidence, check all missing districts against the official dashboard,
+and fetch a corrected complete candidate if the omission is unexpected. If
+the coverage change is intentional and verified, a maintainer may explicitly
+publish the reviewed run through the manual operator path, provided the
+remaining publication requirements (including the supersession check) pass.
+
 ## Operator commands
 
 Use the remote operator lane for production actions:
