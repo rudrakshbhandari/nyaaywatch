@@ -27,41 +27,48 @@ export function resolveMigrationsDirectory(moduleUrl: string | URL = import.meta
 
 const migrationsDirectory = resolveMigrationsDirectory();
 
-export async function runMigrations(pool: Pick<Pool, "query">): Promise<string[]> {
-  await pool.query(
-    `CREATE TABLE IF NOT EXISTS schema_migrations (
-      id TEXT PRIMARY KEY,
-      applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )`,
-  );
-
+export async function runMigrations(pool: Pick<Pool, "connect">): Promise<string[]> {
   const migrationFiles = (await readdir(migrationsDirectory))
     .filter((fileName) => fileName.endsWith(".sql"))
     .sort();
 
-  const appliedResult = await pool.query<{ id: string }>("SELECT id FROM schema_migrations");
-  const applied = new Set(appliedResult.rows.map((row: { id: string }) => row.id));
-  const executed: string[] = [];
-
-  for (const fileName of migrationFiles) {
-    if (applied.has(fileName)) {
-      continue;
-    }
-
-    const sql = await readFile(join(migrationsDirectory, fileName), "utf8");
-    await pool.query("BEGIN");
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
     try {
-      await pool.query(sql);
-      await pool.query("INSERT INTO schema_migrations (id) VALUES ($1)", [fileName]);
-      await pool.query("COMMIT");
-      executed.push(fileName);
+      // One transaction-scoped lock serializes schema initialization and ledger
+      // reads across app instances, including the very first startup.
+      await client.query("SELECT pg_advisory_xact_lock(1479331329)");
+      await client.query(
+        `CREATE TABLE IF NOT EXISTS schema_migrations (
+          id TEXT PRIMARY KEY,
+          applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )`,
+      );
+
+      const appliedResult = await client.query<{ id: string }>("SELECT id FROM schema_migrations");
+      const applied = new Set(appliedResult.rows.map((row) => row.id));
+      const executed: string[] = [];
+
+      for (const fileName of migrationFiles) {
+        if (applied.has(fileName)) {
+          continue;
+        }
+
+        const sql = await readFile(join(migrationsDirectory, fileName), "utf8");
+        await client.query(sql);
+        await client.query("INSERT INTO schema_migrations (id) VALUES ($1)", [fileName]);
+        executed.push(fileName);
+      }
+      await client.query("COMMIT");
+      return executed;
     } catch (error) {
-      await pool.query("ROLLBACK");
+      await client.query("ROLLBACK");
       throw error;
     }
+  } finally {
+    client.release();
   }
-
-  return executed;
 }
 
 async function main(): Promise<void> {

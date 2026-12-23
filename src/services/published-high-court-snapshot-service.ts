@@ -249,6 +249,8 @@ export class PublishedHighCourtSnapshotService {
     );
 
     const result = await this.store.withTransaction(async (tx) => {
+      await tx.lockPublicationScope(this.profile.courtCode, "high_court");
+      await tx.requireCurrentPublishableRun(runId);
       const snapshot = await tx.insertHighCourtPublishedSnapshot({
         id: createId("snapshot"),
         runId,
@@ -388,25 +390,28 @@ export class PublishedHighCourtSnapshotService {
       throw new Error(`Publication ${publicationId} does not belong to ${this.profile.courtCode}.`);
     }
 
-    const latest = await this.store.getLatestPublication(this.profile.courtCode, "high_court");
-    if (!latest) {
-      throw new Error("Rollback requires an existing publication history.");
-    }
-
     const targetSnapshot = await this.store.getHighCourtPublishedSnapshotById(target.publishedSnapshotId);
     if (!targetSnapshot) {
       throw new Error(`High Court published snapshot ${target.publishedSnapshotId} was not found.`);
     }
 
-    const rollback = await this.store.insertPublication({
-      id: createId("publication"),
-      stateCode: this.profile.courtCode,
-      scopeType: "high_court",
-      scopeCode: this.profile.courtCode,
-      publishedSnapshotId: targetSnapshot.id,
-      action: "rollback",
-      note: note ?? `Rollback to publication ${target.id}`,
-      previousPublicationId: latest.id,
+    const rollback = await this.store.withTransaction(async (tx) => {
+      await tx.lockPublicationScope(this.profile.courtCode, "high_court");
+      const latest = await tx.getLatestPublication(this.profile.courtCode, "high_court");
+      if (!latest) {
+        throw new Error("Rollback requires an existing publication history.");
+      }
+
+      return tx.insertPublication({
+        id: createId("publication"),
+        stateCode: this.profile.courtCode,
+        scopeType: "high_court",
+        scopeCode: this.profile.courtCode,
+        publishedSnapshotId: targetSnapshot.id,
+        action: "rollback",
+        note: note ?? `Rollback to publication ${target.id}`,
+        previousPublicationId: latest.id,
+      });
     });
 
     logInfo("high_court_operator_rollback_completed", {

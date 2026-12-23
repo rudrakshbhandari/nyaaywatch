@@ -85,6 +85,14 @@ Expected sourced metrics:
   - 5 to 10 years
   - above 10 years
 
+If NJDG suppresses a monthly accumulator while recomputing it, a capture can
+reuse a prior published reading only within the same IST calendar month.
+The snapshot metadata records the original publication's reference date,
+publication timestamp and run ID for each reused metric; a fresh metric has
+a null carry-forward source. If no eligible, traceable reading exists (including
+legacy snapshots without this provenance), the run is held rather than
+publishing a monthly value from an unknown or earlier reporting period.
+
 Conditional sourced metrics:
 
 - case-type breakdowns, but only if repeated captures show the labels and buckets are stable enough to normalize

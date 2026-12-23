@@ -147,7 +147,7 @@ describe("buildMonthlyFinalized", () => {
     ]);
   });
 
-  it("uses the IST calendar month when labelling — a UTC timestamp late on the last day of the month belongs to the next IST day", () => {
+  it("does not finalize a same-month drop across the UTC month boundary", () => {
     // 2026-04-30T23:00Z = 2026-05-01T04:30 IST, so this capture sits in May IST.
     // It must NOT be labelled April 2026.
     const previous = [
@@ -168,9 +168,42 @@ describe("buildMonthlyFinalized", () => {
       disposedTotal: 250,
     });
     const result = buildMonthlyFinalized(previous, extracted);
-    expect(result).toHaveLength(1);
-    // The pre-reset capture is the April 30 23:00Z one, which is May 1 in IST.
-    expect(result[0]?.yearMonth).toBe("2026-05");
+    // Both readings around the drop are in May IST: this is not evidence of a
+    // month boundary, and must not prematurely finalize May.
+    expect(result).toEqual([]);
+  });
+
+  it("waits for the actual IST month boundary after a mid-month drop", () => {
+    const previous = [
+      makePublishedSnapshot({
+        referenceDateAt: "2026-05-10T00:00:00.000Z",
+        institutedLastMonthTotalCases: 3000,
+        disposedLastMonthTotalCases: 2600,
+      }),
+      makePublishedSnapshot({
+        referenceDateAt: "2026-05-11T00:00:00.000Z",
+        institutedLastMonthTotalCases: 2900,
+        disposedLastMonthTotalCases: 2500,
+      }),
+      makePublishedSnapshot({
+        referenceDateAt: "2026-05-31T18:29:00.000Z",
+        institutedLastMonthTotalCases: 7100,
+        disposedLastMonthTotalCases: 6800,
+      }),
+    ];
+    const extracted = makeExtracted({
+      capturedAt: "2026-05-31T18:30:00.000Z",
+      institutedTotal: 20,
+      disposedTotal: 10,
+    });
+    expect(buildMonthlyFinalized(previous, extracted)).toEqual([
+      {
+        yearMonth: "2026-05",
+        institutedTotalCases: 7100,
+        disposedTotalCases: 6800,
+        derivedFromReferenceDateAt: "2026-05-31T18:29:00.000Z",
+      },
+    ]);
   });
 
   it("emits one entry per detected reset when the history spans multiple month boundaries", () => {
