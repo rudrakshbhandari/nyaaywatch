@@ -10,7 +10,7 @@ import type { SupremeCourtProfile } from "../supreme-court.js";
 import type { SupremeCourtSourceClient } from "../ingest/supreme-court-source-client.js";
 import { sha256 } from "../lib/hash.js";
 import { createId } from "../lib/ids.js";
-import { logError, logInfo } from "../lib/logger.js";
+import { logError, logInfo, logWarn } from "../lib/logger.js";
 import {
   buildSupremeCourtSnapshotCandidate,
   materializeSupremeCourtPublishedSnapshot,
@@ -157,16 +157,13 @@ export class PublishedSupremeCourtSnapshotService {
     logInfo("supreme_court_operator_fetch_started", { note: note ?? null });
 
     const bundle = await this.sourceClient.captureLatest();
-    const extracted = extractSupremeCourtCaptureBundle(bundle);
-    const referenceDateAt = extracted.sourceSnapshotAt ?? extracted.capturedAt;
-    const referenceDateKind = extracted.sourceSnapshotAt ? "source_snapshot_at" : "captured_at";
     const run = await this.store.insertRun({
       id: createId("run"),
       stateCode: this.profile.courtCode,
       scopeType: "supreme_court",
       scopeCode: this.profile.courtCode,
-      sourceLabel: extracted.sourceName,
-      sourceSnapshotAt: referenceDateAt,
+      sourceLabel: bundle.sourceName,
+      sourceSnapshotAt: bundle.capturedAt,
       methodologyVersion: "2026.04-supreme-court-draft",
       status: "pending",
       qualityState: "partial",
@@ -175,13 +172,11 @@ export class PublishedSupremeCourtSnapshotService {
 
     try {
       const rawArtifact = await this.artifactStore.uploadJson(
-        buildRawArtifactKey(this.config.DEPLOY_ENV, this.profile.courtCode, run.id, referenceDateAt),
+        buildRawArtifactKey(this.config.DEPLOY_ENV, this.profile.courtCode, run.id, bundle.capturedAt),
         bundle,
         {
           source: "sc-njdg",
           capturedat: bundle.capturedAt,
-          referencedateat: referenceDateAt,
-          referencedatekind: referenceDateKind,
         },
       );
 
@@ -196,13 +191,10 @@ export class PublishedSupremeCourtSnapshotService {
         metadata: {
           source: "sc-njdg",
           capturedAt: bundle.capturedAt,
-          referenceDateAt,
-          referenceDateKind,
-          sourceSnapshotAt: extracted.sourceSnapshotAt,
         },
       });
 
-      await this.buildAndStoreSnapshotCandidate(run.id, rawArtifact.key, rawArtifact.checksumSha256, note);
+      const candidate = await this.buildAndStoreSnapshotCandidate(run.id, rawArtifact.key, rawArtifact.checksumSha256, note);
       const inspection = await this.inspectRun(run.id);
       if (!inspection) {
         throw new Error(`Run ${run.id} was not found after Supreme Court capture.`);
@@ -210,8 +202,8 @@ export class PublishedSupremeCourtSnapshotService {
 
       logInfo("supreme_court_operator_fetch_completed", {
         runId: run.id,
-        referenceDateAt,
-        referenceDateKind,
+        referenceDateAt: candidate.snapshot.referenceDateAt,
+        referenceDateKind: candidate.snapshot.referenceDateKind,
         qualityState: inspection.run.qualityState,
         artifactCount: inspection.artifacts.length,
       });
@@ -232,7 +224,7 @@ export class PublishedSupremeCourtSnapshotService {
   async publishRun(
     runId: string,
     note?: string,
-  ): Promise<{ run: RunRecord; publication: PublicationRecord; snapshot: SupremeCourtPublishedSnapshotRecord }> {
+  ): Promise<{ run: RunRecord; publication: PublicationRecord; snapshot: SupremeCourtPublishedSnapshotRecord; cachePurgeWarning?: string }> {
     logInfo("supreme_court_operator_publish_started", { runId, note: note ?? null });
     const inspection = await this.inspectRun(runId);
     if (!inspection) {
@@ -248,6 +240,8 @@ export class PublishedSupremeCourtSnapshotService {
     );
 
     const result = await this.store.withTransaction(async (tx) => {
+      await tx.lockPublicationScope(this.profile.courtCode, "supreme_court");
+      await tx.requireCurrentPublishableRun(runId);
       const snapshot = await tx.insertSupremeCourtPublishedSnapshot({
         id: createId("snapshot"),
         runId,
@@ -285,15 +279,24 @@ export class PublishedSupremeCourtSnapshotService {
       return { run, publication, snapshot };
     });
 
-    await this.cacheInvalidation.invalidateSupremeCourtRoutes();
-
+    try {
+      await this.cacheInvalidation.invalidateSupremeCourtRoutes();
+    } catch (error) {
+      // The ordinary auto-publish caller already detects committed runs and
+      // alerts operators about purge failures. Replays need a distinct result
+      // so their outer failure handler does not overwrite committed state.
+      if (!inspection.run.replayOfRunId) throw error;
+      const cachePurgeWarning = error instanceof Error ? error.message : String(error);
+      logWarn("operator_publish_cache_purge_failed", { runId, publicationId: result.publication.id, error: cachePurgeWarning });
+      return { ...result, cachePurgeWarning };
+    }
     return result;
   }
 
   async replayRun(
     runId: string,
     note?: string,
-  ): Promise<{ run: RunRecord; publication: PublicationRecord; snapshot: SupremeCourtPublishedSnapshotRecord }> {
+  ): Promise<{ run: RunRecord; publication: PublicationRecord; snapshot: SupremeCourtPublishedSnapshotRecord; cachePurgeWarning?: string }> {
     logInfo("supreme_court_operator_replay_started", {
       sourceRunId: runId,
       note: note ?? null,
@@ -386,25 +389,28 @@ export class PublishedSupremeCourtSnapshotService {
       throw new Error(`Publication ${publicationId} was not found.`);
     }
 
-    const latest = await this.store.getLatestPublication(this.profile.courtCode, "supreme_court");
-    if (!latest) {
-      throw new Error("Rollback requires an existing publication history.");
-    }
-
     const targetSnapshot = await this.store.getSupremeCourtPublishedSnapshotById(target.publishedSnapshotId);
     if (!targetSnapshot) {
       throw new Error(`Supreme Court published snapshot ${target.publishedSnapshotId} was not found.`);
     }
 
-    const rollback = await this.store.insertPublication({
-      id: createId("publication"),
-      stateCode: this.profile.courtCode,
-      scopeType: "supreme_court",
-      scopeCode: this.profile.courtCode,
-      publishedSnapshotId: targetSnapshot.id,
-      action: "rollback",
-      note: note ?? `Rollback to publication ${target.id}`,
-      previousPublicationId: latest.id,
+    const rollback = await this.store.withTransaction(async (tx) => {
+      await tx.lockPublicationScope(this.profile.courtCode, "supreme_court");
+      const latest = await tx.getLatestPublication(this.profile.courtCode, "supreme_court");
+      if (!latest) {
+        throw new Error("Rollback requires an existing publication history.");
+      }
+
+      return tx.insertPublication({
+        id: createId("publication"),
+        stateCode: this.profile.courtCode,
+        scopeType: "supreme_court",
+        scopeCode: this.profile.courtCode,
+        publishedSnapshotId: targetSnapshot.id,
+        action: "rollback",
+        note: note ?? `Rollback to publication ${target.id}`,
+        previousPublicationId: latest.id,
+      });
     });
 
     logInfo("supreme_court_operator_rollback_completed", {
@@ -434,9 +440,11 @@ export class PublishedSupremeCourtSnapshotService {
     await this.persistSnapshotCandidate(runId, candidate, note);
     await this.store.updateRun(runId, {
       status: "completed",
+      sourceSnapshotAt: candidate.snapshot.referenceDateAt,
       qualityState: candidate.snapshot.qualityState,
       note,
     });
+    return candidate;
   }
 
   private async persistSnapshotCandidate(runId: string, candidate: SupremeCourtSnapshotCandidate, _note?: string) {

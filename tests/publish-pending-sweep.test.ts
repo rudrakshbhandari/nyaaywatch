@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   listRuns: vi.fn(),
+  getLatestPublishedSnapshot: vi.fn(),
   runOperator: vi.fn(),
   publishAlert: vi.fn(),
   endPool: vi.fn(),
@@ -15,7 +16,7 @@ vi.mock("../src/dev/scheduled-fetch-targets.js", () => ({
   getReviewedSupremeCourtProfileForScheduledFetch: () => { throw new Error("not reviewed"); },
 }));
 vi.mock("../src/storage/postgres.js", () => ({
-  PgWarehouseStore: { fromPool: () => ({ listRuns: mocks.listRuns }) },
+  PgWarehouseStore: { fromPool: () => ({ listRuns: mocks.listRuns, getLatestPublishedSnapshot: mocks.getLatestPublishedSnapshot }) },
 }));
 vi.mock("../src/dev/operator-ops.js", () => ({ runOperatorInvocation: mocks.runOperator }));
 vi.mock("../src/ops/alarm-notifier.js", () => ({
@@ -50,6 +51,7 @@ describe("publish-pending sweep review digests", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-09-07T12:00:00.000Z"));
     mocks.listRuns.mockResolvedValue([]);
+    mocks.getLatestPublishedSnapshot.mockResolvedValue(null);
     mocks.publishAlert.mockResolvedValue(undefined);
     mocks.endPool.mockResolvedValue(undefined);
     vi.spyOn(console, "log").mockImplementation(() => {});
@@ -81,6 +83,22 @@ describe("publish-pending sweep review digests", () => {
     expect(message).toContain("Delta fraction: 25.0% (threshold 20%)");
     expect(message).toContain("Delta fraction: 25.9% (threshold 20%)");
     expect(mocks.endPool).toHaveBeenCalledOnce();
+  });
+
+  it("holds a complete capture that silently omits a previously published district", async () => {
+    mocks.listRuns.mockResolvedValueOnce([run("missing", 8)]);
+    mocks.getLatestPublishedSnapshot.mockResolvedValueOnce({
+      payload: { districts: [{ districtId: "a" }, { districtId: "b" }] },
+    });
+    mocks.runOperator.mockResolvedValue({
+      ...candidate("missing", 413079),
+      candidate: { ...candidate("missing", 413079).candidate, districts: [{ districtId: "a" }] },
+    });
+    const summary = await runPublishPendingSweep({});
+    expect(summary).toMatchObject({ publishedCount: 0, skippedCount: 1, failedCount: 0 });
+    expect(mocks.runOperator).toHaveBeenCalledTimes(1);
+    expect(mocks.publishAlert.mock.calls[0][1]).toContain("Previously published districts missing: b");
+    expect(mocks.publishAlert.mock.calls[0][1]).toContain("Reason: districts_missing");
   });
 
   it("keeps different scopes in separate digests", async () => {

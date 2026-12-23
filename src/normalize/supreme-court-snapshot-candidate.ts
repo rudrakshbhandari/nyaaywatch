@@ -128,7 +128,8 @@ function buildChronologicalCaptureHistory(
 
 // `instituted in last month` / `disposal in last month` are accumulators on the
 // NJDG dashboard that reset at each calendar-month boundary. When we observe a
-// drop between consecutive captures, the earlier capture holds the last-known
+// drop between consecutive captures across an IST month boundary, the earlier
+// capture holds the last-known
 // pre-reset totals for its calendar month. Those become that month's finalized
 // values. Months without an observed reset (the currently-accumulating month,
 // or months where we lack before/after captures) are intentionally omitted —
@@ -149,7 +150,11 @@ export function buildMonthlyFinalized(
     }
 
     const yearMonth = toIstYearMonth(previous.referenceDateAt);
-    if (seenMonths.has(yearMonth)) {
+    if (
+      current.referenceDateAt <= previous.referenceDateAt ||
+      toIstYearMonth(current.referenceDateAt) <= yearMonth ||
+      seenMonths.has(yearMonth)
+    ) {
       continue;
     }
     seenMonths.add(yearMonth);

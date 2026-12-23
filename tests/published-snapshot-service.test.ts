@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { PublicCacheInvalidationService } from "../src/services/public-cache-invalidation.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createScopedTestService, createTestContext, insertHistoricalPublishedSnapshot, seedTestSnapshot } from "./helpers.js";
 
@@ -8,6 +9,24 @@ describe("PublishedSnapshotService", () => {
   afterEach(async () => {
     while (pools.length > 0) {
       await pools.pop()?.end();
+    }
+  });
+
+  it("keeps a committed replay published when the cache purge fails", async () => {
+    const context = await createTestContext();
+    pools.push(context.pool);
+    const captured = await context.service.captureRun();
+    await context.service.publishRun(captured.run.id);
+    const purge = vi.spyOn(PublicCacheInvalidationService.prototype, "invalidatePublishedData")
+      .mockRejectedValueOnce(new Error("Cache purge unavailable"));
+    try {
+      const replayed = await context.service.replayRun(captured.run.id);
+      expect(replayed.cachePurgeWarning).toBe("Cache purge unavailable");
+      expect(replayed.run.status).toBe("replayed");
+      expect((await context.service.inspectRun(replayed.run.id))?.run.status).toBe("replayed");
+      expect((await context.service.listPublicationHistory())[0]?.publication.id).toBe(replayed.publication.id);
+    } finally {
+      purge.mockRestore();
     }
   });
 
@@ -37,6 +56,51 @@ describe("PublishedSnapshotService", () => {
     expect(stats?.stats.pendingCases).toBe(617086);
     expect(districts?.districts[0]?.districtName).toBe("Kullu");
     expect(districts?.districts).toHaveLength(12);
+  });
+
+  it("delivers only the newly committed capture and awaits its digest attempt", async () => {
+    const sendDigest = vi.fn().mockResolvedValue(1);
+    const context = await createTestContext({ newsletter: { sendDigest } });
+    pools.push(context.pool);
+    const captured = await context.service.captureRun();
+    expect(sendDigest).not.toHaveBeenCalled();
+    const published = await context.service.publishRun(captured.run.id);
+    expect(sendDigest).toHaveBeenCalledExactlyOnceWith(published.snapshot.payload, "https://nyaaywatch.in", "HP", "himachal-pradesh");
+    await expect(context.service.publishRun(captured.run.id)).rejects.toThrow("not ready to publish");
+    await context.service.replayRun(captured.run.id);
+    expect(sendDigest).toHaveBeenCalledOnce();
+  });
+
+  it("sends the exact committed capture once even when cache purge fails", async () => {
+    const sendDigest = vi.fn().mockResolvedValue(1);
+    const context = await createTestContext({ newsletter: { sendDigest } });
+    pools.push(context.pool);
+    const captured = await context.service.captureRun();
+    const purge = vi.spyOn(PublicCacheInvalidationService.prototype, "invalidatePublishedData")
+      .mockRejectedValue(new Error("fixture purge failure"));
+    try {
+      await expect(context.service.publishRun(captured.run.id)).rejects.toThrow("fixture purge failure");
+      const committed = await context.service.getPublishedSnapshot();
+      expect(committed?.runId).toBe(captured.run.id);
+      expect(sendDigest).toHaveBeenCalledExactlyOnceWith(committed?.payload, "https://nyaaywatch.in", "HP", "himachal-pradesh");
+      await expect(context.service.publishRun(captured.run.id)).rejects.toThrow("not ready to publish");
+      expect(sendDigest).toHaveBeenCalledOnce();
+      const replay = await context.service.replayRun(captured.run.id);
+      expect(replay.cachePurgeWarning).toBe("fixture purge failure");
+      expect(sendDigest).toHaveBeenCalledOnce();
+    } finally {
+      purge.mockRestore();
+    }
+  });
+
+  it("does not turn a committed publication into a failure when digest delivery fails", async () => {
+    const sendDigest = vi.fn().mockRejectedValue(new Error("fixture email failure"));
+    const context = await createTestContext({ newsletter: { sendDigest } });
+    pools.push(context.pool);
+    const captured = await context.service.captureRun();
+    const published = await context.service.publishRun(captured.run.id);
+    expect(published.run.status).toBe("published");
+    expect(sendDigest).toHaveBeenCalledOnce();
   });
 
   it("blocks publish until a run is completed", async () => {

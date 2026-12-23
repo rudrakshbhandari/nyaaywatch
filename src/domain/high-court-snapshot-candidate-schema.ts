@@ -22,6 +22,7 @@ const HighCourtSnapshotCandidateCanonicalSchema = z.object({
   ageBuckets: HighCourtAgeBucketsSchema,
   caseTypeBreakdown: z.array(HighCourtCaseTypeBreakdownSchema).min(1).optional(),
   trends: z.array(HighCourtTrendPointSchema).min(1),
+  historicalPendingTotals: z.array(z.number().int().nonnegative()).optional(),
 });
 
 export const HighCourtSnapshotCandidateSchema = z.preprocess((value) => {
