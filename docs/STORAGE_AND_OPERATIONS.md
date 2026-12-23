@@ -15,10 +15,20 @@
    a run in PostgreSQL.
 2. **Inspect:** verify the run completed and review its candidate and evidence.
 3. **Publish:** require complete artifacts, valid data, and a passing quality
-   gate before materializing the public snapshot.
+   gate before materializing the public snapshot. The run must still be
+   completed and must not have been superseded by a committed publication
+   from another run created at the same time or later in the same court scope.
 4. **Replay:** reprocess stored source evidence through the same deterministic
    extraction and normalization steps.
 5. **Rollback:** append a publication event that restores a prior snapshot.
+
+A superseded candidate stays ineligible for direct publication even if the
+newer publication is later rolled back. If the historical source evidence
+needs to be corrected or reprocessed, explicitly replay the stored raw capture
+into a new run, understanding that replay publishes its newly derived snapshot.
+If the intent is instead to restore an already published snapshot, use the
+rollback operation with the desired publication ID. Review the evidence before
+either operation; do not attempt to bypass the supersession check.
 
 The public API and website continue to resolve the latest publication event.
 Operator endpoints require `x-operator-token`; preview runtimes keep operator
