@@ -29,6 +29,7 @@ export interface AutoPublishRequest {
    * captured. Pass that value here to short-circuit the candidate's trends.
    */
   previousPendingOverride?: number;
+  previousDistrictIds?: string[];
 }
 
 export interface AutoPublishRunnerDeps {
@@ -64,6 +65,7 @@ export async function runAutoPublish(
 
   const decision = evaluateAutoPublish({
     qualityState: inputs.qualityState,
+    missingDistrictIds: request.previousDistrictIds?.filter((id) => !inputs.districtIds?.includes(id)),
     currentPending: inputs.currentPending,
     previousPending,
     previousPendingCandidates: request.previousPendingOverride === undefined
@@ -147,6 +149,7 @@ async function hasPublishedRun(
 }
 
 interface ExtractedGateInputs {
+  districtIds?: string[];
   runId?: string;
   qualityState?: string;
   currentPending?: number;
@@ -193,8 +196,14 @@ function extractGateInputs(result: unknown, pendingField: "pendingTotalCases" | 
     .filter((value): value is number => typeof value === "number" && Number.isFinite(value));
   const previousPending = previousTrendValues.at(-1);
 
+  const districts = Array.isArray(candidate.districts) ? candidate.districts : [];
+  const districtIds = districts.flatMap((district: Record<string, unknown>) =>
+    typeof district?.districtId === "string" ? [district.districtId] : [],
+  );
+
   return {
     runId,
+    districtIds,
     qualityState,
     currentPending,
     previousPending,
@@ -208,6 +217,9 @@ export function formatReviewDetails(runId: string, decision: AutoPublishDecision
     `Reason: ${decision.reason ?? "unknown"}`,
     `Quality state: ${decision.qualityState}`,
   ];
+  if (decision.missingDistrictIds?.length) {
+    lines.push(`Previously published districts missing: ${decision.missingDistrictIds.join(", ")}`);
+  }
   if (decision.currentPending !== undefined) {
     lines.push(`Current pending: ${decision.currentPending}`);
   }
