@@ -736,21 +736,8 @@ export class PublishedSnapshotService {
   }
 
   private async loadHistoricalSnapshots(): Promise<PublishedSnapshot[]> {
-    const publications = await this.store.listPublications(this.profile.stateCode);
-    const snapshots: PublishedSnapshot[] = [];
-    const seenSnapshotIds = new Set<string>();
-
-    for (const publication of publications) {
-      if (seenSnapshotIds.has(publication.publishedSnapshotId)) {
-        continue;
-      }
-
-      seenSnapshotIds.add(publication.publishedSnapshotId);
-      const snapshot = await this.store.getPublishedSnapshotById(publication.publishedSnapshotId);
-      if (snapshot) {
-        snapshots.push(snapshot.payload);
-      }
-    }
+    const snapshots = (await this.store.listHistoricalPublishedSnapshots(this.profile.stateCode, "lower_court_state"))
+      .map((record) => record.payload);
 
     return snapshots.sort((left, right) => {
       return (

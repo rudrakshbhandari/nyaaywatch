@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createScopedTestService, createTestContext, insertHistoricalPublishedSnapshot, seedTestSnapshot } from "./helpers.js";
 
@@ -138,7 +138,19 @@ describe("PublishedSnapshotService", () => {
       ["snapshot_unpublished", "run_unpublished", "lower_court_state", "HP", "HP", 1, JSON.stringify(current.snapshot.payload), "unpublished-checksum"],
     );
 
+    // A rollback can refer to a snapshot that already has a publish event.
+    await context.pool.query(
+      `INSERT INTO publication_history (
+        id, scope_type, scope_code, state_code, published_snapshot_id, action, previous_publication_id
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      ["publication_repeat", "lower_court_state", "HP", "HP", current.snapshot.id, "rollback", current.publication.id],
+    );
+    await seedTestSnapshot(createScopedTestService(context.pool, "PB"));
+
+    const query = vi.spyOn(context.pool, "query");
     const detail = await context.service.getDistrictDetail("kangra");
+    expect(query).toHaveBeenCalledTimes(2); // Current snapshot + one batch of historical snapshots.
+    query.mockRestore();
     const history = await context.service.listSnapshotHistory();
     const archive = await context.service.listSnapshotArchive(0, 1);
     const archiveSecondPage = await context.service.listSnapshotArchive(1, 1);

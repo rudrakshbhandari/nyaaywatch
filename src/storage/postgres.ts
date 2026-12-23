@@ -384,6 +384,22 @@ export class PgWarehouseStore {
     return result.rows[0] ? mapPublishedSnapshot(result.rows[0]) : null;
   }
 
+  async listHistoricalPublishedSnapshots(scopeCode: string, scopeType: ScopeType = inferScopeType(scopeCode)): Promise<PublishedSnapshotRecord[]> {
+    const result = await this.db.query(
+      `SELECT ps.*
+      FROM (
+        SELECT published_snapshot_id, MAX(created_at) AS latest_publication_at
+        FROM publication_history
+        WHERE scope_type = $1 AND scope_code = $2
+        GROUP BY published_snapshot_id
+      ) ph
+      JOIN published_snapshots ps ON ps.id = ph.published_snapshot_id
+      ORDER BY ph.latest_publication_at DESC`,
+      [scopeType, scopeCode],
+    );
+    return result.rows.map(mapPublishedSnapshot);
+  }
+
   async getHighCourtPublishedSnapshotById(snapshotId: string): Promise<HighCourtPublishedSnapshotRecord | null> {
     const result = await this.db.query("SELECT * FROM published_snapshots WHERE id = $1", [snapshotId]);
     return result.rows[0] ? mapHighCourtPublishedSnapshot(result.rows[0]) : null;
