@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { extractSourceSnapshotAt } from "../src/extract/njdg-html.js";
+import { extractDistrictOptions, extractSourceSnapshotAt } from "../src/extract/njdg-html.js";
 
 const OLD_LABEL = "<p>Last Reviewed and Updated on : 10-04-2026</p>";
 const LIVE_LABEL = '<p class="pt-md-4">Last Updated :<strong> 09-10-2026</strong></p>';
@@ -30,5 +30,18 @@ describe("NJDG source snapshot date", () => {
     expect(() => extractSourceSnapshotAt("<p>No date here</p>")).toThrow(
       "Could not extract source snapshot date from NJDG HTML.",
     );
+  });
+});
+
+
+describe("NJDG district selector", () => {
+  it("reads the stored Himachal district list, excluding only the placeholder", () => {
+    const html = readFileSync("fixtures/himachal/raw-html/state.html", "utf8");
+    expect(extractDistrictOptions(html)).toHaveLength(12);
+  });
+
+  it("rejects malformed district options rather than silently shrinking coverage", () => {
+    expect(() => extractDistrictOptions(`<select id="dist_code1"><option value=''>Select District</option><option value="1">A</option><option>B</option></select>`)).toThrow(/Malformed/);
+    expect(() => extractDistrictOptions(`<select id="dist_code1"><option value=''>Select District</option><option value="1">A</option><option value="1">B</option></select>`)).toThrow(/duplicate/);
   });
 });

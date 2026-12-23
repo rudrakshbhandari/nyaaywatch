@@ -168,7 +168,9 @@ flowchart TD
 - Publish requires an operator action or a passing auto-publish gate. The change gate compares each complete run with an agreed median of its recent prior trend points, so one bad historical publication does not poison later comparisons while a sustained jump or conflicted short history still goes to review.
 - Auto-publish validates fresh internal runs against quality and delta guardrails,
   publishes when safe, and sends the provider-configured alarm when blocked.
+- For lower-court candidates, the sweep also compares district IDs with the latest active publication for that scope. Missing previously published districts trigger a `districts_missing` review hold even when statewide totals pass. Investigate the source coverage; use manual publication only after explicitly reviewing an intentional coverage change.
 - A daily publish-pending sweep walks quality-complete runs per scope from the past 3 days and runs each through the same gate. It sends one review digest per scope with held run IDs and gate values, excluding runs superseded by a later successful publication. Unresolved runs in that window appear in each daily reminder; publish failures still alert immediately.
+- A newly committed lower-court publication attempts its configured subscriber digest from the exact published snapshot, whether published through the operator API or scheduled sweep. Replay and rollback do not send digests. Delivery failures are logged separately from publication state.
 - Published snapshot read models drive every public surface; rollback is one operator call.
 - Azure is the production target. Deployment configuration lives under
   `infra/azure/production/`. Pull request previews use a separate,
@@ -216,11 +218,13 @@ The local stack starts PostgreSQL and Azurite Blob Storage. `dev:bootstrap` load
 
 If ports `5432` or `10000` are already in use, set `POSTGRES_PORT` and `AZURITE_BLOB_PORT` in `.env`.
 
-Stop the local services with:
+Stop the local services without deleting the PostgreSQL or Azurite data volumes:
 
 ```bash
 npm run docker:down
 ```
+
+To deliberately reset all local persisted data, run `docker compose down -v` instead. This permanently deletes the local Compose volumes.
 
 ## Test the project
 
@@ -264,6 +268,10 @@ npm run operator:publish -- <run-id> "Publish completed snapshot"
 npm run operator:replay -- <run-id>
 npm run operator:rollback -- <publication-id>
 ```
+
+A completed run superseded by a newer committed publication in the same court scope cannot be published directly, even after rollback. Use an explicit replay to reprocess its stored evidence into a new run, or rollback to restore an already published snapshot. See [Storage and operator flow](docs/STORAGE_AND_OPERATIONS.md).
+
+A successful operator replay (lower court, High Court, or Supreme Court) may include `cachePurgeWarning` in its result when the publication committed but the cache purge failed. This is not a failed replay. Verify the published run and recover the affected public-route cache separately; do not replay again just to retry the purge. See [Storage and operator flow](docs/STORAGE_AND_OPERATIONS.md).
 
 Scheduled internal fetches run as Azure Container Apps Jobs; repository verification and watchdogs run through GitHub Actions. Read [Storage and operator flow](docs/STORAGE_AND_OPERATIONS.md), [Development workflow](docs/DEVELOPMENT_WORKFLOW.md), and [Release policy](docs/RELEASE_POLICY.md) before using those paths. Production operation requires separate credentials and access; it is not part of the local quickstart.
 

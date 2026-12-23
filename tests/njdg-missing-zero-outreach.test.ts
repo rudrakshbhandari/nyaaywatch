@@ -7,6 +7,7 @@ import {
   deriveOutreachReplyTo,
   deriveOutreachRecipients,
   parseEmailList,
+  planNjdgOutreach,
   sourceReportsMissingMonthlyMovement,
   validateOutreachSourceEmail,
   type MissingMonthlyMovementIssue,
@@ -106,6 +107,21 @@ describe("NJDG missing zero outreach", () => {
     expect(message.text).toContain("under your High Court CPC coverage");
     expect(message.text).toContain("We are marking these derived monthly movement metrics as N/A");
     expect(message.text).toContain("NJDG shows a non-zero pending backlog but reports 0 filed and 0 disposed cases");
+  });
+
+  it("includes every jurisdiction row even when another CPC exceeds the first 25 rows", () => {
+    const rows = Array.from({ length: 26 }, (_, i) => issue({ scope: "district", districtName: `District ${i + 1}` }));
+    rows.push(issue({ stateCode: "ML", stateName: "Meghalaya" }));
+    const batches = planNjdgOutreach("https://nyaaywatch.in", rows, "cpc-asm@aij.gov.in, oversight@example.com");
+    expect(batches.map((batch) => batch.issues.length)).toEqual([25, 1, 1]);
+    expect(batches.flatMap((batch) => batch.issues)).toEqual(rows);
+    expect(batches[1]!.message.text).toContain("District 26");
+    expect(batches[2]!.message.to).toEqual(["cpc-mgl@aij.gov.in", "oversight@example.com"]);
+    expect(batches[2]!.message.text).toContain("Meghalaya");
+    expect(batches[2]!.message.text).not.toContain("Arunachal Pradesh");
+    expect(batches.every((batch) => !batch.message.text.includes("Additional affected rows"))).toBe(true);
+    const archiveKeys = batches.map((_, i) => buildOutreachArchiveKey("2026-05-01T06:02:51.350Z", i + 1));
+    expect(new Set(archiveKeys).size).toBe(batches.length);
   });
 
   it("parses comma-separated recipient overrides", () => {

@@ -1,7 +1,7 @@
 import request from "supertest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createTestApp, createTestContext, seedTestSnapshot } from "./helpers.js";
+import { createTestApp, createTestContext, insertHistoricalPublishedSnapshot, seedTestSnapshot } from "./helpers.js";
 
 describe("Subscribe and RSS routes", () => {
   const pools: Array<{ end: () => Promise<void> }> = [];
@@ -134,7 +134,7 @@ describe("Subscribe and RSS routes", () => {
     expect(second.text).toContain("already subscribed");
   });
 
-  it("GET /subscribe/confirm/:token confirms a pending subscription", async () => {
+  it("GET and HEAD confirmation are safe; POST confirms a pending subscription", async () => {
     const context = await createTestContext();
     pools.push(context.pool);
     await seedTestSnapshot(context.service);
@@ -160,7 +160,14 @@ describe("Subscribe and RSS routes", () => {
     );
     const token = row.rows[0]!.token;
 
-    const confirmRes = await request(app).get(`/subscribe/confirm/${token}`);
+    const path = `/subscribe/confirm/${token}`;
+    const page = await request(app).get(path);
+    expect(page.text).toContain('method="post"');
+    expect(page.headers["cache-control"]).toBe("no-store");
+    expect((await request(app).head(path)).status).toBe(200);
+    expect((await context.pool.query("SELECT confirmed FROM newsletter_subscriptions WHERE token = $1", [token])).rows[0]!.confirmed).toBe(false);
+
+    const confirmRes = await request(app).post(path);
     expect(confirmRes.status).toBe(200);
     expect(confirmRes.text).toContain("Subscription confirmed");
 
@@ -172,7 +179,7 @@ describe("Subscribe and RSS routes", () => {
     expect(check.rows[0]!.confirmed).toBe(true);
   });
 
-  it("GET /unsubscribe/:token unsubscribes and shows removed page", async () => {
+  it("GET and HEAD unsubscribe are safe; POST unsubscribes", async () => {
     const context = await createTestContext();
     pools.push(context.pool);
     await seedTestSnapshot(context.service);
@@ -197,7 +204,12 @@ describe("Subscribe and RSS routes", () => {
     );
     const token = row.rows[0]!.token;
 
-    const unsubRes = await request(app).get(`/unsubscribe/${token}`);
+    const path = `/unsubscribe/${token}`;
+    expect((await request(app).get(path)).text).toContain('method="post"');
+    expect((await request(app).head(path)).status).toBe(200);
+    expect((await context.pool.query("SELECT unsubscribed_at FROM newsletter_subscriptions WHERE token = $1", [token])).rows[0]!.unsubscribed_at).toBeNull();
+
+    const unsubRes = await request(app).post(path);
     expect(unsubRes.status).toBe(200);
     expect(unsubRes.text).toContain("removed");
 
@@ -240,7 +252,7 @@ describe("Subscribe and RSS routes", () => {
     );
     const oldToken = existing.rows[0]!.token;
 
-    await request(app).get(`/unsubscribe/${oldToken}`);
+    await request(app).post(`/unsubscribe/${oldToken}`);
 
     const resubscribe = await request(app)
       .post("/subscribe")
@@ -317,6 +329,51 @@ describe("Subscribe and RSS routes", () => {
     expect(res.text).toContain('<rss version="2.0"');
     expect(res.text).toContain("NyaayWatch — Himachal Pradesh");
     expect(res.text).toContain("<item>");
+  });
+
+  it("reports each publication's own headline figures in the RSS feed", async () => {
+    const context = await createTestContext();
+    pools.push(context.pool);
+    await insertHistoricalPublishedSnapshot(context.pool, {
+      runId: "rss-older-run",
+      snapshotId: "rss-older-snapshot",
+      publicationId: "rss-older-publication",
+      sourceSnapshotAt: "2026-04-01T00:00:00.000Z",
+      publishedAt: "2026-04-01T00:00:00.000Z",
+      pendingCases: 12345,
+      flaggedDistricts: 2,
+    });
+    await insertHistoricalPublishedSnapshot(context.pool, {
+      runId: "rss-newer-run",
+      snapshotId: "rss-newer-snapshot",
+      publicationId: "rss-newer-publication",
+      sourceSnapshotAt: "2026-04-02T00:00:00.000Z",
+      publishedAt: "2026-04-02T00:00:00.000Z",
+      pendingCases: 67890,
+      flaggedDistricts: 3,
+    });
+    const app = createTestApp(
+      context.config,
+      context.service,
+      context.publicServices,
+      context.highCourtServices,
+      context.supremeCourtService,
+      context.pool,
+    );
+
+    const res = await request(app).get("/states/himachal-pradesh/feed.xml");
+    expect(res.status).toBe(200);
+    const items = res.text.match(/<item>[\s\S]*?<\/item>/g) ?? [];
+    expect(items).toHaveLength(2);
+    const oldItem = items.find((item) => item.includes("publication-rss-older-publication"));
+    const newItem = items.find((item) => item.includes("publication-rss-newer-publication"));
+    expect(oldItem).toContain("Cases waiting: 12,345");
+    expect(oldItem).toContain("Flagged districts: 2");
+    expect(oldItem).not.toContain("67,890");
+    expect(newItem).toContain("Cases waiting: 67,890");
+    expect(newItem).toContain("Flagged districts: 3");
+    expect(oldItem).not.toContain("Typical wait");
+    expect(oldItem).not.toContain("Cleared per 100 filed");
   });
 
   it("GET /states/unknown-state/feed.xml returns 404", async () => {

@@ -1,6 +1,4 @@
 import type { PublicationHistoryEntry } from "../../services/published-snapshot-service.js";
-import type { PublishedSnapshot } from "../../domain/snapshot-schema.js";
-import { formatClearancePer100 } from "./metric-insights.js";
 
 function escapeXml(s: string): string {
   return s
@@ -17,9 +15,8 @@ export function renderRssFeed(opts: {
   link: string;
   feedUrl: string;
   entries: PublicationHistoryEntry[];
-  currentSnapshot: PublishedSnapshot | null;
 }): string {
-  const { title, description, link, feedUrl, entries, currentSnapshot } = opts;
+  const { title, description, link, feedUrl, entries } = opts;
   const lastBuildDate = entries[0]?.publication.createdAt ?? new Date().toISOString();
 
   const items = entries.slice(0, 20).map((entry) => {
@@ -27,7 +24,7 @@ export function renderRssFeed(opts: {
     const pubDate = new Date(entry.publication.createdAt).toUTCString();
     const guid = `${link}#publication-${escapeXml(entry.publication.id)}`;
     const itemTitle = `${escapeXml(snap.stateName)} snapshot · ${snap.referenceDateAt.slice(0, 10)}`;
-    const itemDesc = buildItemDescription(entry, currentSnapshot);
+    const itemDesc = buildItemDescription(entry);
 
     return `  <item>
     <title>${itemTitle}</title>
@@ -52,26 +49,18 @@ ${items.join("\n")}
 </rss>`;
 }
 
-function buildItemDescription(
-  entry: PublicationHistoryEntry,
-  current: PublishedSnapshot | null,
-): string {
+function buildItemDescription(entry: PublicationHistoryEntry): string {
   const lines: string[] = [
     `<strong>${entry.snapshot.stateName}</strong> — snapshot published ${entry.snapshot.referenceDateAt.slice(0, 10)}`,
     `<br>Methodology: ${entry.snapshot.methodologyVersion}`,
     `<br>Source: ${entry.snapshot.sourceAttribution}`,
   ];
 
-  if (current) {
-    const { stats } = current;
-    lines.push(
-      `<br><br><strong>Current headline numbers:</strong>`,
-      `<br>Cases waiting: ${stats.pendingCases.toLocaleString("en-IN")}`,
-      `<br>Cleared per 100 filed: ${formatClearancePer100(stats, 1)}`,
-      `<br>Typical wait: ~${Math.round(stats.medianCaseAgeDays / 30)} months`,
-      `<br>Flagged districts: ${stats.flaggedDistricts.toLocaleString("en-IN")}`,
-    );
-  }
+  lines.push(
+    `<br><br><strong>Snapshot headline numbers:</strong>`,
+    `<br>Cases waiting: ${entry.stats.pendingCases.toLocaleString("en-IN")}`,
+    `<br>Flagged districts: ${entry.stats.flaggedDistricts.toLocaleString("en-IN")}`,
+  );
 
   return lines.join("");
 }

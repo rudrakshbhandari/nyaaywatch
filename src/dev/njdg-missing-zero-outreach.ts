@@ -106,7 +106,7 @@ async function main() {
   const send = args.includes("--send");
   const issues = await findMissingMonthlyMovementIssues(baseUrl);
   const recipients = deriveOutreachRecipients(issues);
-  const message = composeNjdgOutreachMessage(baseUrl, issues, recipients);
+  const batches = planNjdgOutreach(baseUrl, issues);
   const checkedAt = new Date().toISOString();
   const summary = {
     baseUrl,
@@ -119,9 +119,7 @@ async function main() {
     replyToRecipients: [] as string[],
     sendRequested: send,
     sent: false,
-    emailMessageId: null as string | null,
-    archiveContainer: null as string | null,
-    archiveKey: null as string | null,
+    deliveries: [] as Array<{ to: string[]; issueCount: number; result?: SendOutreachResult; error?: string }>,
     issues,
   };
 
@@ -131,19 +129,32 @@ async function main() {
   }
 
   if (send) {
-    const result = await sendOutreachEmail(message, { baseUrl, checkedAt, issues });
-    summary.sent = true;
-    summary.bccRecipientCount = result.bcc.length;
-    summary.bccRecipients = result.bcc;
-    summary.replyToRecipients = result.replyTo;
-    summary.emailMessageId = result.messageId;
-    summary.archiveContainer = result.archiveContainer;
-    summary.archiveKey = result.archiveKey;
+    for (const [index, batch] of batches.entries()) {
+      try {
+        const result = await sendOutreachEmail(batch.message, {
+          baseUrl, checkedAt, issues: batch.issues,
+          batchNumber: batches.length > 1 ? index + 1 : undefined,
+        });
+        summary.deliveries.push({ to: batch.message.to, issueCount: batch.issues.length, result });
+        summary.bccRecipientCount = result.bcc.length;
+        summary.bccRecipients = result.bcc;
+        summary.replyToRecipients = result.replyTo;
+      } catch (err) {
+        summary.deliveries.push({ to: batch.message.to, issueCount: batch.issues.length, error: String(err) });
+      }
+    }
+    summary.sent = summary.deliveries.every((delivery) => delivery.result !== undefined);
   } else {
-    console.log(message.text);
+    for (const { message } of batches) {
+      console.log(`To: ${message.to.join(", ")}
+${message.text}`);
+    }
   }
 
   console.log(JSON.stringify(summary, null, 2));
+  if (send && !summary.sent) {
+    throw new Error("One or more NJDG outreach deliveries failed; inspect the per-delivery summary.");
+  }
 }
 
 async function findMissingMonthlyMovementIssues(baseUrl: string): Promise<MissingMonthlyMovementIssue[]> {
@@ -195,6 +206,30 @@ async function findMissingMonthlyMovementIssues(baseUrl: string): Promise<Missin
   }
 
   return issues;
+}
+
+export function planNjdgOutreach(baseUrl: string, issues: MissingMonthlyMovementIssue[], extraRecipients = process.env.NJDG_OUTREACH_TO) {
+  // Validate every CPC mapping before any message can be sent.
+  const official = deriveOutreachRecipients(issues, "");
+  const groups = new Map<string, MissingMonthlyMovementIssue[]>();
+  for (const issue of issues) {
+    const recipient = OFFICIAL_CPC_EMAIL_BY_STATE_CODE[issue.stateCode as SupportedStateCode];
+    const rows = groups.get(recipient) ?? [];
+    rows.push(issue);
+    groups.set(recipient, rows);
+  }
+
+  // Additional monitoring contacts receive copies, but an official CPC
+  // address explicitly listed as extra still receives only its own rows.
+  const extras = uniqueEmailList(parseEmailList(extraRecipients)).filter((email) => !official.includes(email));
+  const batches: Array<{ issues: MissingMonthlyMovementIssue[]; message: NjdgOutreachMessage }> = [];
+  for (const [recipient, rows] of groups) {
+    for (let i = 0; i < rows.length; i += 25) {
+      const batch = rows.slice(i, i + 25);
+      batches.push({ issues: batch, message: composeNjdgOutreachMessage(baseUrl, batch, [recipient, ...extras]) });
+    }
+  }
+  return batches;
 }
 
 export function composeNjdgOutreachMessage(baseUrl: string, issues: MissingMonthlyMovementIssue[], to = deriveOutreachRecipients(issues)) {
@@ -268,11 +303,11 @@ export function deriveOutreachReplyTo(sourceEmail: string, replyTo = process.env
   return uniqueEmailList([...parseEmailList(replyTo), sourceEmail.trim()].filter(Boolean));
 }
 
-export function buildOutreachArchiveKey(checkedAtIso: string): string {
+export function buildOutreachArchiveKey(checkedAtIso: string, batchNumber?: number): string {
   const date = checkedAtIso.slice(0, 10);
   const [year, month, day] = date.split("-");
   const safeTimestamp = checkedAtIso.replace(/[:.]/g, "-");
-  return `ops/njdg-missing-zero-outreach/${year}/${month}/${day}/${safeTimestamp}.json`;
+  return `ops/njdg-missing-zero-outreach/${year}/${month}/${day}/${safeTimestamp}${batchNumber === undefined ? "" : `-batch-${batchNumber}`}.json`;
 }
 
 function uniqueEmailList(values: string[]): string[] {
@@ -281,7 +316,7 @@ function uniqueEmailList(values: string[]): string[] {
 
 async function sendOutreachEmail(
   message: NjdgOutreachMessage,
-  context: { baseUrl: string; checkedAt: string; issues: MissingMonthlyMovementIssue[] },
+  context: { baseUrl: string; checkedAt: string; issues: MissingMonthlyMovementIssue[]; batchNumber?: number },
 ): Promise<SendOutreachResult> {
   const source = validateOutreachSourceEmail(process.env.NJDG_OUTREACH_SENDER ?? "");
   const emailConnectionString = process.env.AZURE_COMMUNICATION_CONNECTION_STRING?.trim();
@@ -299,7 +334,7 @@ async function sendOutreachEmail(
 
   const bcc = deriveOutreachBcc(source);
   const replyTo = deriveOutreachReplyTo(source);
-  const archiveKey = buildOutreachArchiveKey(context.checkedAt);
+  const archiveKey = buildOutreachArchiveKey(context.checkedAt, context.batchNumber);
   await archiveOutreachEmail({
     accountUrl: storageAccountUrl,
     container: archiveContainer,
