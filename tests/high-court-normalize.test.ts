@@ -22,6 +22,7 @@ const PREVIOUS_HIGH_COURT_SNAPSHOT: HighCourtPublishedSnapshot = {
     freshnessDays: 0,
     sourceAttribution: "High Courts of India National Judicial Data Grid for High Court of Madhya Pradesh",
     publishedFromRunId: "run_mphc_prev",
+    monthlyMetricProvenance: { institutedLastMonth: null, disposedLastMonth: null },
   },
   stats: {
     pendingCivilCases: 80000,
@@ -194,7 +195,7 @@ describe("buildHighCourtSnapshotCandidate", () => {
   });
 
   it("carries the prior published monthly metric forward when the source has not republished it yet", () => {
-    const candidate = buildHighCourtSnapshotCandidate(buildRecomputingMphcExtract(), [PREVIOUS_HIGH_COURT_SNAPSHOT]);
+    const candidate = buildHighCourtSnapshotCandidate(buildRecomputingMphcExtract("2026-05-31T00:00:00.000Z"), [PREVIOUS_HIGH_COURT_SNAPSHOT]);
 
     // Instituted-in-last-month was deferred by the source (null), so it carries forward
     // from the most recent published snapshot instead of failing the whole run.
@@ -208,12 +209,52 @@ describe("buildHighCourtSnapshotCandidate", () => {
     expect(candidate.snapshot.qualityState).toBe("complete");
     // The carried-forward total flows into the trend series too.
     expect(candidate.trends.at(-1)).toEqual({
-      referenceDateAt: "2026-06-02T00:00:00.000Z",
+      referenceDateAt: "2026-05-31T00:00:00.000Z",
       referenceDateKind: "source_snapshot_at",
       pendingTotalCases: 93500,
       institutedLastMonthTotalCases: 5900,
       disposedLastMonthTotalCases: 5770,
     });
+  });
+
+  it("does not carry a May value into June, including across the IST midnight boundary", () => {
+    expect(() => buildHighCourtSnapshotCandidate(
+      buildRecomputingMphcExtract("2026-05-31T18:30:00.000Z"),
+      [PREVIOUS_HIGH_COURT_SNAPSHOT],
+    )).toThrow("no same-month reading with verified provenance");
+    expect(() => buildHighCourtSnapshotCandidate(
+      buildRecomputingMphcExtract(),
+      [PREVIOUS_HIGH_COURT_SNAPSHOT],
+    )).toThrow("no same-month reading with verified provenance");
+  });
+
+  it("preserves the actual monthly metric source through successive carry-forwards", () => {
+    const first = buildHighCourtSnapshotCandidate(
+      buildRecomputingMphcExtract("2026-05-30T08:00:00.000Z"),
+      [PREVIOUS_HIGH_COURT_SNAPSHOT],
+    );
+    const firstPublished = materializeHighCourtPublishedSnapshot(first, "2026-05-30T09:00:00.000Z", "run_first");
+    const second = buildHighCourtSnapshotCandidate(
+      buildRecomputingMphcExtract("2026-05-31T00:00:00.000Z"),
+      [firstPublished, PREVIOUS_HIGH_COURT_SNAPSHOT],
+    );
+    expect(second.snapshot.monthlyMetricProvenance).toEqual({
+      institutedLastMonth: {
+        referenceDateAt: "2026-05-30T00:00:00.000Z",
+        publishedAt: "2026-05-30T03:00:00.000Z",
+        publishedFromRunId: "run_mphc_prev",
+      },
+      disposedLastMonth: null,
+    });
+  });
+
+  it("holds a candidate if the latest prior reading has no trustworthy monthly provenance", () => {
+    const { monthlyMetricProvenance: _omitted, ...legacyMetadata } = PREVIOUS_HIGH_COURT_SNAPSHOT.snapshot;
+    const legacy = { ...PREVIOUS_HIGH_COURT_SNAPSHOT, snapshot: legacyMetadata };
+    expect(() => buildHighCourtSnapshotCandidate(
+      buildRecomputingMphcExtract("2026-05-31T00:00:00.000Z"),
+      [legacy],
+    )).toThrow("no same-month reading with verified provenance");
   });
 
   it("fails when a monthly metric is missing and there is no prior snapshot to carry forward", () => {
@@ -281,7 +322,7 @@ describe("buildHighCourtSnapshotCandidate", () => {
       stats: { ...PREVIOUS_HIGH_COURT_SNAPSHOT.stats, institutedLastMonthTotalCases: 6400 },
     };
 
-    const candidate = buildHighCourtSnapshotCandidate(buildRecomputingMphcExtract("2026-06-02T00:00:00.000Z"), [
+    const candidate = buildHighCourtSnapshotCandidate(buildRecomputingMphcExtract("2026-05-31T00:00:00.000Z"), [
       rolledBackToA, // active after rollback → leads the recency-ordered list
       rolledBackCorrectionB, // later publishedAt but superseded by the rollback
     ]);

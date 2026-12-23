@@ -14,9 +14,9 @@ export function buildHighCourtSnapshotCandidate(
 
   // When NJDG is recomputing a monthly accumulator it does not publish the value
   // (extraction yields null). Carry the most recent published reading forward so a
-  // transient source gap does not block the daily run. These are slow-moving
-  // month-to-date accumulators, so the prior reading is the best available estimate
-  // until the source republishes.
+  // transient source gap does not block the daily run when the reading belongs to
+  // the same IST reporting month. Record its original publication; never infer a
+  // new month's value from a previous month or an untraced legacy reading.
   const institutedLastMonth = resolveMonthlyMetric(
     extracted.institutedLastMonth,
     previousSnapshots,
@@ -26,6 +26,7 @@ export function buildHighCourtSnapshotCandidate(
       criminalCases: stats.institutedLastMonthCriminalCases,
       totalCases: stats.institutedLastMonthTotalCases,
     }),
+    "institutedLastMonth",
     "instituted in last month",
     extracted.courtCode,
   );
@@ -38,6 +39,7 @@ export function buildHighCourtSnapshotCandidate(
       criminalCases: stats.disposedLastMonthCriminalCases,
       totalCases: stats.disposedLastMonthTotalCases,
     }),
+    "disposedLastMonth",
     "disposal in last month",
     extracted.courtCode,
   );
@@ -56,17 +58,21 @@ export function buildHighCourtSnapshotCandidate(
       methodologyVersion: HIGH_COURT_METHODOLOGY_VERSION,
       qualityState: "complete",
       sourceAttribution: extracted.sourceAttribution,
+      monthlyMetricProvenance: {
+        institutedLastMonth: institutedLastMonth.carriedFrom,
+        disposedLastMonth: disposedLastMonth.carriedFrom,
+      },
     },
     stats: {
       pendingCivilCases: extracted.pendingCases.civilCases,
       pendingCriminalCases: extracted.pendingCases.criminalCases,
       pendingTotalCases: extracted.pendingCases.totalCases,
-      institutedLastMonthCivilCases: institutedLastMonth.civilCases,
-      institutedLastMonthCriminalCases: institutedLastMonth.criminalCases,
-      institutedLastMonthTotalCases: institutedLastMonth.totalCases,
-      disposedLastMonthCivilCases: disposedLastMonth.civilCases,
-      disposedLastMonthCriminalCases: disposedLastMonth.criminalCases,
-      disposedLastMonthTotalCases: disposedLastMonth.totalCases,
+      institutedLastMonthCivilCases: institutedLastMonth.value.civilCases,
+      institutedLastMonthCriminalCases: institutedLastMonth.value.criminalCases,
+      institutedLastMonthTotalCases: institutedLastMonth.value.totalCases,
+      disposedLastMonthCivilCases: disposedLastMonth.value.civilCases,
+      disposedLastMonthCriminalCases: disposedLastMonth.value.criminalCases,
+      disposedLastMonthTotalCases: disposedLastMonth.value.totalCases,
     },
     ageBuckets: {
       lessThanOneYear: extracted.ageBucketTotals.lessThanOneYear,
@@ -79,37 +85,35 @@ export function buildHighCourtSnapshotCandidate(
       referenceDateAt,
       referenceDateKind,
       pendingTotalCases: extracted.pendingCases.totalCases,
-      institutedLastMonthTotalCases: institutedLastMonth.totalCases,
-      disposedLastMonthTotalCases: disposedLastMonth.totalCases,
+      institutedLastMonthTotalCases: institutedLastMonth.value.totalCases,
+      disposedLastMonthTotalCases: disposedLastMonth.value.totalCases,
     }),
   });
 }
+
+type MonthlyMetricProvenance = NonNullable<HighCourtPublishedSnapshot["snapshot"]["monthlyMetricProvenance"]>;
 
 function resolveMonthlyMetric(
   current: HighCourtMetricBreakdown | null,
   previousSnapshotsByPublicationRecency: HighCourtPublishedSnapshot[],
   referenceDateAt: string,
   pickFromStats: (stats: HighCourtPublishedSnapshot["stats"]) => HighCourtMetricBreakdown,
+  metricKey: keyof MonthlyMetricProvenance,
   metricLabel: string,
   courtCode: string,
-): HighCourtMetricBreakdown {
+): { value: HighCourtMetricBreakdown; carriedFrom: MonthlyMetricProvenance[keyof MonthlyMetricProvenance] } {
   if (current) {
-    return current;
+    return { value: current, carriedFrom: null };
   }
 
-  // Carry forward the most recent PERIOD on or before this candidate's reference date,
-  // and within that period the active publication. `previousSnapshots` arrives in
-  // publication-event recency order, so the first entry matching the greatest eligible
-  // referenceDateAt is the currently-active one for that period. Combining the two
-  // orderings keeps every case correct:
-  //   - newer period wins: a June 1 value is preferred over an older May 31 replay even
-  //     if the replay is the more recent publication event;
-  //   - rollback: within a period a rollback is the newest publication event, so its
-  //     target wins over a later-but-rolled-back correction;
-  //   - same-date correction: the correction is published after the value it replaces;
-  //   - replay of an older capture: newer-dated publications are excluded by the bound.
+  // Select the latest same-month reading on or before this reference date.
+  // Within the same reference date, publication-event order preserves rollbacks
+  // and corrections; newer-dated captures cannot leak into an older replay.
   const eligible = previousSnapshotsByPublicationRecency.filter(
-    (snapshot) => snapshot.snapshot.referenceDateAt <= referenceDateAt,
+    (snapshot) =>
+      snapshot.snapshot.courtCode === courtCode &&
+      snapshot.snapshot.referenceDateAt <= referenceDateAt &&
+      istYearMonth(snapshot.snapshot.referenceDateAt) === istYearMonth(referenceDateAt),
   );
   const latestEligibleReferenceDate = eligible.reduce(
     (latest, snapshot) => (snapshot.snapshot.referenceDateAt > latest ? snapshot.snapshot.referenceDateAt : latest),
@@ -118,14 +122,33 @@ function resolveMonthlyMetric(
   const activePrior = eligible.find(
     (snapshot) => snapshot.snapshot.referenceDateAt === latestEligibleReferenceDate,
   );
-
-  if (!activePrior) {
+  const priorMetadata = activePrior?.snapshot;
+  const priorProvenance = priorMetadata?.monthlyMetricProvenance?.[metricKey];
+  // Legacy snapshots did not distinguish fresh from carried values. Do not
+  // assume their date proves that the metric itself came from that month.
+  const carriedFrom = priorProvenance === null && priorMetadata?.publishedFromRunId
+    ? {
+        referenceDateAt: priorMetadata.referenceDateAt,
+        publishedAt: priorMetadata.publishedAt,
+        publishedFromRunId: priorMetadata.publishedFromRunId,
+      }
+    : priorProvenance;
+  if (
+    !activePrior ||
+    !carriedFrom ||
+    carriedFrom.referenceDateAt > referenceDateAt ||
+    istYearMonth(carriedFrom.referenceDateAt) !== istYearMonth(referenceDateAt)
+  ) {
     throw new Error(
-      `Cannot carry forward ${metricLabel} for ${courtCode}: source has not published the value yet and there is no prior snapshot on or before ${referenceDateAt} to carry forward.`,
+      `Cannot carry forward ${metricLabel} for ${courtCode}: source has not published the value yet and no same-month reading with verified provenance is available on or before ${referenceDateAt}.`,
     );
   }
 
-  return pickFromStats(activePrior.stats);
+  return { value: pickFromStats(activePrior.stats), carriedFrom };
+}
+
+function istYearMonth(iso: string): string {
+  return new Date(new Date(iso).getTime() + (5 * 60 + 30) * 60 * 1000).toISOString().slice(0, 7);
 }
 
 export function materializeHighCourtPublishedSnapshot(
