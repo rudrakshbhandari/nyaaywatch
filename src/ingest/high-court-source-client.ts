@@ -37,12 +37,6 @@ export class HcNjdgSourceClient implements HighCourtSourceClient {
   }
 }
 
-export class HcNjdgHimachalSourceClient extends HcNjdgSourceClient {
-  constructor() {
-    super(getHighCourtProfile("HPHC"));
-  }
-}
-
 export function buildHighCourtPageUrl(profile: HighCourtProfile): string {
   if (profile.hcNjdgStateValue.length === 0) {
     throw new Error(`Missing HC NJDG state selector value for ${profile.courtCode}.`);

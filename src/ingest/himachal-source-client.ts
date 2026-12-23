@@ -90,12 +90,6 @@ export class FixtureNjdgStateSourceClient implements NjdgSourceClient {
   }
 }
 
-export class NjdgHimachalSourceClient extends NjdgStateSourceClient {
-  constructor() {
-    super(getStateProfile("HP"));
-  }
-}
-
 export class FixtureHimachalSourceClient extends FixtureNjdgStateSourceClient {
   constructor(fixturesDirectory: string) {
     super(getStateProfile("HP"), fixturesDirectory);
