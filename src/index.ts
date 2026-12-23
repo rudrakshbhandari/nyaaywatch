@@ -10,6 +10,7 @@ import { logError, logInfo } from "./lib/logger.js";
 import { createPreviewRuntime, type AppRuntime } from "./preview/runtime.js";
 import { PublishedHighCourtSnapshotService } from "./services/published-high-court-snapshot-service.js";
 import { PublishedSupremeCourtSnapshotService } from "./services/published-supreme-court-snapshot-service.js";
+import { NewsletterService } from "./services/newsletter-service.js";
 import { PublishedSnapshotService } from "./services/published-snapshot-service.js";
 import { createArtifactStore } from "./storage/artifact-store.js";
 import { PgWarehouseStore } from "./storage/postgres.js";
@@ -56,7 +57,8 @@ async function createRuntime(): Promise<AppRuntime> {
   const store = PgWarehouseStore.fromPool(pool);
   const artifactStore = createArtifactStore(config);
   const sourceClient = new NjdgStateSourceClient(profile);
-  const service = new PublishedSnapshotService(config, profile, store, artifactStore, sourceClient);
+  const newsletter = new NewsletterService(pool, config);
+  const service = new PublishedSnapshotService(config, profile, store, artifactStore, sourceClient, newsletter);
   const publicServices = Object.fromEntries(
     listStateProfiles().map((publicProfile) => {
       const publicService =
@@ -68,6 +70,7 @@ async function createRuntime(): Promise<AppRuntime> {
               store,
               artifactStore,
               new NjdgStateSourceClient(publicProfile),
+              newsletter,
             );
       return [publicProfile.stateCode, publicService];
     }),

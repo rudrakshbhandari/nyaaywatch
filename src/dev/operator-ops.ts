@@ -8,6 +8,7 @@ import { createHighCourtSourceClient } from "../ingest/high-court-source-client.
 import { createSupremeCourtSourceClient } from "../ingest/supreme-court-source-client.js";
 import { PublishedHighCourtSnapshotService } from "../services/published-high-court-snapshot-service.js";
 import { PublishedSupremeCourtSnapshotService } from "../services/published-supreme-court-snapshot-service.js";
+import { NewsletterService } from "../services/newsletter-service.js";
 import { PublishedSnapshotService } from "../services/published-snapshot-service.js";
 import { createArtifactStore } from "../storage/artifact-store.js";
 import { PgWarehouseStore } from "../storage/postgres.js";
@@ -153,7 +154,8 @@ export async function runOperatorInvocation(
     }
 
     const sourceClient = new NjdgStateSourceClient(profile);
-    const service = new PublishedSnapshotService(config, profile, store, artifactStore, sourceClient);
+    const newsletter = invocation.command === "publish" ? new NewsletterService(pool, config) : undefined;
+    const service = new PublishedSnapshotService(config, profile, store, artifactStore, sourceClient, newsletter);
 
     switch (invocation.command) {
       case "fetch":

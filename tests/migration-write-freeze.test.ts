@@ -26,25 +26,21 @@ describe("migration write freeze", () => {
     expect(allowed.status).not.toHaveBeenCalled();
   });
 
-  it("rejects state-changing newsletter GET routes", () => {
+  it("allows read-only newsletter links during the freeze but blocks POST", () => {
     const middleware = createMigrationWriteFreezeMiddleware(true);
-    const next = vi.fn();
-    const blocked = createResponse();
-
-    middleware({ method: "GET", path: "/subscribe/confirm/token" } as never, blocked as never, next);
-
-    expect(blocked.status).toHaveBeenCalledWith(503);
-    expect(next).not.toHaveBeenCalled();
-  });
-
-  it("rejects HEAD requests that Express would dispatch through mutating GET routes", () => {
-    const middleware = createMigrationWriteFreezeMiddleware(true);
-    const next = vi.fn();
-    const blocked = createResponse();
-
-    middleware({ method: "HEAD", path: "/unsubscribe/token" } as never, blocked as never, next);
-
-    expect(blocked.status).toHaveBeenCalledWith(503);
-    expect(next).not.toHaveBeenCalled();
+    for (const path of ["/subscribe/confirm/token", "/unsubscribe/token"]) {
+      for (const method of ["GET", "HEAD"]) {
+        const next = vi.fn();
+        const response = createResponse();
+        middleware({ method, path } as never, response as never, next);
+        expect(next).toHaveBeenCalledOnce();
+        expect(response.status).not.toHaveBeenCalled();
+      }
+      const next = vi.fn();
+      const response = createResponse();
+      middleware({ method: "POST", path } as never, response as never, next);
+      expect(response.status).toHaveBeenCalledWith(503);
+      expect(next).not.toHaveBeenCalled();
+    }
   });
 });

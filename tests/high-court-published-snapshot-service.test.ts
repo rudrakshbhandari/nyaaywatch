@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { PublicCacheInvalidationService } from "../src/services/public-cache-invalidation.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DataType, newDb } from "pg-mem";
 import type { Pool } from "pg";
@@ -20,6 +21,24 @@ describe("PublishedHighCourtSnapshotService", () => {
   afterEach(async () => {
     while (pools.length > 0) {
       await pools.pop()?.end();
+    }
+  });
+
+  it("keeps a committed replay published when the cache purge fails", async () => {
+    const context = await createHighCourtTestContext();
+    pools.push(context.pool);
+    const captured = await context.service.captureRun();
+    await context.service.publishRun(captured.run.id);
+    const purge = vi.spyOn(PublicCacheInvalidationService.prototype, "invalidateHighCourtRoutes")
+      .mockRejectedValueOnce(new Error("Cache purge unavailable"));
+    try {
+      const replayed = await context.service.replayRun(captured.run.id);
+      expect(replayed.cachePurgeWarning).toBe("Cache purge unavailable");
+      expect(replayed.run.status).toBe("replayed");
+      expect((await context.service.inspectRun(replayed.run.id))?.run.status).toBe("replayed");
+      expect((await context.service.listPublicationHistory())[0]?.publication.id).toBe(replayed.publication.id);
+    } finally {
+      purge.mockRestore();
     }
   });
 
@@ -99,10 +118,31 @@ describe("PublishedHighCourtSnapshotService", () => {
 
 async function createHighCourtTestContext() {
   const db = newDb({ autoCreateForeignKeyIndices: true, noAstCoverageCheck: true });
+  // pg-mem has no advisory locks; these isolated databases have one migrator.
+  db.public.registerFunction({
+    name: "pg_advisory_xact_lock",
+    args: [DataType.integer],
+    returns: DataType.integer,
+    implementation: () => 0,
+  });
   db.public.registerFunction({
     name: "version",
     returns: DataType.text,
     implementation: () => "pg-mem",
+  });
+
+  db.public.registerFunction({
+    name: "pg_advisory_xact_lock",
+    args: [DataType.integer, DataType.integer],
+    returns: DataType.integer,
+    implementation: () => 0,
+    impure: true,
+  });
+  db.public.registerFunction({
+    name: "clock_timestamp",
+    returns: DataType.timestamptz,
+    implementation: () => new Date(),
+    impure: true,
   });
 
   const adapter = db.adapters.createPg();
