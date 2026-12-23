@@ -12,7 +12,7 @@ import { SnapshotCandidateSchema, type SnapshotCandidate } from "../domain/snaps
 import { extractCaptureBundle } from "../extract/njdg-html.js";
 import type { NjdgSourceClient } from "../ingest/himachal-source-client.js";
 import { createId } from "../lib/ids.js";
-import { logError, logInfo } from "../lib/logger.js";
+import { logError, logInfo, logWarn } from "../lib/logger.js";
 import { freshnessDays } from "../lib/time.js";
 import { buildSnapshotCandidate } from "../normalize/snapshot-candidate.js";
 import type { ArtifactStore } from "../storage/artifact-store.js";
@@ -366,7 +366,7 @@ export class PublishedSnapshotService {
     }
   }
 
-  async publishRun(runId: string, note?: string): Promise<{ run: RunRecord; publication: PublicationRecord; snapshot: PublishedSnapshotRecord }> {
+  async publishRun(runId: string, note?: string): Promise<{ run: RunRecord; publication: PublicationRecord; snapshot: PublishedSnapshotRecord; cachePurgeWarning?: string }> {
     logInfo("operator_publish_started", {
       runId,
       note: note ?? null,
@@ -420,15 +420,24 @@ export class PublishedSnapshotService {
       return { run, publication, snapshot };
     });
 
-    await this.cacheInvalidation.invalidatePublishedData(
-      this.profile.stateCode,
-      result.snapshot.payload.districts.map((district) => district.districtId),
-    );
-
+    try {
+      await this.cacheInvalidation.invalidatePublishedData(
+        this.profile.stateCode,
+        result.snapshot.payload.districts.map((district) => district.districtId),
+      );
+    } catch (error) {
+      // The ordinary auto-publish caller already detects committed runs and
+      // alerts operators about purge failures. Replays need a distinct result
+      // so their outer failure handler does not overwrite committed state.
+      if (!inspection.run.replayOfRunId) throw error;
+      const cachePurgeWarning = error instanceof Error ? error.message : String(error);
+      logWarn("operator_publish_cache_purge_failed", { runId, publicationId: result.publication.id, error: cachePurgeWarning });
+      return { ...result, cachePurgeWarning };
+    }
     return result;
   }
 
-  async replayRun(runId: string, note?: string): Promise<{ run: RunRecord; publication: PublicationRecord; snapshot: PublishedSnapshotRecord }> {
+  async replayRun(runId: string, note?: string): Promise<{ run: RunRecord; publication: PublicationRecord; snapshot: PublishedSnapshotRecord; cachePurgeWarning?: string }> {
     logInfo("operator_replay_started", {
       sourceRunId: runId,
       note: note ?? null,
