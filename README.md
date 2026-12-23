@@ -218,11 +218,13 @@ The local stack starts PostgreSQL and Azurite Blob Storage. `dev:bootstrap` load
 
 If ports `5432` or `10000` are already in use, set `POSTGRES_PORT` and `AZURITE_BLOB_PORT` in `.env`.
 
-Stop the local services with:
+Stop the local services without deleting the PostgreSQL or Azurite data volumes:
 
 ```bash
 npm run docker:down
 ```
+
+To deliberately reset all local persisted data, run `docker compose down -v` instead. This permanently deletes the local Compose volumes.
 
 ## Test the project
 

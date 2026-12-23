@@ -54,7 +54,7 @@
     "ops:njdg-missing-zero-outreach": "tsx src/dev/njdg-missing-zero-outreach.ts",
     "ops:publish-pending": "tsx src/dev/publish-pending-entrypoint.ts",
     "docker:up": "docker compose up -d --wait postgres azurite",
-    "docker:down": "docker compose down -v"
+    "docker:down": "docker compose down"
   },
   "dependencies": {
     "@azure/communication-email": "^1.1.0",
