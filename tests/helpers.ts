@@ -54,12 +54,33 @@ const SYNTHETIC_STATE_PRESSURE_STATS = {
   } as const,
 };
 
-export async function createTestContext(options: { stateCode?: SupportedStateCode } = {}) {
+export async function createTestContext(options: { stateCode?: SupportedStateCode; newsletter?: ConstructorParameters<typeof PublishedSnapshotService>[5] } = {}) {
   const db = newDb({ autoCreateForeignKeyIndices: true, noAstCoverageCheck: true });
+  // pg-mem has no advisory locks; these isolated databases have one migrator.
+  db.public.registerFunction({
+    name: "pg_advisory_xact_lock",
+    args: [DataType.integer],
+    returns: DataType.integer,
+    implementation: () => 0,
+  });
   db.public.registerFunction({
     name: "version",
     returns: DataType.text,
     implementation: () => "pg-mem",
+  });
+
+  db.public.registerFunction({
+    name: "pg_advisory_xact_lock",
+    args: [DataType.integer, DataType.integer],
+    returns: DataType.integer,
+    implementation: () => 0,
+    impure: true,
+  });
+  db.public.registerFunction({
+    name: "clock_timestamp",
+    returns: DataType.timestamptz,
+    implementation: () => new Date(),
+    impure: true,
   });
 
   const adapter = db.adapters.createPg();
@@ -71,7 +92,7 @@ export async function createTestContext(options: { stateCode?: SupportedStateCod
   const store = PgWarehouseStore.fromPool(pool);
   const artifactStore = new InMemoryArtifactStore();
   const sourceClient = createFixtureSourceClient(config.STATE_CODE);
-  const service = new PublishedSnapshotService(config, profile, store, artifactStore, sourceClient);
+  const service = new PublishedSnapshotService(config, profile, store, artifactStore, sourceClient, options.newsletter);
   const publicServices = Object.fromEntries(
     listStateProfiles().map((publicProfile) => {
       const publicService =
