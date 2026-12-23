@@ -1,7 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { HighCourtPublishedSnapshot } from "../src/domain/high-court-snapshot-schema.js";
 import { buildHighCourtSnapshotCandidate, materializeHighCourtPublishedSnapshot } from "../src/normalize/high-court-snapshot-candidate.js";
+
+import { runAutoPublish } from "../src/ops/auto-publish-runner.js";
 
 const PREVIOUS_HIGH_COURT_SNAPSHOT: HighCourtPublishedSnapshot = {
   snapshot: {
@@ -334,6 +336,39 @@ describe("buildHighCourtSnapshotCandidate", () => {
       candidate.trends.find((point) => point.referenceDateAt === "2026-05-30T00:00:00.000Z")
         ?.institutedLastMonthTotalCases,
     ).toBe(5900);
+  });
+
+  it("keeps a same-date correction in the chart but compares it against the published baseline", async () => {
+    const extracted = buildRecomputingMphcExtract("2026-05-30T00:00:00.000Z");
+    extracted.pendingCases = { civilCases: 110000, criminalCases: 18800, totalCases: 128800 };
+    const candidate = buildHighCourtSnapshotCandidate(extracted, [PREVIOUS_HIGH_COURT_SNAPSHOT]);
+    expect(candidate.trends).toHaveLength(1);
+    expect(candidate.trends[0].pendingTotalCases).toBe(128800);
+    expect(candidate.historicalPendingTotals).toEqual([92000]);
+    const runOperator = vi.fn();
+    const notifier = { publish: vi.fn().mockResolvedValue(undefined) };
+    const outcome = await runAutoPublish({
+      scopeLabel: "High Court (MPHC)",
+      selector: { highCourtCode: "MPHC" },
+      pendingField: "pendingTotalCases",
+      fetchResult: { run: { id: "correction" }, candidate },
+    }, { runOperator, notifier });
+    expect(outcome.decision).toMatchObject({ publish: false, reason: "outlier_pending_delta", previousPending: 92000, deltaFraction: 0.4 });
+    expect(runOperator).not.toHaveBeenCalled();
+    const published = materializeHighCourtPublishedSnapshot(candidate, extracted.capturedAt, "correction");
+    expect(published).not.toHaveProperty("historicalPendingTotals");
+
+    // A pending run built before this fix stores the old chart point instead.
+    const legacyCandidate = { ...candidate, historicalPendingTotals: undefined, trends: PREVIOUS_HIGH_COURT_SNAPSHOT.trends };
+    const legacy = await runAutoPublish({
+      scopeLabel: "High Court (MPHC)",
+      selector: { highCourtCode: "MPHC" },
+      pendingField: "pendingTotalCases",
+      fetchResult: { run: { id: "legacy-correction" }, candidate: legacyCandidate },
+    }, { runOperator, notifier });
+    expect(materializeHighCourtPublishedSnapshot(legacyCandidate, extracted.capturedAt, "legacy").trends[0].pendingTotalCases).toBe(128800);
+    expect(legacy.decision).toMatchObject({ publish: false, reason: "outlier_pending_delta", previousPending: 92000 });
+    expect(runOperator).not.toHaveBeenCalled();
   });
 
   it("carries the latest period forward, not a more-recently-published older replay", () => {

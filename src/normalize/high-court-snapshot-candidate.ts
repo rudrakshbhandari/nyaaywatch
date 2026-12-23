@@ -44,6 +44,7 @@ export function buildHighCourtSnapshotCandidate(
     extracted.courtCode,
   );
 
+  const historical = buildHistoricalTrendPoints(previousSnapshots);
   return HighCourtSnapshotCandidateSchema.parse({
     snapshot: {
       courtTier: "high_court",
@@ -81,7 +82,8 @@ export function buildHighCourtSnapshotCandidate(
       fiveToTenYears: extracted.ageBucketTotals.fiveToTenYears,
       aboveTenYears: extracted.ageBucketTotals.aboveTenYears,
     },
-    trends: buildTrendPoints(previousSnapshots, {
+    historicalPendingTotals: historical.slice(-4).map((point) => point.pendingTotalCases),
+    trends: buildTrendPoints(historical, {
       referenceDateAt,
       referenceDateKind,
       pendingTotalCases: extracted.pendingCases.totalCases,
@@ -157,8 +159,17 @@ export function materializeHighCourtPublishedSnapshot(
   runId: string,
   replayedFromRunId?: string,
 ): HighCourtPublishedSnapshot {
+  const { historicalPendingTotals: _historical, ...publicCandidate } = candidate;
   return {
-    ...candidate,
+    ...publicCandidate,
+    // Also repair the chart for older stored candidates when manually published.
+    trends: buildTrendPoints(publicCandidate.trends, {
+      referenceDateAt: candidate.snapshot.referenceDateAt,
+      referenceDateKind: candidate.snapshot.referenceDateKind,
+      pendingTotalCases: candidate.stats.pendingTotalCases,
+      institutedLastMonthTotalCases: candidate.stats.institutedLastMonthTotalCases,
+      disposedLastMonthTotalCases: candidate.stats.disposedLastMonthTotalCases,
+    }),
     snapshot: {
       ...candidate.snapshot,
       publishedAt,
@@ -177,11 +188,7 @@ interface HighCourtTrendPointInput {
   disposedLastMonthTotalCases: number;
 }
 
-function buildTrendPoints(
-  previousSnapshots: HighCourtPublishedSnapshot[],
-  current: HighCourtTrendPointInput,
-) {
-  const { referenceDateAt, referenceDateKind } = current;
+function buildHistoricalTrendPoints(previousSnapshots: HighCourtPublishedSnapshot[]) {
   const seen = new Set<string>();
   // previousSnapshots arrives in publication-recency order (active publication first).
   // Dedupe per reference date keeping that first/active entry, so a rolled-back same-date
@@ -203,18 +210,16 @@ function buildTrendPoints(
     });
   }
 
-  const currentDedupeKey = `${referenceDateKind}:${referenceDateAt}`;
-  if (!seen.has(currentDedupeKey)) {
-    points.push({
-      referenceDateAt,
-      referenceDateKind,
-      pendingTotalCases: current.pendingTotalCases,
-      institutedLastMonthTotalCases: current.institutedLastMonthTotalCases,
-      disposedLastMonthTotalCases: current.disposedLastMonthTotalCases,
-    });
-  }
+  return points.sort((left, right) => left.referenceDateAt.localeCompare(right.referenceDateAt));
+}
 
+function buildTrendPoints(historical: HighCourtTrendPointInput[], current: HighCourtTrendPointInput) {
+  // The chart represents this candidate, even if it corrects an existing reference
+  // date. The prior value is retained separately for the auto-publication gate.
+  const points = historical.filter((point) =>
+    point.referenceDateAt !== current.referenceDateAt || point.referenceDateKind !== current.referenceDateKind,
+  );
+  points.push(current);
   points.sort((left, right) => left.referenceDateAt.localeCompare(right.referenceDateAt));
-
   return points.slice(-5);
 }
