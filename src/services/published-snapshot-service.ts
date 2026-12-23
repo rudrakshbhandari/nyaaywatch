@@ -294,14 +294,11 @@ export class PublishedSnapshotService {
     });
 
     const bundle = await this.sourceClient.captureLatest();
-    const extracted = extractCaptureBundle(bundle);
-    const referenceDateAt = extracted.sourceSnapshotAt ?? extracted.capturedAt;
-    const referenceDateKind = extracted.sourceSnapshotAt ? "source_snapshot_at" : "captured_at";
     const run = await this.store.insertRun({
       id: createId("run"),
       stateCode: this.profile.stateCode,
-      sourceLabel: extracted.sourceName,
-      sourceSnapshotAt: referenceDateAt,
+      sourceLabel: bundle.sourceName,
+      sourceSnapshotAt: bundle.capturedAt,
       methodologyVersion: "2026.04-alpha",
       status: "pending",
       qualityState: "partial",
@@ -310,13 +307,11 @@ export class PublishedSnapshotService {
 
     try {
       const rawArtifact = await this.artifactStore.uploadJson(
-        buildRawArtifactKey(this.config.DEPLOY_ENV, this.profile.stateCode, run.id, referenceDateAt),
+        buildRawArtifactKey(this.config.DEPLOY_ENV, this.profile.stateCode, run.id, bundle.capturedAt),
         bundle,
         {
           source: "njdg",
           capturedat: bundle.capturedAt,
-          referencedateat: referenceDateAt,
-          referencedatekind: referenceDateKind,
           districtcount: String(bundle.districtPages.length),
         },
       );
@@ -332,14 +327,11 @@ export class PublishedSnapshotService {
         metadata: {
           source: "njdg",
           capturedAt: bundle.capturedAt,
-          referenceDateAt,
-          referenceDateKind,
-          sourceSnapshotAt: extracted.sourceSnapshotAt,
           districtCount: bundle.districtPages.length,
         },
       });
 
-      await this.buildAndStoreSnapshotCandidate(run.id, rawArtifact.key, rawArtifact.checksumSha256, note);
+      const candidate = await this.buildAndStoreSnapshotCandidate(run.id, rawArtifact.key, rawArtifact.checksumSha256, note);
       const inspection = await this.inspectRun(run.id);
       if (!inspection) {
         throw new Error(`Run ${run.id} was not found after capture.`);
@@ -347,8 +339,8 @@ export class PublishedSnapshotService {
 
       logInfo("operator_fetch_completed", {
         runId: run.id,
-        referenceDateAt,
-        referenceDateKind,
+        referenceDateAt: candidate.snapshot.referenceDateAt,
+        referenceDateKind: candidate.snapshot.referenceDateKind,
         qualityState: inspection.run.qualityState,
         artifactCount: inspection.artifacts.length,
       });
@@ -728,6 +720,7 @@ export class PublishedSnapshotService {
 
     await this.store.updateRun(runId, {
       status: "completed",
+      sourceSnapshotAt: candidate.snapshot.referenceDateAt,
       qualityState: candidate.snapshot.qualityState,
       note,
     });

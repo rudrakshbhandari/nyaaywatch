@@ -160,16 +160,13 @@ export class PublishedHighCourtSnapshotService {
     });
 
     const bundle = await this.sourceClient.captureLatest();
-    const extracted = extractHighCourtCaptureBundle(bundle);
-    const referenceDateAt = extracted.sourceSnapshotAt ?? extracted.capturedAt;
-    const referenceDateKind = extracted.sourceSnapshotAt ? "source_snapshot_at" : "captured_at";
     const run = await this.store.insertRun({
       id: createId("run"),
       stateCode: this.profile.courtCode,
       scopeType: "high_court",
       scopeCode: this.profile.courtCode,
-      sourceLabel: extracted.sourceName,
-      sourceSnapshotAt: referenceDateAt,
+      sourceLabel: bundle.sourceName,
+      sourceSnapshotAt: bundle.capturedAt,
       methodologyVersion: "2026.04-high-court-draft",
       status: "pending",
       qualityState: "partial",
@@ -178,13 +175,11 @@ export class PublishedHighCourtSnapshotService {
 
     try {
       const rawArtifact = await this.artifactStore.uploadJson(
-        buildRawArtifactKey(this.config.DEPLOY_ENV, this.profile.courtCode, run.id, referenceDateAt),
+        buildRawArtifactKey(this.config.DEPLOY_ENV, this.profile.courtCode, run.id, bundle.capturedAt),
         bundle,
         {
           source: "hc-njdg",
           capturedat: bundle.capturedAt,
-          referencedateat: referenceDateAt,
-          referencedatekind: referenceDateKind,
           benchcount: String(bundle.benchOptions.length),
         },
       );
@@ -200,14 +195,11 @@ export class PublishedHighCourtSnapshotService {
         metadata: {
           source: "hc-njdg",
           capturedAt: bundle.capturedAt,
-          referenceDateAt,
-          referenceDateKind,
           benchCount: bundle.benchOptions.length,
-          sourceSnapshotAt: extracted.sourceSnapshotAt,
         },
       });
 
-      await this.buildAndStoreSnapshotCandidate(run.id, rawArtifact.key, rawArtifact.checksumSha256, note);
+      const candidate = await this.buildAndStoreSnapshotCandidate(run.id, rawArtifact.key, rawArtifact.checksumSha256, note);
       const inspection = await this.inspectRun(run.id);
       if (!inspection) {
         throw new Error(`Run ${run.id} was not found after High Court capture.`);
@@ -215,8 +207,8 @@ export class PublishedHighCourtSnapshotService {
 
       logInfo("high_court_operator_fetch_completed", {
         runId: run.id,
-        referenceDateAt,
-        referenceDateKind,
+        referenceDateAt: candidate.snapshot.referenceDateAt,
+        referenceDateKind: candidate.snapshot.referenceDateKind,
         qualityState: inspection.run.qualityState,
         artifactCount: inspection.artifacts.length,
       });
@@ -480,6 +472,7 @@ export class PublishedHighCourtSnapshotService {
 
     await this.store.updateRun(runId, {
       status: "completed",
+      sourceSnapshotAt: candidate.snapshot.referenceDateAt,
       qualityState: candidate.snapshot.qualityState,
       note,
     });
