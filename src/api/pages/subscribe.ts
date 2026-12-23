@@ -48,7 +48,7 @@ export function renderSubscribeConfirmPending(email: string, context: PublicPage
     <section class="page-hero">
       <p class="page-hero__eyebrow">CHECK YOUR INBOX</p>
       <h1 class="page-hero__hed">Confirmation sent.</h1>
-      <p class="page-hero__lede">We sent a confirmation link to <strong>${escapeHtml(email)}</strong>. Click it to activate your subscription.</p>
+      <p class="page-hero__lede">We sent a confirmation link to <strong>${escapeHtml(email)}</strong>. Open it and confirm to activate your subscription.</p>
     </section>
     <p style="margin-bottom:80px;color:var(--ink-soft)">Didn't receive it? Check your spam folder. The link expires after 7 days.</p>
   `;
@@ -56,6 +56,31 @@ export function renderSubscribeConfirmPending(email: string, context: PublicPage
   return renderPageShell({
     title: "Confirm your subscription — NyaayWatch",
     body,
+    activeNav: "home",
+    brandHref: context.brandHref,
+    brandTag: context.brandTag,
+    navLinks: context.navLinks,
+    stateLinks: context.stateLinks,
+    ticker: "",
+    footer: { sourceDateLabel: "", methodologyVersion: "", sourceAttribution: "" },
+  });
+}
+
+export function renderNewsletterAction(context: PublicPageContext, action: "confirm" | "unsubscribe", token: string): string {
+  const confirm = action === "confirm";
+  const label = confirm ? "Confirm subscription" : "Unsubscribe";
+  const path = confirm ? "/subscribe/confirm/" : "/unsubscribe/";
+  return renderPageShell({
+    title: `${label} — NyaayWatch`,
+    body: `
+      <section class="page-hero">
+        <h1 class="page-hero__hed">${label}</h1>
+        <p class="page-hero__lede">${confirm ? "Confirm that you want to receive snapshot digests." : "Confirm that you want to stop receiving snapshot digests."}</p>
+        <form method="post" action="${path}${escapeHtml(encodeURIComponent(token))}">
+          <button type="submit" class="btn btn--primary">${label}</button>
+        </form>
+      </section>
+    `,
     activeNav: "home",
     brandHref: context.brandHref,
     brandTag: context.brandTag,

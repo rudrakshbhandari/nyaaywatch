@@ -55,6 +55,7 @@ import {
   renderSubscribePage,
   renderSubscribeConfirmPending,
   renderSubscribeConfirmed,
+  renderNewsletterAction,
   renderSubscribeAlreadyConfirmed,
   renderUnsubscribed,
 } from "./pages/subscribe.js";
@@ -73,10 +74,7 @@ const LOWER_COURT_GEOGRAPHY_NOT_AVAILABLE_BODY = "No published snapshot is avail
 
 export function createMigrationWriteFreezeMiddleware(enabled: boolean) {
   return (request: Request, response: Response, next: NextFunction) => {
-    const mutatingNewsletterMethod =
-      ["GET", "HEAD"].includes(request.method) &&
-      (/^\/subscribe\/confirm\//.test(request.path) || /^\/unsubscribe\//.test(request.path));
-    if (enabled && (mutatingNewsletterMethod || !["GET", "HEAD", "OPTIONS"].includes(request.method))) {
+    if (enabled && !["GET", "HEAD", "OPTIONS"].includes(request.method)) {
       response.status(503).json({ error: "Writes are temporarily paused for migration." });
       return;
     }
@@ -1798,6 +1796,17 @@ export function createApp(
   app.get(
     "/subscribe/confirm/:token",
     asyncRoute(async (request, response) => {
+      response.set("Cache-Control", "no-store").set("Referrer-Policy", "no-referrer");
+      const profile = getStateProfile(config.STATE_CODE);
+      const availableProfiles = await listAvailablePublicProfiles(publicServices, profile);
+      const context = buildPublicPageContext(profile, availableProfiles);
+      response.send(renderNewsletterAction(context, "confirm", readRouteParam(request.params.token)));
+    }),
+  );
+
+  app.post(
+    "/subscribe/confirm/:token",
+    asyncRoute(async (request, response) => {
       const token = readRouteParam(request.params.token);
       const profile = getStateProfile(config.STATE_CODE);
       const availableProfiles = await listAvailablePublicProfiles(publicServices, profile);
@@ -1818,6 +1827,17 @@ export function createApp(
   );
 
   app.get(
+    "/unsubscribe/:token",
+    asyncRoute(async (request, response) => {
+      response.set("Cache-Control", "no-store").set("Referrer-Policy", "no-referrer");
+      const profile = getStateProfile(config.STATE_CODE);
+      const availableProfiles = await listAvailablePublicProfiles(publicServices, profile);
+      const context = buildPublicPageContext(profile, availableProfiles);
+      response.send(renderNewsletterAction(context, "unsubscribe", readRouteParam(request.params.token)));
+    }),
+  );
+
+  app.post(
     "/unsubscribe/:token",
     asyncRoute(async (request, response) => {
       const token = readRouteParam(request.params.token);
