@@ -123,8 +123,8 @@ function extractMetricBreakdown(html: string, label: string): HighCourtMetricBre
   // calendar-month boundary). While it does, the High Court dashboard renders the
   // tile as an animated progress bar with the real value cells HTML-commented-out,
   // so no numeric cells survive. Treat that as "source has not published the value
-  // yet" (null) instead of a hard failure, so one recomputing tile does not block
-  // the whole capture and snowball into multi-day internal fetch lag. Genuine
+  // yet" (null); normalization can carry forward a proven same-month reading
+  // or hold the run when no such reading exists. Genuine
   // markup drift (section present, no recompute placeholder) still fails loudly.
   if (isRecomputingMetricSection(sectionHtml)) {
     return null;
