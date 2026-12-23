@@ -265,6 +265,8 @@ npm run operator:replay -- <run-id>
 npm run operator:rollback -- <publication-id>
 ```
 
+A completed run superseded by a newer committed publication in the same court scope cannot be published directly, even after rollback. Use an explicit replay to reprocess its stored evidence into a new run, or rollback to restore an already published snapshot. See [Storage and operator flow](docs/STORAGE_AND_OPERATIONS.md).
+
 Scheduled internal fetches run as Azure Container Apps Jobs; repository verification and watchdogs run through GitHub Actions. Read [Storage and operator flow](docs/STORAGE_AND_OPERATIONS.md), [Development workflow](docs/DEVELOPMENT_WORKFLOW.md), and [Release policy](docs/RELEASE_POLICY.md) before using those paths. Production operation requires separate credentials and access; it is not part of the local quickstart.
 
 </details>
