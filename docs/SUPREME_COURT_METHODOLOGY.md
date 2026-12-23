@@ -229,7 +229,8 @@ The NJDG "instituted in last month" and "disposal in last month" fields are accu
 For clearance rate, disposed, and backlog change, the sparkline draws from `monthlyFinalized` — a derived array of one entry per calendar month whose reset we observed. Derivation:
 
 - walk the capture history in chronological order by `referenceDateAt`
-- whenever a capture's instituted-last-month value is lower than the previous capture's, treat that as a reset at the month boundary between them
+- only infer a reset when consecutive captures straddle an IST calendar-month boundary and the later capture's instituted-last-month value is lower
+- a drop within the same IST month may be a correction or delayed reset; it does not establish which reporting month closed, so it does not finalize a month
 - the earlier capture holds the last-known pre-reset totals for its IST calendar month; record those as that month's `institutedTotalCases` and `disposedTotalCases`
 - months in progress, and months where we lack a capture on one side of the boundary, are deliberately absent
 
