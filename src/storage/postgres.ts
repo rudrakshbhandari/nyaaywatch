@@ -108,6 +108,7 @@ interface RunInsert {
 
 interface RunUpdate {
   status: string;
+  sourceSnapshotAt?: string;
   qualityState?: QualityState;
   note?: string | null;
 }
@@ -197,6 +198,39 @@ export class PgWarehouseStore {
     }
   }
 
+  async lockPublicationScope(scopeCode: string, scopeType: ScopeType = inferScopeType(scopeCode)): Promise<void> {
+    // Scope identities are ASCII codes; the hash is only a lock key, so a
+    // collision merely serializes two otherwise independent scopes.
+    const key = [...`${scopeType}:${scopeCode}`].reduce((hash, char) => (Math.imul(hash, 31) + char.charCodeAt(0)) | 0, 0);
+    await this.db.query("SELECT pg_advisory_xact_lock($1::integer, $2::integer)", [0x4e575055, key]);
+  }
+
+  async requireCurrentPublishableRun(runId: string): Promise<RunRecord> {
+    const run = await this.getRunById(runId);
+    if (!run || run.status !== "completed" || run.qualityState === "partial") {
+      throw new Error(`Run ${runId} is no longer ready to publish.`);
+    }
+
+    // Compare database timestamps at their full precision. Use committed
+    // snapshots as evidence of publication even if an older run's status
+    // was incorrectly changed after its publication committed.
+    const newer = await this.db.query(
+      `SELECT newer.id FROM runs newer
+       JOIN runs candidate ON candidate.id = $1
+       JOIN published_snapshots ps ON ps.run_id = newer.id
+       WHERE newer.scope_type = candidate.scope_type
+         AND newer.scope_code = candidate.scope_code
+         AND newer.id <> candidate.id
+         AND newer.created_at >= candidate.created_at
+       LIMIT 1`,
+      [runId],
+    );
+    if (newer.rows.length) {
+      throw new Error(`Run ${runId} was superseded by published run ${newer.rows[0].id}.`);
+    }
+    return run;
+  }
+
   async insertRun(input: RunInsert): Promise<RunRecord> {
     const identity = resolveScopeIdentity(input.stateCode, input.scopeType, input.scopeCode);
     const result = await this.db.query(
@@ -228,9 +262,10 @@ export class PgWarehouseStore {
       SET status = $2,
           quality_state = COALESCE($3, quality_state),
           note = COALESCE($4, note),
+          source_snapshot_at = COALESCE($5, source_snapshot_at),
           completed_at = CASE WHEN $2 IN ('completed', 'published', 'replayed') THEN NOW() ELSE completed_at END
       WHERE id = $1`,
-      [runId, input.status, input.qualityState ?? null, input.note ?? null],
+      [runId, input.status, input.qualityState ?? null, input.note ?? null, input.sourceSnapshotAt ?? null],
     );
 
     const refreshed = await this.getRunById(runId);
@@ -332,8 +367,8 @@ export class PgWarehouseStore {
     const identity = resolveScopeIdentity(input.stateCode, input.scopeType, input.scopeCode);
     const result = await this.db.query(
       `INSERT INTO publication_history (
-        id, scope_type, scope_code, state_code, published_snapshot_id, action, note, previous_publication_id
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        id, scope_type, scope_code, state_code, published_snapshot_id, action, note, previous_publication_id, created_at
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, clock_timestamp())
       RETURNING *`,
       [
         input.id,
