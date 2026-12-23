@@ -385,6 +385,8 @@ export class PublishedSnapshotService {
     );
 
     const result = await this.store.withTransaction(async (tx) => {
+      await tx.lockPublicationScope(this.profile.stateCode);
+      await tx.requireCurrentPublishableRun(runId);
       const snapshot = await tx.insertPublishedSnapshot({
         id: createId("snapshot"),
         runId,
@@ -518,23 +520,26 @@ export class PublishedSnapshotService {
       throw new Error(`Publication ${publicationId} does not belong to ${this.profile.stateCode}.`);
     }
 
-    const latest = await this.store.getLatestPublication(this.profile.stateCode);
-    if (!latest) {
-      throw new Error("Rollback requires an existing publication history.");
-    }
-
     const targetSnapshot = await this.store.getPublishedSnapshotById(target.publishedSnapshotId);
     if (!targetSnapshot) {
       throw new Error(`Published snapshot ${target.publishedSnapshotId} was not found.`);
     }
 
-    const rollback = await this.store.insertPublication({
-      id: createId("publication"),
-      stateCode: this.profile.stateCode,
-      publishedSnapshotId: target.publishedSnapshotId,
-      action: "rollback",
-      note: note ?? `Rollback to publication ${target.id}`,
-      previousPublicationId: latest.id,
+    const rollback = await this.store.withTransaction(async (tx) => {
+      await tx.lockPublicationScope(this.profile.stateCode);
+      const latest = await tx.getLatestPublication(this.profile.stateCode);
+      if (!latest) {
+        throw new Error("Rollback requires an existing publication history.");
+      }
+
+      return tx.insertPublication({
+        id: createId("publication"),
+        stateCode: this.profile.stateCode,
+        publishedSnapshotId: target.publishedSnapshotId,
+        action: "rollback",
+        note: note ?? `Rollback to publication ${target.id}`,
+        previousPublicationId: latest.id,
+      });
     });
 
     logInfo("operator_rollback_completed", {
