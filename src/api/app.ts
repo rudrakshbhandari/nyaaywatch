@@ -1718,10 +1718,7 @@ export function createApp(
         return;
       }
 
-      const [entries, snapshot] = await Promise.all([
-        resolved.service.listPublicationHistory(),
-        resolved.service.getPublishedSnapshot(),
-      ]);
+      const entries = await resolved.service.listPublicationHistory();
 
       const origin = config.CANONICAL_HOST ? `https://${config.CANONICAL_HOST}` : "https://nyaaywatch.in";
       const stateUrl = `${origin}/states/${resolved.profile.stateSlug}`;
@@ -1735,7 +1732,6 @@ export function createApp(
           link: stateUrl,
           feedUrl,
           entries,
-          currentSnapshot: snapshot?.payload ?? null,
         }),
       );
     }),
