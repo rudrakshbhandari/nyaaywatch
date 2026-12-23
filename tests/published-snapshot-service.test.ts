@@ -58,6 +58,51 @@ describe("PublishedSnapshotService", () => {
     expect(districts?.districts).toHaveLength(12);
   });
 
+  it("delivers only the newly committed capture and awaits its digest attempt", async () => {
+    const sendDigest = vi.fn().mockResolvedValue(1);
+    const context = await createTestContext({ newsletter: { sendDigest } });
+    pools.push(context.pool);
+    const captured = await context.service.captureRun();
+    expect(sendDigest).not.toHaveBeenCalled();
+    const published = await context.service.publishRun(captured.run.id);
+    expect(sendDigest).toHaveBeenCalledExactlyOnceWith(published.snapshot.payload, "https://nyaaywatch.in", "HP", "himachal-pradesh");
+    await expect(context.service.publishRun(captured.run.id)).rejects.toThrow("not ready to publish");
+    await context.service.replayRun(captured.run.id);
+    expect(sendDigest).toHaveBeenCalledOnce();
+  });
+
+  it("sends the exact committed capture once even when cache purge fails", async () => {
+    const sendDigest = vi.fn().mockResolvedValue(1);
+    const context = await createTestContext({ newsletter: { sendDigest } });
+    pools.push(context.pool);
+    const captured = await context.service.captureRun();
+    const purge = vi.spyOn(PublicCacheInvalidationService.prototype, "invalidatePublishedData")
+      .mockRejectedValue(new Error("fixture purge failure"));
+    try {
+      await expect(context.service.publishRun(captured.run.id)).rejects.toThrow("fixture purge failure");
+      const committed = await context.service.getPublishedSnapshot();
+      expect(committed?.runId).toBe(captured.run.id);
+      expect(sendDigest).toHaveBeenCalledExactlyOnceWith(committed?.payload, "https://nyaaywatch.in", "HP", "himachal-pradesh");
+      await expect(context.service.publishRun(captured.run.id)).rejects.toThrow("not ready to publish");
+      expect(sendDigest).toHaveBeenCalledOnce();
+      const replay = await context.service.replayRun(captured.run.id);
+      expect(replay.cachePurgeWarning).toBe("fixture purge failure");
+      expect(sendDigest).toHaveBeenCalledOnce();
+    } finally {
+      purge.mockRestore();
+    }
+  });
+
+  it("does not turn a committed publication into a failure when digest delivery fails", async () => {
+    const sendDigest = vi.fn().mockRejectedValue(new Error("fixture email failure"));
+    const context = await createTestContext({ newsletter: { sendDigest } });
+    pools.push(context.pool);
+    const captured = await context.service.captureRun();
+    const published = await context.service.publishRun(captured.run.id);
+    expect(published.run.status).toBe("published");
+    expect(sendDigest).toHaveBeenCalledOnce();
+  });
+
   it("blocks publish until a run is completed", async () => {
     const context = await createTestContext();
     pools.push(context.pool);

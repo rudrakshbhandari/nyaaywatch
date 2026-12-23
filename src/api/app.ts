@@ -1673,17 +1673,7 @@ export function createApp(
 
         const result = await resolved.service.publishRun(runId, request.body?.note);
         response.status(201).json(result);
-        if (newsletterService) {
-          const stateCode = result.snapshot.stateCode as SupportedStateCode;
-          const stateProfile = getStateProfile(stateCode);
-          const origin = config.CANONICAL_HOST ? `https://${config.CANONICAL_HOST}` : "https://nyaaywatch.in";
-          const snap = await resolved.service.getPublishedSnapshot();
-          if (snap) {
-            newsletterService
-              .sendDigest(snap.payload, origin, stateProfile.stateCode, stateProfile.stateSlug)
-              .catch((err) => logError("[newsletter] sendDigest failed", err));
-          }
-        }
+
       }),
     );
 

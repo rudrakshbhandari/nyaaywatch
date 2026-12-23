@@ -170,6 +170,7 @@ flowchart TD
   publishes when safe, and sends the provider-configured alarm when blocked.
 - For lower-court candidates, the sweep also compares district IDs with the latest active publication for that scope. Missing previously published districts trigger a `districts_missing` review hold even when statewide totals pass. Investigate the source coverage; use manual publication only after explicitly reviewing an intentional coverage change.
 - A daily publish-pending sweep walks quality-complete runs per scope from the past 3 days and runs each through the same gate. It sends one review digest per scope with held run IDs and gate values, excluding runs superseded by a later successful publication. Unresolved runs in that window appear in each daily reminder; publish failures still alert immediately.
+- A newly committed lower-court publication attempts its configured subscriber digest from the exact published snapshot, whether published through the operator API or scheduled sweep. Replay and rollback do not send digests. Delivery failures are logged separately from publication state.
 - Published snapshot read models drive every public surface; rollback is one operator call.
 - Azure is the production target. Deployment configuration lives under
   `infra/azure/production/`. Pull request previews use a separate,

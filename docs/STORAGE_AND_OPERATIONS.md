@@ -68,6 +68,16 @@ purge following the route list built by
 `src/services/public-cache-invalidation.ts`. Verify that public snapshot
 metadata and counts match the committed publication afterward.
 
+### Subscriber digests
+
+When newsletter delivery is configured, each newly committed lower-court
+publication (manual operator API or scheduled sweep) attempts delivery using
+its exact committed snapshot. The operator/sweep waits for this attempt before
+closing its database connection. Replay and rollback never send this digest.
+A delivery failure is logged without changing committed publication state;
+there is no durable delivery retry or outbox in this flow. Do not rerun a
+committed publication merely to resend mail.
+
 ## Operator commands
 
 Use the remote operator lane for production actions:
