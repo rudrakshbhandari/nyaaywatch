@@ -56,6 +56,13 @@ const SYNTHETIC_STATE_PRESSURE_STATS = {
 
 export async function createTestContext(options: { stateCode?: SupportedStateCode } = {}) {
   const db = newDb({ autoCreateForeignKeyIndices: true, noAstCoverageCheck: true });
+  // pg-mem has no advisory locks; these isolated databases have one migrator.
+  db.public.registerFunction({
+    name: "pg_advisory_xact_lock",
+    args: [DataType.integer],
+    returns: DataType.integer,
+    implementation: () => 0,
+  });
   db.public.registerFunction({
     name: "version",
     returns: DataType.text,

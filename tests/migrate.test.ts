@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { DataType, newDb } from "pg-mem";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import type { Pool } from "pg";
 
 import { createTestContext } from "./helpers.js";
 import { resolveMigrationsDirectory, runMigrations } from "../src/db/migrate.js";
@@ -27,6 +28,38 @@ describe("runMigrations", () => {
     await pool.end();
   });
 
+  it("uses one checked-out client and locks before reading the ledger", async () => {
+    const query = vi.fn(async (_sql: string, _params?: unknown[]) => ({ rows: [] }));
+    const release = vi.fn();
+    const pool = { connect: vi.fn(async () => ({ query, release })) } as unknown as Pick<Pool, "connect">;
+
+    const migrations = await runMigrations(pool);
+
+    expect(migrations.length).toBeGreaterThan(0);
+    expect(pool.connect).toHaveBeenCalledTimes(1);
+    expect(query.mock.calls.slice(0, 2)).toEqual([["BEGIN"], ["SELECT pg_advisory_xact_lock(1479331329)"]]);
+    expect(query).toHaveBeenCalledWith("SELECT id FROM schema_migrations");
+    for (const migration of migrations) {
+      expect(query).toHaveBeenCalledWith("INSERT INTO schema_migrations (id) VALUES ($1)", [migration]);
+    }
+    expect(query).toHaveBeenLastCalledWith("COMMIT");
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it("rolls back on ledger failure and releases the client", async () => {
+    const query = vi.fn(async (sql: string) => {
+      if (sql.startsWith("INSERT INTO schema_migrations")) throw new Error("ledger failure");
+      return { rows: [] };
+    });
+    const release = vi.fn();
+    const pool = { connect: vi.fn(async () => ({ query, release })) } as unknown as Pick<Pool, "connect">;
+
+    await expect(runMigrations(pool)).rejects.toThrow("ledger failure");
+    expect(query).toHaveBeenLastCalledWith("ROLLBACK");
+    expect(query).not.toHaveBeenCalledWith("COMMIT");
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
   it("falls back to source migrations when running from a compiled dist path", () => {
     const compiledModuleUrl = pathToFileURL(join(repoRoot, "dist", "src", "db", "migrate.js"));
     const resolvedDirectory = resolveMigrationsDirectory(compiledModuleUrl);
@@ -39,6 +72,13 @@ describe("runMigrations", () => {
 
   it("backfills scope identity for legacy rows when applying the scope migration", async () => {
     const db = newDb({ autoCreateForeignKeyIndices: true, noAstCoverageCheck: true });
+    // pg-mem has no advisory locks; these isolated databases have one migrator.
+    db.public.registerFunction({
+      name: "pg_advisory_xact_lock",
+      args: [DataType.integer],
+      returns: DataType.integer,
+      implementation: () => 0,
+    });
     db.public.registerFunction({
       name: "version",
       returns: DataType.text,
