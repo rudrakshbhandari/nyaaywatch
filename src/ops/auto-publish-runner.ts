@@ -179,9 +179,20 @@ function extractGateInputs(result: unknown, pendingField: "pendingTotalCases" | 
   const currentPending = typeof currentPendingRaw === "number" ? currentPendingRaw : undefined;
 
   const trends = Array.isArray(candidate.trends) ? (candidate.trends as Array<Record<string, unknown>>) : [];
-  const previousTrendValues = trends
-    .slice(0, -1)
-    .map((trend) => trend?.[pendingField])
+  // New High Court artifacts carry their own baseline separate from chart data.
+  // Older artifacts can have the prior publication (not the candidate) at the
+  // current date. Remove only a point that actually represents the candidate.
+  const historicalTrends = snapshot?.courtTier === "high_court"
+    ? trends.filter((trend) =>
+        trend.referenceDateAt !== snapshot.referenceDateAt ||
+        trend.referenceDateKind !== snapshot.referenceDateKind ||
+        trend[pendingField] !== currentPending,
+      )
+    : trends.slice(0, -1);
+  const historicalValues = Array.isArray(candidate.historicalPendingTotals)
+    ? candidate.historicalPendingTotals
+    : historicalTrends.map((trend) => trend?.[pendingField]);
+  const previousTrendValues = historicalValues
     .filter((value): value is number => typeof value === "number" && Number.isFinite(value));
   const previousPending = previousTrendValues.at(-1);
 
