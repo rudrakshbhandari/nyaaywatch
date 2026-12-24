@@ -45,6 +45,8 @@ Treat a lower-court row with pending cases but `0` filed and `0` cleared cases f
 
 `https://nyaaywatch.in` is production and is backed by the reality-named `nyaaywatch-production` stack. `https://staging.nyaaywatch.in` is dedicated staging and is backed by `nyaaywatch-staging`.
 
+Privileged GitHub Actions jobs must use the `production` GitHub Environment. Configure that environment to accept deployments only from the protected `main` branch, and keep its operator, Azure, and communication credentials only as environment secrets or variables, without repository- or organisation-level copies under the same names. Manual dispatches must target `main`; workflows must checkout the event SHA explicitly and install locked dependencies with lifecycle scripts disabled before any credential-bearing step.
+
 The environment split is:
 
 - local development for implementation and fixture-backed checks
