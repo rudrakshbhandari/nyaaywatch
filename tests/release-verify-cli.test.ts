@@ -1,8 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { readReleaseVerifyTarget } from "../src/dev/release-verify.js";
+import { readBaseUrl, readReleaseVerifyTarget } from "../src/dev/release-verify.js";
 
 describe("release:verify target parsing", () => {
+  it.each(["--state-slug", "--high-court"])("does not treat a spaced %s value as a URL", (flag) => {
+    const env = { BASE_URL: "https://env.example" };
+    expect(readBaseUrl([flag, "punjab"], env)).toBe(env.BASE_URL);
+    expect(readBaseUrl([flag, "punjab", "https://positional.example"], env)).toBe("https://positional.example");
+    expect(() => readBaseUrl([flag, "punjab"], {})).toThrow("Usage");
+  });
+
   it("lets an explicit Supreme Court flag override ambient state env defaults", () => {
     expect(
       readReleaseVerifyTarget(["--supreme-court"], {
