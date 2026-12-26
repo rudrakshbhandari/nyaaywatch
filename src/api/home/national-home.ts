@@ -105,7 +105,6 @@ export function renderNationalHome(input: {
   // progress are deliberately absent — they are not yet comparable.
   const scTrends = input.supremeCourtSnapshot?.trends ?? [];
   const scFinalized = input.supremeCourtSnapshot?.monthlyFinalized ?? [];
-  const lcTrends = input.lowerCourtSnapshot.trends;
   const scPendingSeries = buildPendingTrendSeries(scTrends);
   const scClearanceSeries = scFinalized.map((entry) =>
     entry.institutedTotalCases > 0
@@ -114,7 +113,6 @@ export function renderNationalHome(input: {
   );
   const scDisposedSeries = scFinalized.map((entry) => entry.disposedTotalCases);
   const scGapSeries = scFinalized.map((entry) => entry.institutedTotalCases - entry.disposedTotalCases);
-  const lcPendingSeries = lcTrends.map((point) => point.pendingCases);
 
   // The three flow tiles ("Cleared / 100 filed", "Disposed", "Backlog change")
   // all describe month-to-date accumulators read from the current snapshot.
@@ -233,10 +231,7 @@ export function renderNationalHome(input: {
               ${renderStatTile({
                 label: "Lower-court pending",
                 value: model.lowerCourts.pendingDisplay,
-                note: "Most of the public case volume on the site still sits in the lower courts.",
-                series: lcPendingSeries,
-                seriesLabel: "Lower-court pending over recent months",
-                deltaDirectionHint: "up-is-bad",
+                note: "Pending cases across the states and Union Territories shown here. Reading dates can differ.",
               })}
               ${renderStatTile({
                 label: "Public lower-court geographies",

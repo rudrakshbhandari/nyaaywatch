@@ -199,6 +199,8 @@ Homepage
 The alpha information architecture should separate overview from browsing so the product can scale beyond one state without turning the homepage into a dense control panel.
 
 - `/` is the national front page for the latest published tier snapshots, toplines, pressure signals, and trust context
+- When Supreme Court data is unavailable, the combined lower-court figure has no single-state trend. Its component readings can have different dates.
+- State and Union Territory introductions use the reported monthly counts. The district count for long waits includes only districts with pending cases and a median age of at least 365 days. Headline numbers remain visible without scripts and with reduced motion.
 - `/districts` is the legacy unscoped district-browsing workspace for ranking, scanning, filtering, and opening district permalinks
 - `/districts/:id` is the durable evidence page for a specific district in the legacy unscoped lower-court geography
 - `/states/:stateSlug` is the explicit state/Union Territory-scoped overview page for supported lower-court geographies
