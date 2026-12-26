@@ -1,6 +1,6 @@
 import type { PublishedSnapshot } from "../../domain/snapshot-schema.js";
 import type { NjdgStateProfile, SupportedStateCode } from "../../geographies.js";
-import { formatClearancePer100 } from "../pages/metric-insights.js";
+import { canComputeClearancePace, formatClearancePer100 } from "../pages/metric-insights.js";
 import { escapeHtml } from "./view-model.js";
 import { INDIA_STATE_PATHS, INDIA_VIEWBOX } from "./india-geography.js";
 
@@ -92,15 +92,7 @@ const INDIA_MAP_PROFILE_CODE_ALIASES: Record<string, SupportedStateCode> = {
   DD_UT: "DNHDD",
 };
 
-/**
- * Rank-based bin assignment. With fixed breakpoints the real score distribution
- * was compressed into the bottom two bins and the map looked almost uniformly
- * cream. Assigning colors by rank — lowest-pressure state gets bin 0, highest
- * gets the top bin, everything else linearly interpolated — guarantees the
- * full ramp is used every render and works cleanly even with only a handful
- * of published lower-court geographies. The map reads as a relative heatmap across the
- * currently-published cohort.
- */
+// Equal scores share the colour at their group's middle rank.
 function assignBinsByRank<T extends { score: number }>(
   scored: T[],
 ): Map<T, number> {
@@ -108,9 +100,13 @@ function assignBinsByRank<T extends { score: number }>(
   const n = sorted.length;
   const map = new Map<T, number>();
   const topBin = RAMP.length - 1;
-  for (let i = 0; i < n; i++) {
-    const bin = n <= 1 ? topBin : Math.round((i / (n - 1)) * topBin);
-    map.set(sorted[i], bin);
+  for (let start = 0; start < n;) {
+    let end = start + 1;
+    while (end < n && sorted[end].score === sorted[start].score) end++;
+    const rank = (start + end - 1) / 2;
+    const bin = n === 1 ? Math.floor(topBin / 2) : Math.round(rank * topBin / (n - 1));
+    for (let i = start; i < end; i++) map.set(sorted[i], bin);
+    start = end;
   }
   return map;
 }
@@ -134,8 +130,9 @@ function deriveScales(entries: IndiaMapStateEntry[]): PressureScales {
 }
 
 export function rankIndiaMapEntriesByPressure(entries: IndiaMapStateEntry[]): RankedIndiaMapStateEntry[] {
-  const scales = deriveScales(entries);
-  return entries
+  const eligible = entries.filter(({ stats }) => canComputeClearancePace(stats));
+  const scales = deriveScales(eligible);
+  return eligible
     .map((entry) => ({ entry, score: computePressure(entry, scales) }))
     .sort((left, right) => {
       if (right.score !== left.score) {
@@ -148,11 +145,15 @@ export function rankIndiaMapEntriesByPressure(entries: IndiaMapStateEntry[]): Ra
 
 export function renderIndiaMap(entries: IndiaMapStateEntry[]): string {
   const scored = rankIndiaMapEntriesByPressure(entries);
+  const published = new Map(entries.map((entry) => [entry.profile.stateCode, entry]));
   const byCode = new Map(scored.map((s) => [s.entry.profile.stateCode, s]));
   const binByScored = assignBinsByRank(scored);
 
   const pathSvg = Object.keys(INDIA_STATE_PATHS)
-    .map((code) => renderStatePath(code, byCode.get(resolveIndiaMapProfileCode(code)), binByScored))
+    .map((code) => {
+      const stateCode = resolveIndiaMapProfileCode(code);
+      return renderStatePath(code, byCode.get(stateCode), binByScored, published.get(stateCode));
+    })
     .join("\n");
 
   const topThree = scored.slice(0, 3);
@@ -168,17 +169,17 @@ export function renderIndiaMap(entries: IndiaMapStateEntry[]): string {
     )
     .join("");
 
-  const stateList = [...scored]
-    .sort((a, b) => a.entry.profile.stateName.localeCompare(b.entry.profile.stateName, "en"))
+  const stateList = [...entries]
+    .sort((a, b) => a.profile.stateName.localeCompare(b.profile.stateName, "en"))
     .map(
-      ({ entry }) =>
+      (entry) =>
         `<li><a href="/states/${escapeHtml(entry.profile.stateSlug)}">${escapeHtml(entry.profile.stateName)}</a></li>`,
     )
     .join("");
 
   const legend = RAMP.map(
     (r) =>
-      `<span class="india-choropleth__swatch" role="img" style="background:${r.stop}" aria-label="Pressure quintile: ${r.label}"></span>`,
+      `<span class="india-choropleth__swatch" role="img" style="background:${r.stop}" aria-label="Pressure band: ${r.label}"></span>`,
   ).join("");
 
   return `
@@ -186,12 +187,12 @@ export function renderIndiaMap(entries: IndiaMapStateEntry[]): string {
       <header class="india-choropleth__head">
         <p class="india-choropleth__eyebrow">JUDICIAL PRESSURE INDEX</p>
         <h2 class="india-choropleth__hed">Where is delay piling up across India?</h2>
-        <p class="india-choropleth__lede">Each published State or Union Territory is shaded by its rank on a composite index computed from published lower-court snapshots: 40% pending backlog, 30% median case age, 20% clearance shortfall, and 10% share of flagged districts. Published lower-court geographies are split into five pressure quintiles — darker red means higher pressure relative to the rest of the country. Click any shaded geography to open its published snapshot and methodology.</p>
+        <p class="india-choropleth__lede">Darker colours mean higher pressure among states and Union Territories with a measurable clearance rate. The score uses pending cases (40%), median case age (30%), clearance shortfall (20%) and the share of flagged districts (10%). Equal scores share a colour. Stripes mean no data or no reported filings to calculate clearance.</p>
       </header>
       <div class="india-choropleth__layout">
         <figure class="india-choropleth__frame" aria-labelledby="india-choropleth-title">
           <svg viewBox="0 0 ${INDIA_VIEWBOX.width} ${INDIA_VIEWBOX.height}" xmlns="http://www.w3.org/2000/svg" aria-labelledby="india-choropleth-title" class="india-choropleth__svg" preserveAspectRatio="xMidYMid meet">
-            <title id="india-choropleth-title">India judicial pressure map — ${entries.length} lower-court geographies shaded by pressure index.</title>
+            <title id="india-choropleth-title">India judicial pressure map — ${scored.length} lower-court geographies shaded by pressure index.</title>
             <defs>
               <pattern id="india-map-nodata" patternUnits="userSpaceOnUse" width="7" height="7">
                 <rect width="7" height="7" fill="#efe9da" />
@@ -228,10 +229,20 @@ function renderStatePath(
   code: string,
   scoredEntry: { entry: IndiaMapStateEntry; score: number } | undefined,
   binByScored: Map<{ entry: IndiaMapStateEntry; score: number }, number>,
+  published: IndiaMapStateEntry | undefined,
 ): string {
   const d = INDIA_STATE_PATHS[code];
   if (!d) return "";
 
+  if (!scoredEntry && published) {
+    const { profile } = published;
+    const label = escapeHtml(profile.stateName + " — unranked because clearance is unavailable.");
+    return `<a href="/states/${escapeHtml(profile.stateSlug)}" class="india-choropleth__state-link" aria-label="${label}">
+      <path d="${d}" fill="url(#india-map-nodata)" stroke="${NODATA_STROKE}" stroke-width="0.7" class="india-choropleth__state">
+        <title>${label}</title>
+      </path>
+    </a>`;
+  }
   if (!scoredEntry) {
     return `<path d="${d}" fill="url(#india-map-nodata)" stroke="${NODATA_STROKE}" stroke-width="0.7" class="india-choropleth__state india-choropleth__state--nodata">
       <title>No published snapshot yet.</title>
