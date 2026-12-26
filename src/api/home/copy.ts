@@ -90,17 +90,9 @@ export function buildCopy(
   publicScopeDescription: string,
   lowerCourtCopy: PublicLowerCourtCopy,
 ) {
-  // Districts where the median pending case has been waiting substantially
-  // longer than a year. These drive the "some have waited two years" line
-  // that makes the statewide median feel dishonest.
   const longWaitDistricts = model.allDistricts.filter(
     (district) => district.medianAgeDays >= 365 && district.backlogCases > 0,
   );
-  const longWaitMonths =
-    longWaitDistricts.length > 0
-      ? Math.round(longWaitDistricts[0].medianAgeDays / 30)
-      : 0;
-
   return {
     brand: "NyaayWatch",
     brandTag: `Court transparency, ${model.snapshot.snapshot.stateName}`,
@@ -112,7 +104,7 @@ export function buildCopy(
     // Ask the reader a question. The numbers answer it.
     headline: `How long is the wait for justice in ${model.snapshot.snapshot.stateName}?`,
     // One-paragraph hero lede. Fact-first, adversarial framing in plain English.
-    lede: buildHeroLede(model, longWaitDistricts.length, longWaitMonths),
+    lede: buildHeroLede(model, longWaitDistricts.length),
 
     // Each of the four headline numbers gets a short human-consequence caption.
     // No made-up comparisons \u2014 every line is defensible against the data.
@@ -157,12 +149,11 @@ export type HomeCopy = ReturnType<typeof buildCopy>;
 function buildHeroLede(
   model: HomeViewModel,
   longWaitCount: number,
-  longWaitMonths: number,
 ): string {
   const base = `${model.pendingLakh} cases are waiting in ${model.snapshot.snapshot.stateName}'s district courts. The middle of the backlog has already been waiting about ${model.typicalWaitMonths} months.`;
-  if (longWaitCount > 0 && longWaitMonths > model.typicalWaitMonths) {
+  if (longWaitCount > 0) {
     return (
-      `${base} In ${longWaitCount} district${longWaitCount === 1 ? "" : "s"}, the middle is closer to ${longWaitMonths} months.`
+      `${base} In ${longWaitCount} district${longWaitCount === 1 ? "" : "s"}, the median age of pending cases is at least a year.`
     );
   }
   return base;
