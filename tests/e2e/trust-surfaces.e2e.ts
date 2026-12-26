@@ -102,7 +102,8 @@ test.describe("public layout overflow", () => {
       expect(metric.right).toBeLessThanOrEqual(metric.tileRight + 1);
     }
 
-    await page.goto("/high-courts/uttar-pradesh");
+    const overview = await page.goto("/high-courts/uttar-pradesh");
+    expect(overview?.status()).toBe(200);
     const ageBucketMetrics = await page.evaluate(() =>
       Array.from(document.querySelectorAll(".stat-grid--5 .stat-tile__value")).map((value) => {
         const rect = value.getBoundingClientRect();
@@ -113,6 +114,7 @@ test.describe("public layout overflow", () => {
         };
       }),
     );
+    expect(ageBucketMetrics).toHaveLength(5);
     for (const metric of ageBucketMetrics) {
       expect(metric.right).toBeLessThanOrEqual(metric.tileRight + 1);
     }

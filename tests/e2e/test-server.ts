@@ -33,6 +33,7 @@ await seedTestSnapshot(context.service);
 await seedTestSupremeCourtSnapshot(context.supremeCourtService);
 await seedTestHighCourtSnapshot(context.highCourtServices.HPHC!);
 await seedTestHighCourtSnapshot(context.highCourtServices.APHC!);
+await seedTestHighCourtSnapshot(context.highCourtServices.UPHC!);
 
 const app = createTestApp(
   context.config,

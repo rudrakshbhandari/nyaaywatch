@@ -111,8 +111,8 @@ describe("PublishedHighCourtSnapshotService", () => {
     const firstArchivePage = await context.service.listSnapshotArchive(0, 1);
     const secondArchivePage = await context.service.listSnapshotArchive(1, 1);
     expect(firstArchivePage.total).toBe(2);
-    expect(firstArchivePage.snapshots).toHaveLength(1);
-    expect(secondArchivePage.snapshots).toHaveLength(1);
+    expect(firstArchivePage.snapshots.map((entry) => entry.snapshot.publishedFromRunId)).toEqual([seeded.run.id]);
+    expect(secondArchivePage.snapshots.map((entry) => entry.snapshot.publishedFromRunId)).toEqual([replayed.run.id]);
   });
 });
 

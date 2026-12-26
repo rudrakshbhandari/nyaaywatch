@@ -251,6 +251,10 @@ describe("PublishedSnapshotService", () => {
     expect(captured.candidate?.districts).toHaveLength(22);
     expect(captured.candidate?.districts.some((district) => district.districtName === "Ludhiana")).toBe(true);
     expect(captured.candidate?.districts.some((district) => district.districtName === "Kangra")).toBe(false);
+    expect(captured.artifacts.map((artifact) => artifact.artifactType)).toEqual([
+      "raw-njdg-html-bundle",
+      "snapshot-candidate-json",
+    ]);
     expect(captured.artifacts.every((artifact) => artifact.objectKey.includes("/pb/"))).toBe(true);
   });
 

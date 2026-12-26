@@ -97,8 +97,8 @@ describe("compareHighCourtPressure", () => {
       profile: getHighCourtProfile("HPHC"),
       snapshot: buildHighCourtSnapshot("HPHC", {
         pendingTotalCases: 105_599,
-        institutedLastMonthTotalCases: 7_000,
-        disposedLastMonthTotalCases: 6_000,
+        institutedLastMonthTotalCases: 3_500,
+        disposedLastMonthTotalCases: 2_800,
       }),
     };
     const andhra = {

@@ -81,6 +81,13 @@ jobs:
           AZURE_STORAGE_CONTAINER: artifacts
           OPERATOR_API_TOKEN: operator-test-token
 
+      - name: Verify publication serialization in an isolated PostgreSQL database
+        env:
+          PUBLICATION_CONCURRENCY_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/publication_concurrency
+        run: |
+          docker compose exec -T postgres createdb -U postgres publication_concurrency
+          npm test -- tests/publication-concurrency.integration.test.ts
+
       - name: Browser E2E tests
         run: npm run test:e2e
 

@@ -67,6 +67,8 @@ Copied from the approved `/plan-eng-review` artifact so implementation in future
 
 ## Current Implemented Coverage
 
+CI runs the publication concurrency test in its own empty PostgreSQL database after the persistent stack tests. For a local run, point `PUBLICATION_CONCURRENCY_TEST_DATABASE_URL` at a fresh, disposable database and run `npm test -- tests/publication-concurrency.integration.test.ts`. This test writes publication history and expects an empty database.
+
 - migration tests covering PostgreSQL schema application and idempotent reruns
 - service tests covering real-source fixture capture, publish gating, publish, replay, rollback, latest-publication reads, district history derivation, and CSV export parity
 - HTTP tests covering public API parity plus the district workspace, district history/export surfaces, data downloads, methodology content, and operator fetch, inspect, publish, replay, rollback, and token enforcement

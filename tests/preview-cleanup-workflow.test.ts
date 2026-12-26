@@ -44,13 +44,13 @@ describe("preview cleanup workflow", () => {
     expect(deployWorkflow).toContain("run.data.head_repository?.full_name");
     expect(deployWorkflow).toContain("current.data.state !== \"open\"");
     expect(deployWorkflow).toContain("current.data.head.sha !== pull.head.sha");
-    expect(deployWorkflow.indexOf("Download image artifact from build run")).toBeLessThan(
-      deployWorkflow.indexOf("Log in to Azure using the preview-only identity"),
-    );
+    const download = deployWorkflow.indexOf("Download image artifact from build run");
+    const revalidate = deployWorkflow.indexOf("Revalidate pull request head before Azure access");
+    const login = deployWorkflow.indexOf("Log in to Azure using the preview-only identity");
+    expect(download).toBeGreaterThanOrEqual(0);
+    expect(revalidate).toBeGreaterThan(download);
+    expect(login).toBeGreaterThan(revalidate);
     expect(deployWorkflow).toContain("cancel-in-progress: false");
-    expect(deployWorkflow.indexOf("Revalidate pull request head before Azure access")).toBeLessThan(
-      deployWorkflow.indexOf("Log in to Azure using the preview-only identity"),
-    );
     expect(buildWorkflow).toContain("group: azure-preview-build-pr-");
     expect(buildWorkflow).toContain("cancel-in-progress: true");
     expect(deployWorkflow).not.toContain("actions/checkout@");
