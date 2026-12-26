@@ -3,7 +3,8 @@
  *
  * Routes:
  *   GET /og/state/:stateSlug.png       — state/district homepage card
- *   GET /og/district/:districtId.png   — individual district card
+ *   GET /og/district/:districtId.png   — Himachal Pradesh district card
+ *   GET /og/state/:stateSlug/district/:districtId.png — state-scoped district card
  *   GET /og/national.png               — national homepage card
  *   GET /og/high-court/:courtSlug.png  — high court overview card
  *   GET /og/supreme-court.png          — supreme court overview card
@@ -56,39 +57,71 @@ export function registerOgRoutes(
 ): Router {
   const router = Router();
 
-  // ── State homepage OG card ────────────────────────────────────────────────
-  router.get("/state/:stateSlug.png", async (req, res) => {
-    try {
-      const profile = getPublicStateProfileBySlug(req.params.stateSlug ?? "");
-      if (!profile) { res.status(404).end(); return; }
+  // Register the square suffix first so the general PNG route cannot absorb it into the ID.
+  for (const square of [true, false]) {
+    const suffix = square ? "-square.png" : ".png";
+    const statePath = "/state/:stateSlug" + suffix;
+    router.get<{ stateSlug: string }>(statePath, async (req, res) => {
+      try {
+        const profile = getPublicStateProfileBySlug(req.params.stateSlug);
+        const service = profile && publicServices[profile.stateCode];
+        if (!service) { res.status(404).end(); return; }
+        const record = await service.getPublishedSnapshot();
+        if (!record) { res.status(404).end(); return; }
 
-      const service = publicServices[profile.stateCode];
-      if (!service) { res.status(404).end(); return; }
+        const model = buildViewModel(record.payload);
+        const data: StateOgCardData = {
+          stateName: record.payload.snapshot.stateName,
+          headline: `How long is the wait for justice in ${record.payload.snapshot.stateName}?`,
+          pendingLakh: model.pendingLakh,
+          typicalWaitMonths: model.typicalWaitMonths,
+          clearanceRate: model.clearancePaceAvailable ? model.clearanceRate : null,
+          flaggedCount: model.flaggedCount,
+          sourceDateLabel: model.sourceDateLabel,
+        };
+        const cacheKey = `${square ? "state-sq" : "state"}:${profile.stateCode}:${record.payload.snapshot.publishedAt}`;
+        const render = square ? renderSquareStateCard : renderStateOgCard;
+        res.type("png").set("Cache-Control", "public, max-age=3600, stale-while-revalidate=86400");
+        res.send(await render(data, cacheKey));
+      } catch (err) {
+        logOgRouteError("/og" + statePath, err);
+        res.status(500).end();
+      }
+    });
 
-      const record = await service.getPublishedSnapshot();
-      if (!record) { res.status(404).end(); return; }
+    const districtPath = "/district/:districtId" + suffix;
+    const scopedPath = "/state/:stateSlug" + districtPath;
+    router.get<{ stateSlug?: string; districtId: string }>([scopedPath, districtPath], async (req, res) => {
+      const { stateSlug, districtId } = req.params;
+      try {
+        const code = stateSlug === undefined ? DEFAULT_STATE_CODE : getPublicStateProfileBySlug(stateSlug)?.stateCode;
+        const service = code && publicServices[code];
+        if (!service) { res.status(404).end(); return; }
+        const detail = await service.getDistrictDetail(districtId);
+        if (!detail) { res.status(404).end(); return; }
 
-      const model = buildViewModel(record.payload);
-      const data: StateOgCardData = {
-        stateName: record.payload.snapshot.stateName,
-        headline: `How long is the wait for justice in ${record.payload.snapshot.stateName}?`,
-        pendingLakh: model.pendingLakh,
-        typicalWaitMonths: model.typicalWaitMonths,
-        clearanceRate: model.clearanceRate,
-        flaggedCount: model.flaggedCount,
-        sourceDateLabel: model.sourceDateLabel,
-      };
-      const cacheKey = `state:${profile.stateCode}:${record.payload.snapshot.publishedAt}`;
-      const png = await renderStateOgCard(data, cacheKey);
-
-      res.setHeader("Content-Type", "image/png");
-      res.setHeader("Cache-Control", "public, max-age=3600, stale-while-revalidate=86400");
-      res.send(png);
-    } catch (err) {
-      logOgRouteError("/og/state/:stateSlug.png", err);
-      res.status(500).end();
-    }
-  });
+        const { district, snapshot } = detail;
+        const data: DistrictOgCardData = {
+          stateName: snapshot.stateName,
+          districtName: district.districtName,
+          rank: district.rank,
+          totalDistricts: 0,
+          summary: district.summary,
+          backlogCases: district.backlogCases,
+          typicalWaitMonths: Math.round(district.medianAgeDays / 30),
+          clearanceRate: district.filedLastMonthCases > 0 ? district.disposalRate : null,
+          sourceDateLabel: formatDate(snapshot.referenceDateAt),
+        };
+        const cacheKey = `${square ? "district-sq" : "district"}:${code}:${districtId}:${snapshot.publishedAt}`;
+        const render = square ? renderSquareDistrictCard : renderDistrictOgCard;
+        res.type("png").set("Cache-Control", "public, max-age=3600, stale-while-revalidate=86400");
+        res.send(await render(data, cacheKey));
+      } catch (err) {
+        logOgRouteError("/og" + (stateSlug ? scopedPath : districtPath), err);
+        res.status(500).end();
+      }
+    });
+  }
 
   // ── Default state OG card (HP) ─────────────────────────────────────────────
   router.get("/home.png", async (_req, res) => {
@@ -105,7 +138,7 @@ export function registerOgRoutes(
         headline: `How long is the wait for justice in ${record.payload.snapshot.stateName}?`,
         pendingLakh: model.pendingLakh,
         typicalWaitMonths: model.typicalWaitMonths,
-        clearanceRate: model.clearanceRate,
+        clearanceRate: model.clearancePaceAvailable ? model.clearanceRate : null,
         flaggedCount: model.flaggedCount,
         sourceDateLabel: model.sourceDateLabel,
       };
@@ -121,110 +154,6 @@ export function registerOgRoutes(
     }
   });
 
-  // ── District OG card ─────────────────────────────────────────────────────
-  router.get("/district/:districtId.png", async (req, res) => {
-    try {
-      const districtId = req.params.districtId ?? "";
-      const service = publicServices[DEFAULT_STATE_CODE];
-      if (!service) { res.status(404).end(); return; }
-
-      const detail = await service.getDistrictDetail(districtId);
-      if (!detail) { res.status(404).end(); return; }
-
-      const { district, snapshot } = detail;
-      const typicalWaitMonths = Math.round(district.medianAgeDays / 30);
-      const data: DistrictOgCardData = {
-        stateName: snapshot.stateName,
-        districtName: district.districtName,
-        rank: district.rank,
-        totalDistricts: 0,
-        summary: district.summary,
-        backlogCases: district.backlogCases,
-        typicalWaitMonths,
-        clearanceRate: district.disposalRate,
-        sourceDateLabel: formatDate(snapshot.referenceDateAt),
-      };
-      const cacheKey = `district:${districtId}:${snapshot.publishedAt}`;
-      const png = await renderDistrictOgCard(data, cacheKey);
-
-      res.setHeader("Content-Type", "image/png");
-      res.setHeader("Cache-Control", "public, max-age=3600, stale-while-revalidate=86400");
-      res.send(png);
-    } catch (err) {
-      logOgRouteError("/og/district/:districtId.png", err);
-      res.status(500).end();
-    }
-  });
-
-  // ── District square (WhatsApp) card ──────────────────────────────────────
-  router.get("/district/:districtId-square.png", async (req, res) => {
-    try {
-      const districtId = req.params.districtId ?? "";
-      const service = publicServices[DEFAULT_STATE_CODE];
-      if (!service) { res.status(404).end(); return; }
-
-      const detail = await service.getDistrictDetail(districtId);
-      if (!detail) { res.status(404).end(); return; }
-
-      const { district, snapshot } = detail;
-      const typicalWaitMonths = Math.round(district.medianAgeDays / 30);
-      const data: DistrictOgCardData = {
-        stateName: snapshot.stateName,
-        districtName: district.districtName,
-        rank: district.rank,
-        totalDistricts: 0,
-        summary: district.summary,
-        backlogCases: district.backlogCases,
-        typicalWaitMonths,
-        clearanceRate: district.disposalRate,
-        sourceDateLabel: formatDate(snapshot.referenceDateAt),
-      };
-      const cacheKey = `district-sq:${districtId}:${snapshot.publishedAt}`;
-      const png = await renderSquareDistrictCard(data, cacheKey);
-
-      res.setHeader("Content-Type", "image/png");
-      res.setHeader("Cache-Control", "public, max-age=3600, stale-while-revalidate=86400");
-      res.send(png);
-    } catch (err) {
-      logOgRouteError("/og/district/:districtId-square.png", err);
-      res.status(500).end();
-    }
-  });
-
-  // ── State square (WhatsApp) card ──────────────────────────────────────────
-  router.get("/state/:stateSlug-square.png", async (req, res) => {
-    try {
-      const profile = getPublicStateProfileBySlug(req.params.stateSlug ?? "");
-      if (!profile) { res.status(404).end(); return; }
-
-      const service = publicServices[profile.stateCode];
-      if (!service) { res.status(404).end(); return; }
-
-      const record = await service.getPublishedSnapshot();
-      if (!record) { res.status(404).end(); return; }
-
-      const model = buildViewModel(record.payload);
-      const data: StateOgCardData = {
-        stateName: record.payload.snapshot.stateName,
-        headline: `How long is the wait for justice in ${record.payload.snapshot.stateName}?`,
-        pendingLakh: model.pendingLakh,
-        typicalWaitMonths: model.typicalWaitMonths,
-        clearanceRate: model.clearanceRate,
-        flaggedCount: model.flaggedCount,
-        sourceDateLabel: model.sourceDateLabel,
-      };
-      const cacheKey = `state-sq:${profile.stateCode}:${record.payload.snapshot.publishedAt}`;
-      const png = await renderSquareStateCard(data, cacheKey);
-
-      res.setHeader("Content-Type", "image/png");
-      res.setHeader("Cache-Control", "public, max-age=3600, stale-while-revalidate=86400");
-      res.send(png);
-    } catch (err) {
-      logOgRouteError("/og/state/:stateSlug-square.png", err);
-      res.status(500).end();
-    }
-  });
-
   // ── National OG card ─────────────────────────────────────────────────────
   router.get("/national.png", async (_req, res) => {
     try {
@@ -236,9 +165,9 @@ export function registerOgRoutes(
         const stats = supremeCourtRecord.payload.stats;
         const scSnapshot = supremeCourtRecord.payload.snapshot;
         const data: NationalOgCardData = {
-          eyebrow: "INDIA'S COURT SYSTEM",
-          headline: "How long is India waiting for justice?",
-          lede: "NyaayWatch tracks backlog pressure, clearance pace, and monthly backlog change across the Supreme Court, High Courts, and lower courts.",
+          eyebrow: "SUPREME COURT OF INDIA",
+          headline: "How many cases are pending in the Supreme Court?",
+          lede: "These figures cover the Supreme Court. Filings and clearances are for the month up to the date shown.",
           accountability: `REFERENCE ${formatDate(scSnapshot.referenceDateAt).toUpperCase()} · METHOD ${scSnapshot.methodologyVersion.toUpperCase()} · ${scSnapshot.sourceAttribution.toUpperCase()}`,
           sourceDateLabel: formatDate(scSnapshot.referenceDateAt),
           stats: [
@@ -258,7 +187,7 @@ export function registerOgRoutes(
             {
               value: stats.disposedLastMonthTotalCases.toLocaleString("en-IN"),
               unit: "",
-              label: "DISPOSED THIS MONTH",
+              label: "CLEARED THIS MONTH",
             },
             {
               value: describePileChange(
@@ -344,9 +273,10 @@ export function registerOgRoutes(
       const pending = stats.pendingTotalCases;
       const disposed = stats.disposedLastMonthTotalCases;
       const instituted = stats.institutedLastMonthTotalCases;
-      const clearanceRate = instituted > 0 ? (disposed / instituted) * 100 : 0;
+      const clearanceRate = instituted > 0 ? (disposed / instituted) * 100 : null;
 
       const data: HighCourtOgCardData = {
+        courtTier: "HIGH COURT",
         courtName: record.payload.snapshot.courtName,
         headline: `How long is the wait at ${record.payload.snapshot.courtName}?`,
         pendingLakh: formatLakh(pending),
@@ -377,9 +307,10 @@ export function registerOgRoutes(
       const pending = stats.pendingTotalCases;
       const disposed = stats.disposedLastMonthTotalCases;
       const instituted = stats.institutedLastMonthTotalCases;
-      const clearanceRate = instituted > 0 ? (disposed / instituted) * 100 : 0;
+      const clearanceRate = instituted > 0 ? (disposed / instituted) * 100 : null;
 
       const data: HighCourtOgCardData = {
+        courtTier: "SUPREME COURT",
         courtName: "Supreme Court of India",
         headline: "How long is the wait at the Supreme Court of India?",
         pendingLakh: formatLakh(pending),
