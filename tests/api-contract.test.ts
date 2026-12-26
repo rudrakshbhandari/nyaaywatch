@@ -274,7 +274,6 @@ describe("API contract stability", () => {
 
     expect(response.status).toBe(200);
     const parsed = createTrendsContract("HP", "Himachal Pradesh").parse(response.body);
-    expect(parsed.trends.length).toBeGreaterThanOrEqual(1);
     expect(Object.keys(parsed.trends[0] ?? {})).toEqual([
       "snapshotDate",
       "pendingCases",

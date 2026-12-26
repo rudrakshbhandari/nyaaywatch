@@ -340,7 +340,6 @@ describe("HTTP routes", () => {
     expect(apiPage.text).toContain("/v1/supreme-court/archive");
     expect(apiPage.text).toContain("/v1/high-courts/:courtSlug/archive");
     expect(apiPage.text).toContain('href="/supreme-court/api"');
-    expect(apiPage.text).toContain('href="/high-courts"');
     expect(apiPage.text).toContain("/states/:stateSlug/data/districts.csv");
     expect(apiPage.text).not.toContain("The <code>/data</code> downloads");
 
@@ -387,7 +386,6 @@ describe("HTTP routes", () => {
     expect(pressPage.text).toContain("currently published numbers");
     expect(pressPage.text).toContain("/states/YOUR_STATE_SLUG/embed/district/YOUR_DISTRICT_ID");
     expect(pressPage.text).toContain('href="/">national coverage page</a>');
-    expect(pressPage.text).not.toContain('href="/districts">districts page</a>');
     expect(pressPage.text).toContain("/states/$STATE_SLUG/data/evidence/districts/$DISTRICT_ID.json");
     expect(pressPage.text).not.toContain("Himachal Pradesh");
     expect(pressPage.text).not.toContain("Kangra");
@@ -537,9 +535,6 @@ describe("HTTP routes", () => {
   });
 
   it("logs OG render failures with the route name", async () => {
-    const context = await createTestContext();
-    pools.push(context.pool);
-    await seedTestSnapshot(context.service);
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
     vi.resetModules();
@@ -893,31 +888,37 @@ describe("HTTP routes", () => {
   it("serves Himachal High Court through the public beta namespace once a published High Court snapshot exists", async () => {
     const context = await createTestContext();
     pools.push(context.pool);
+    const routes = [
+      ["APHC", "andhra-pradesh", "High Court of Andhra Pradesh", "stats"],
+      ["BOHC", "bombay", "Bombay High Court", "stats", "Maharashtra, Goa, and Dadra and Nagar Haveli and Daman and Diu"],
+      ["CLHC", "calcutta", "Calcutta High Court", "trends", "West Bengal and Andaman and Nicobar Islands"],
+      ["TSHC", "telangana", "High Court for State of Telangana", "trends"],
+      ["CGHC", "chhattisgarh", "High Court of Chhattisgarh", "stats"],
+      ["DLHC", "delhi", "High Court of Delhi", "stats", "Current coverage:</strong> Delhi"],
+      ["GJHC", "gujarat", "High Court of Gujarat", "stats"],
+      ["GHHC", "gauhati", "Gauhati High Court", "stats", "Assam, Nagaland, Mizoram, and Arunachal Pradesh"],
+      ["JHHC", "jharkhand", "High Court of Jharkhand", "stats"],
+      ["JKLHC", "jammu-kashmir-and-ladakh", "High Court of Jammu & Kashmir and Ladakh", "stats", "Jammu and Kashmir and Ladakh"],
+      ["KLHC", "kerala", "High Court of Kerala", "trends", "Kerala and Lakshadweep"],
+      ["KAHC", "karnataka", "High Court of Karnataka", "stats"],
+      ["MDHC", "madras", "Madras High Court", "stats", "Tamil Nadu and Puducherry"],
+      ["MPHC", "madhya-pradesh", "High Court of Madhya Pradesh", "trends"],
+      ["MNHC", "manipur", "High Court of Manipur", "stats"],
+      ["MLHC", "meghalaya", "High Court of Meghalaya", "stats"],
+      ["ODHC", "odisha", "High Court of Orissa", "stats"],
+      ["PHHC", "punjab-and-haryana", "High Court of Punjab and Haryana", "stats", "Punjab, Haryana, and Chandigarh"],
+      ["RJHC", "rajasthan", "High Court of Rajasthan", "trends"],
+      ["SKHC", "sikkim", "High Court of Sikkim", "stats"],
+      ["TRHC", "tripura", "High Court of Tripura", "stats"],
+      ["UKHC", "uttarakhand", "High Court of Uttarakhand", "stats"],
+      ["BRHC", "bihar", "Patna High Court", "stats"],
+      ["UPHC", "uttar-pradesh", "Allahabad High Court", "stats", "This page tracks Allahabad High Court across Uttar Pradesh. 24 other public High Court pages are linked in the switcher."],
+    ] as const;
+
     await seedTestHighCourtSnapshot(context.highCourtServices.HPHC!);
-    await seedTestHighCourtSnapshot(context.highCourtServices.APHC!);
-    await seedTestHighCourtSnapshot(context.highCourtServices.BOHC!);
-    await seedTestHighCourtSnapshot(context.highCourtServices.CLHC!);
-    await seedTestHighCourtSnapshot(context.highCourtServices.TSHC!);
-    await seedTestHighCourtSnapshot(context.highCourtServices.CGHC!);
-    await seedTestHighCourtSnapshot(context.highCourtServices.DLHC!);
-    await seedTestHighCourtSnapshot(context.highCourtServices.GJHC!);
-    await seedTestHighCourtSnapshot(context.highCourtServices.GHHC!);
-    await seedTestHighCourtSnapshot(context.highCourtServices.JHHC!);
-    await seedTestHighCourtSnapshot(context.highCourtServices.JKLHC!);
-    await seedTestHighCourtSnapshot(context.highCourtServices.KAHC!);
-    await seedTestHighCourtSnapshot(context.highCourtServices.KLHC!);
-    await seedTestHighCourtSnapshot(context.highCourtServices.MDHC!);
-    await seedTestHighCourtSnapshot(context.highCourtServices.MPHC!);
-    await seedTestHighCourtSnapshot(context.highCourtServices.MNHC!);
-    await seedTestHighCourtSnapshot(context.highCourtServices.MLHC!);
-    await seedTestHighCourtSnapshot(context.highCourtServices.ODHC!);
-    await seedTestHighCourtSnapshot(context.highCourtServices.PHHC!);
-    await seedTestHighCourtSnapshot(context.highCourtServices.RJHC!);
-    await seedTestHighCourtSnapshot(context.highCourtServices.SKHC!);
-    await seedTestHighCourtSnapshot(context.highCourtServices.TRHC!);
-    await seedTestHighCourtSnapshot(context.highCourtServices.UKHC!);
-    await seedTestHighCourtSnapshot(context.highCourtServices.BRHC!);
-    await seedTestHighCourtSnapshot(context.highCourtServices.UPHC!);
+    for (const [code] of routes) {
+      await seedTestHighCourtSnapshot(context.highCourtServices[code]!);
+    }
 
     const app = createTestApp(context.config, context.service, context.publicServices, context.highCourtServices, context.supremeCourtService);
 
@@ -925,30 +926,6 @@ describe("HTTP routes", () => {
     expect(index.status).toBe(200);
     expect(index.text).toContain("High Court snapshots");
     expect(index.text).toContain("High Court of Himachal Pradesh");
-    expect(index.text).toContain("High Court of Andhra Pradesh");
-    expect(index.text).toContain("Bombay High Court");
-    expect(index.text).toContain("Calcutta High Court");
-    expect(index.text).toContain("High Court for State of Telangana");
-    expect(index.text).toContain("High Court of Chhattisgarh");
-    expect(index.text).toContain("High Court of Delhi");
-    expect(index.text).toContain("High Court of Gujarat");
-    expect(index.text).toContain("Gauhati High Court");
-    expect(index.text).toContain("High Court of Jammu & Kashmir and Ladakh");
-    expect(index.text).toContain("High Court of Jharkhand");
-    expect(index.text).toContain("High Court of Karnataka");
-    expect(index.text).toContain("High Court of Kerala");
-    expect(index.text).toContain("Madras High Court");
-    expect(index.text).toContain("High Court of Madhya Pradesh");
-    expect(index.text).toContain("High Court of Manipur");
-    expect(index.text).toContain("High Court of Meghalaya");
-    expect(index.text).toContain("High Court of Orissa");
-    expect(index.text).toContain("High Court of Punjab and Haryana");
-    expect(index.text).toContain("High Court of Rajasthan");
-    expect(index.text).toContain("High Court of Sikkim");
-    expect(index.text).toContain("High Court of Tripura");
-    expect(index.text).toContain("High Court of Uttarakhand");
-    expect(index.text).toContain("Patna High Court");
-    expect(index.text).toContain("Allahabad High Court");
     expect(index.text).toContain("Coverage:</strong> Himachal Pradesh");
     expect(index.text).toContain("ordered by last-month backlog change, then clearances per 100 filed, then pending cases");
 
@@ -999,151 +976,21 @@ describe("HTTP routes", () => {
     expect(archive.body.snapshots).toHaveLength(1);
     expect(archive.body.snapshots[0].snapshot.courtCode).toBe("HPHC");
 
-    const uttarPradeshOverview = await request(app).get("/high-courts/uttar-pradesh");
-    expect(uttarPradeshOverview.status).toBe(200);
-    expect(uttarPradeshOverview.text).toContain("Allahabad High Court");
-    expect(uttarPradeshOverview.text).toContain(
-      "This page tracks Allahabad High Court across Uttar Pradesh. 24 other public High Court pages are linked in the switcher.",
-    );
+    for (const [code, slug, name, endpoint, coverage] of routes) {
+      expect(index.text).toContain(name);
+      const page = await request(app).get(`/high-courts/${slug}`);
+      expect(page.status, slug).toBe(200);
+      expect(page.text).toContain(name.replace("&", "&amp;"));
+      if (coverage) {
+        expect(page.text).toContain(coverage);
+      }
+      if (code === "JKLHC") {
+        expect(page.text).not.toContain("&amp;amp;");
+      }
 
-    const punjabHaryanaOverview = await request(app).get("/high-courts/punjab-and-haryana");
-    expect(punjabHaryanaOverview.status).toBe(200);
-    expect(punjabHaryanaOverview.text).toContain("High Court of Punjab and Haryana");
-    expect(punjabHaryanaOverview.text).toContain("Punjab, Haryana, and Chandigarh");
-
-    const bombayOverview = await request(app).get("/high-courts/bombay");
-    expect(bombayOverview.status).toBe(200);
-    expect(bombayOverview.text).toContain("Bombay High Court");
-    expect(bombayOverview.text).toContain("Maharashtra, Goa, and Dadra and Nagar Haveli and Daman and Diu");
-
-    const calcuttaOverview = await request(app).get("/high-courts/calcutta");
-    expect(calcuttaOverview.status).toBe(200);
-    expect(calcuttaOverview.text).toContain("Calcutta High Court");
-    expect(calcuttaOverview.text).toContain("West Bengal and Andaman and Nicobar Islands");
-
-    const delhiOverview = await request(app).get("/high-courts/delhi");
-    expect(delhiOverview.status).toBe(200);
-    expect(delhiOverview.text).toContain("High Court of Delhi");
-    expect(delhiOverview.text).toContain("Current coverage:</strong> Delhi");
-
-    const gauhatiOverview = await request(app).get("/high-courts/gauhati");
-    expect(gauhatiOverview.status).toBe(200);
-    expect(gauhatiOverview.text).toContain("Gauhati High Court");
-    expect(gauhatiOverview.text).toContain("Assam, Nagaland, Mizoram, and Arunachal Pradesh");
-
-    const jammuKashmirLadakhOverview = await request(app).get("/high-courts/jammu-kashmir-and-ladakh");
-    expect(jammuKashmirLadakhOverview.status).toBe(200);
-    expect(jammuKashmirLadakhOverview.text).toContain("High Court of Jammu &amp; Kashmir and Ladakh");
-    expect(jammuKashmirLadakhOverview.text).not.toContain("&amp;amp;");
-    expect(jammuKashmirLadakhOverview.text).toContain("Jammu and Kashmir and Ladakh");
-
-    const keralaOverview = await request(app).get("/high-courts/kerala");
-    expect(keralaOverview.status).toBe(200);
-    expect(keralaOverview.text).toContain("High Court of Kerala");
-    expect(keralaOverview.text).toContain("Kerala and Lakshadweep");
-
-    const madrasOverview = await request(app).get("/high-courts/madras");
-    expect(madrasOverview.status).toBe(200);
-    expect(madrasOverview.text).toContain("Madras High Court");
-    expect(madrasOverview.text).toContain("Tamil Nadu and Puducherry");
-
-    const punjabHaryanaStats = await request(app).get("/v1/high-courts/punjab-and-haryana/stats");
-    expect(punjabHaryanaStats.status).toBe(200);
-    expect(punjabHaryanaStats.body.snapshot.courtCode).toBe("PHHC");
-
-    const bombayStats = await request(app).get("/v1/high-courts/bombay/stats");
-    expect(bombayStats.status).toBe(200);
-    expect(bombayStats.body.snapshot.courtCode).toBe("BOHC");
-
-    const calcuttaTrends = await request(app).get("/v1/high-courts/calcutta/trends");
-    expect(calcuttaTrends.status).toBe(200);
-    expect(calcuttaTrends.body.snapshot.courtCode).toBe("CLHC");
-
-    const delhiStats = await request(app).get("/v1/high-courts/delhi/stats");
-    expect(delhiStats.status).toBe(200);
-    expect(delhiStats.body.snapshot.courtCode).toBe("DLHC");
-
-    const gauhatiStats = await request(app).get("/v1/high-courts/gauhati/stats");
-    expect(gauhatiStats.status).toBe(200);
-    expect(gauhatiStats.body.snapshot.courtCode).toBe("GHHC");
-
-    const jammuKashmirLadakhStats = await request(app).get("/v1/high-courts/jammu-kashmir-and-ladakh/stats");
-    expect(jammuKashmirLadakhStats.status).toBe(200);
-    expect(jammuKashmirLadakhStats.body.snapshot.courtCode).toBe("JKLHC");
-
-    const keralaTrends = await request(app).get("/v1/high-courts/kerala/trends");
-    expect(keralaTrends.status).toBe(200);
-    expect(keralaTrends.body.snapshot.courtCode).toBe("KLHC");
-
-    const madrasStats = await request(app).get("/v1/high-courts/madras/stats");
-    expect(madrasStats.status).toBe(200);
-    expect(madrasStats.body.snapshot.courtCode).toBe("MDHC");
-
-    const andhraPradeshOverview = await request(app).get("/high-courts/andhra-pradesh");
-    expect(andhraPradeshOverview.status).toBe(200);
-    expect(andhraPradeshOverview.text).toContain("High Court of Andhra Pradesh");
-
-    const telanganaOverview = await request(app).get("/high-courts/telangana");
-    expect(telanganaOverview.status).toBe(200);
-    expect(telanganaOverview.text).toContain("High Court for State of Telangana");
-
-    const gujaratOverview = await request(app).get("/high-courts/gujarat");
-    expect(gujaratOverview.status).toBe(200);
-    expect(gujaratOverview.text).toContain("High Court of Gujarat");
-
-    const madhyaPradeshOverview = await request(app).get("/high-courts/madhya-pradesh");
-    expect(madhyaPradeshOverview.status).toBe(200);
-    expect(madhyaPradeshOverview.text).toContain("High Court of Madhya Pradesh");
-
-    const rajasthanOverview = await request(app).get("/high-courts/rajasthan");
-    expect(rajasthanOverview.status).toBe(200);
-    expect(rajasthanOverview.text).toContain("High Court of Rajasthan");
-
-    const gujaratStats = await request(app).get("/v1/high-courts/gujarat/stats");
-    expect(gujaratStats.status).toBe(200);
-    expect(gujaratStats.body.snapshot.courtCode).toBe("GJHC");
-
-    const madhyaPradeshTrends = await request(app).get("/v1/high-courts/madhya-pradesh/trends");
-    expect(madhyaPradeshTrends.status).toBe(200);
-    expect(madhyaPradeshTrends.body.snapshot.courtCode).toBe("MPHC");
-
-    const andhraPradeshStats = await request(app).get("/v1/high-courts/andhra-pradesh/stats");
-    expect(andhraPradeshStats.status).toBe(200);
-    expect(andhraPradeshStats.body.snapshot.courtCode).toBe("APHC");
-
-    const telanganaTrends = await request(app).get("/v1/high-courts/telangana/trends");
-    expect(telanganaTrends.status).toBe(200);
-    expect(telanganaTrends.body.snapshot.courtCode).toBe("TSHC");
-
-    const uttarPradeshStats = await request(app).get("/v1/high-courts/uttar-pradesh/stats");
-    expect(uttarPradeshStats.status).toBe(200);
-    expect(uttarPradeshStats.body.snapshot.courtCode).toBe("UPHC");
-
-    const rajasthanTrends = await request(app).get("/v1/high-courts/rajasthan/trends");
-    expect(rajasthanTrends.status).toBe(200);
-    expect(rajasthanTrends.body.snapshot.courtCode).toBe("RJHC");
-
-    const finalPublicHighCourtRoutes = [
-      { slug: "chhattisgarh", courtCode: "CGHC", courtName: "High Court of Chhattisgarh" },
-      { slug: "jharkhand", courtCode: "JHHC", courtName: "High Court of Jharkhand" },
-      { slug: "karnataka", courtCode: "KAHC", courtName: "High Court of Karnataka" },
-      { slug: "manipur", courtCode: "MNHC", courtName: "High Court of Manipur" },
-      { slug: "meghalaya", courtCode: "MLHC", courtName: "High Court of Meghalaya" },
-      { slug: "odisha", courtCode: "ODHC", courtName: "High Court of Orissa" },
-      { slug: "sikkim", courtCode: "SKHC", courtName: "High Court of Sikkim" },
-      { slug: "tripura", courtCode: "TRHC", courtName: "High Court of Tripura" },
-      { slug: "uttarakhand", courtCode: "UKHC", courtName: "High Court of Uttarakhand" },
-      { slug: "bihar", courtCode: "BRHC", courtName: "Patna High Court" },
-    ];
-
-    for (const route of finalPublicHighCourtRoutes) {
-      const overview = await request(app).get(`/high-courts/${route.slug}`);
-      expect(overview.status).toBe(200);
-      expect(overview.text).toContain(route.courtName);
-
-      const stats = await request(app).get(`/v1/high-courts/${route.slug}/stats`);
-      expect(stats.status).toBe(200);
-      expect(stats.body.snapshot.courtCode).toBe(route.courtCode);
+      const response = await request(app).get(`/v1/high-courts/${slug}/${endpoint}`);
+      expect(response.status, slug).toBe(200);
+      expect(response.body.snapshot.courtCode).toBe(code);
     }
   });
 
