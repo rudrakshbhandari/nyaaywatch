@@ -18,6 +18,14 @@ The public alpha should let an ordinary citizen, reporter, or civic group answer
 - Is filing outpacing disposal?
 - Which districts or courts show pressure signals in the latest published snapshot?
 
+### District movers
+
+Movers compares the active lower-court reading with the closest strictly
+earlier reference date. A rollback restores the comparison for that reading,
+while the archive retains later publications. Repeated publications at one
+reference date do not count as separate readings. Districts with unchanged
+pending counts appear in neither the increases nor the decreases list.
+
 ## Release Posture
 
 NyaayWatch v1 should remain a clearly labeled public alpha with:

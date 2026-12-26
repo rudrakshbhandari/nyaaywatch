@@ -1190,6 +1190,7 @@ describe("HTTP routes", () => {
     await seedTestSnapshot(context.service);
     const previousPunjabSnapshot = JSON.parse(JSON.stringify(buildPunjabTestSnapshot())) as ReturnType<typeof buildPunjabTestSnapshot>;
     previousPunjabSnapshot.snapshot.sourceSnapshotAt = "2026-03-31T00:00:00.000Z";
+    previousPunjabSnapshot.snapshot.referenceDateAt = previousPunjabSnapshot.snapshot.sourceSnapshotAt;
     previousPunjabSnapshot.snapshot.publishedAt = "2026-04-01T09:00:00.000Z";
     previousPunjabSnapshot.stats.pendingCases = 952000;
     previousPunjabSnapshot.districts = previousPunjabSnapshot.districts.map((district) =>
