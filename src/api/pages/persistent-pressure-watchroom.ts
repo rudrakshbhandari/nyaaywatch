@@ -26,20 +26,29 @@ interface RankedGeographyEntry {
   topDistrict: DistrictSnapshot;
 }
 
-export function renderPersistentPressureWatchroomPage(entries: PersistentPressureWatchroomEntry[]): string {
-  const rankedDistricts = entries
+function hasRepeatSignal(district: DistrictSnapshot): boolean {
+  const { lastSixWindow, flaggedInLastSix } = district.watchlistPersistence;
+  return flaggedInLastSix >= 2 && flaggedInLastSix <= lastSixWindow;
+}
+
+export function rankRepeatDistricts(entries: PersistentPressureWatchroomEntry[]) {
+  return entries
     .flatMap((entry) =>
       entry.snapshot.districts
-        .filter((district) => district.watchlistPersistence.lastSixWindow > 0 && district.watchlistPersistence.flaggedInLastSix > 0)
+        .filter(hasRepeatSignal)
         .map((district) => ({ entry, district })),
     )
-    .sort(comparePersistentDistricts)
-    .slice(0, 15);
+    .sort(comparePersistentDistricts);
+}
+
+export function renderPersistentPressureWatchroomPage(entries: PersistentPressureWatchroomEntry[]): string {
+  const rankedDistricts = rankRepeatDistricts(entries);
+  const shownDistricts = rankedDistricts.slice(0, 15);
 
   const rankedGeographies = entries
     .flatMap((entry) => {
       const flaggedDistricts = entry.snapshot.districts
-        .filter((district) => district.watchlistPersistence.lastSixWindow > 0 && district.watchlistPersistence.flaggedInLastSix > 0)
+        .filter(hasRepeatSignal)
         .sort(compareDistrictsByPersistence);
       const topDistrict = flaggedDistricts[0];
       return topDistrict ? [{ entry, flaggedDistricts, topDistrict }] : [];
@@ -66,8 +75,8 @@ export function renderPersistentPressureWatchroomPage(entries: PersistentPressur
       <p class="watchroom-hero__eyebrow">ISSUE WATCHROOM</p>
       <h1>Persistent pressure watchroom</h1>
       <p class="watchroom-hero__lede">Which districts keep appearing under pressure?</p>
-      <p class="watchroom-hero__body">The table shows how often each lower-court district was flagged in the available recent snapshots. A short history has a shorter counting window.</p>
-      <p class="watchroom-hero__meta">${entries.length.toLocaleString("en-IN")} lower-court geographies checked · ${rankedDistricts.length.toLocaleString("en-IN")} district signals shown · Source: National Judicial Data Grid public district dashboards</p>
+      <p class="watchroom-hero__body">A district appears here if it was flagged at least twice in its last six readings, or in the readings available if there are fewer than six.</p>
+      <p class="watchroom-hero__meta">${entries.length.toLocaleString("en-IN")} lower-court geographies checked · ${shownDistricts.length.toLocaleString("en-IN")} district signals shown · Source: National Judicial Data Grid public district dashboards</p>
     </section>
     ${renderWatchroomSiblingNav("persistent-pressure")}
 
@@ -75,7 +84,7 @@ export function renderPersistentPressureWatchroomPage(entries: PersistentPressur
       ${renderStatTile({
         label: "Districts with repeat signals",
         value: rankedDistricts.length.toLocaleString("en-IN"),
-        note: "Top districts shown by recent flagged-window persistence",
+        note: "The district table shows up to 15 of these districts.",
         tone: "accent",
       })}
       ${renderStatTile({
@@ -166,16 +175,16 @@ export function renderPersistentPressureWatchroomPage(entries: PersistentPressur
       <header class="watchroom-section__head">
         <p class="watchroom-section__eyebrow">DISTRICTS TO INSPECT</p>
         <h2>Repeated pressure signals.</h2>
-        <p>Ranked by how often the district was flagged in the recent window, then by pending cases. The table does not explain why a district was flagged.</p>
+        <p>Districts are ranked by the share of readings flagged, then by the number of flags and pending cases. The table does not explain why a district was flagged.</p>
       </header>
-      ${renderDistrictTable(rankedDistricts)}
+      ${renderDistrictTable(shownDistricts)}
     </section>
 
     <section class="watchroom-section" id="geography-table">
       <header class="watchroom-section__head">
         <p class="watchroom-section__eyebrow">LOWER-COURT GEOGRAPHIES</p>
         <h2>Where repeated district signals cluster.</h2>
-        <p>This table shows where multiple districts inside the same geography have recent repeat signals.</p>
+        <p>This table counts districts flagged at least twice in each geography.</p>
       </header>
       ${renderGeographyTable(rankedGeographies)}
     </section>

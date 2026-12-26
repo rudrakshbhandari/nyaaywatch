@@ -18,7 +18,6 @@ export interface BacklogConcentrationWatchroomEntry {
 interface RankedGeographyEntry {
   entry: BacklogConcentrationWatchroomEntry;
   concentration: BacklogConcentration;
-  topDistricts: DistrictSnapshot[];
 }
 
 interface RankedDistrictEntry {
@@ -27,15 +26,14 @@ interface RankedDistrictEntry {
   districtShare: number;
 }
 
-export function renderBacklogConcentrationWatchroomPage(entries: BacklogConcentrationWatchroomEntry[]): string {
-  const rankedGeographies = entries
+export function rankConcentrationGeographies(entries: BacklogConcentrationWatchroomEntry[]) {
+  return entries
     .flatMap((entry) =>
       entry.snapshot.stats.backlogConcentration.state === "ok"
         ? [
             {
               entry,
               concentration: entry.snapshot.stats.backlogConcentration.value,
-              topDistricts: [...entry.snapshot.districts].sort((a, b) => b.backlogCases - a.backlogCases).slice(0, 5),
             },
           ]
         : [],
@@ -45,6 +43,10 @@ export function renderBacklogConcentrationWatchroomPage(entries: BacklogConcentr
         b.concentration.topFiveDistrictsShare - a.concentration.topFiveDistrictsShare ||
         b.concentration.topTenDistrictsShare - a.concentration.topTenDistrictsShare,
     );
+}
+
+export function renderBacklogConcentrationWatchroomPage(entries: BacklogConcentrationWatchroomEntry[]): string {
+  const rankedGeographies = rankConcentrationGeographies(entries);
 
   const rankedDistricts = rankedGeographies
     .flatMap(({ entry }) =>
@@ -258,9 +260,9 @@ function renderGeographyTable(entries: RankedGeographyEntry[]): string {
     return `<p class="watchroom-empty">No lower-court backlog concentration signals are available on the public site right now.</p>`;
   }
 
-  const rows = entries.map(({ entry, concentration, topDistricts }) => {
+  const rows = entries.map(({ entry, concentration }) => {
     const routes = buildPublicStateRoutes(entry.profile);
-    const topDistrict = topDistricts[0] ?? null;
+    const topDistrict = [...entry.snapshot.districts].sort((a, b) => b.backlogCases - a.backlogCases)[0];
     return `<tr>
       <td><a href="${routes.home}">${escapeHtml(entry.profile.stateName)}</a></td>
       <td class="num">${entry.snapshot.stats.pendingCases.toLocaleString("en-IN")}</td>
@@ -346,7 +348,7 @@ function districtShare(district: DistrictSnapshot, pendingCases: number): number
   return pendingCases > 0 ? (district.backlogCases / pendingCases) * 100 : 0;
 }
 
-function hasComparableTopFive(snapshot: PublishedSnapshot): boolean {
+export function hasComparableTopFive(snapshot: PublishedSnapshot): boolean {
   return snapshot.districts.length > 5;
 }
 
