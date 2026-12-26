@@ -26,6 +26,10 @@ describe("NJDG source snapshot date", () => {
     expect(extractSourceSnapshotAt(LIVE_LABEL, "2026-11-01T00:00:00.000Z")).toBeNull();
   });
 
+  it.each(["31-02-2026", "29-02-2025", "00-01-2026", "01-13-2026"])("rejects impossible date %s before applying freshness", (date) => {
+    expect(() => extractSourceSnapshotAt(`Last Updated : ${date}`, "2026-11-01T00:00:00.000Z")).toThrow(/Invalid NJDG/);
+  });
+
   it("fails when the footer date is missing", () => {
     expect(() => extractSourceSnapshotAt("<p>No date here</p>")).toThrow(
       "Could not extract source snapshot date from NJDG HTML.",

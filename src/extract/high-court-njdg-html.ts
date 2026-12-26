@@ -4,6 +4,8 @@ import {
   type HighCourtCaptureBundle,
   type HighCourtCoveredGeography,
 } from "../domain/high-court-capture-schema.js";
+import { getHighCourtProfileByCode } from "../high-courts.js";
+import { parseNjdgDate } from "../lib/time.js";
 
 export interface HighCourtMetricBreakdown {
   civilCases: number;
@@ -58,21 +60,37 @@ export function extractHighCourtCaseTypes(html: string): string[] {
 
 export function extractHighCourtSourceSnapshotAt(html: string): string | null {
   const rawDate = /Last Reviewed and Updated on\s*:\s*(\d{2}-\d{2}-\d{4})/.exec(html)?.[1] ?? null;
-  if (!rawDate) {
-    return null;
-  }
-
-  const [, day, month, year] = /(\d{2})-(\d{2})-(\d{4})/.exec(rawDate) ?? [];
-  if (!day || !month || !year) {
-    return null;
-  }
-
-  return new Date(Date.UTC(Number(year), Number(month) - 1, Number(day))).toISOString();
+  return rawDate ? parseNjdgDate(rawDate) : null;
 }
 
-export function extractHighCourtCaptureBundle(bundle: HighCourtCaptureBundle): ExtractedHighCourtSnapshot {
+function verifyCourtSelection(html: string, expectedValue: string) {
+  const selectors = stripHtmlComments(html).matchAll(
+    /<select\b[^>]*\sid\s*=\s*["'](state_code1?)["'][^>]*>([\s\S]*?)<\/select\s*>/gi,
+  );
+  let found = false;
+  for (const [, id, options] of selectors) {
+    const selected = [...options.matchAll(/<option\b([^>]*)>/gi)]
+      .filter(([, attributes]) => /\sselected(?:\s|=|$)/i.test(attributes));
+    const value = /\svalue\s*=\s*["']([^"']+)["']/i.exec(selected[0]?.[1] ?? "")?.[1];
+    if (selected.length !== 1 || value !== expectedValue) {
+      throw new Error(`High Court NJDG selector ${id} does not uniquely select ${expectedValue}.`);
+    }
+    if (id.toLowerCase() === "state_code") found = true;
+  }
+  if (!found) throw new Error("Missing High Court NJDG state_code selector.");
+}
+
+export function extractHighCourtCaptureBundle(
+  bundle: HighCourtCaptureBundle,
+  expectedCourtCode = bundle.courtCode,
+): ExtractedHighCourtSnapshot {
   const parsedBundle = HighCourtCaptureBundleSchema.parse(bundle);
   const html = parsedBundle.homePage.html;
+  const profile = getHighCourtProfileByCode(expectedCourtCode);
+  if (!profile || parsedBundle.courtCode !== profile.courtCode || parsedBundle.courtSlug !== profile.courtSlug) {
+    throw new Error(`High Court capture does not match the requested court ${expectedCourtCode}.`);
+  }
+  verifyCourtSelection(html, profile.hcNjdgStateValue);
 
   return {
     capturedAt: parsedBundle.capturedAt,

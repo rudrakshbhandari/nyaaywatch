@@ -34,6 +34,15 @@ The public API and website continue to resolve the latest publication event.
 Operator endpoints require `x-operator-token`; preview runtimes keep operator
 routes disabled by default.
 
+### Source validation during fetch and replay
+
+High Court extraction requires the state_code selector in the stored HTML to
+select the configured court. The additional state_code1 selector must agree
+when present. A request URL alone cannot establish court identity. Invalid
+calendar dates in High Court and lower-court footers fail extraction, and
+lower-court candidates with duplicate district IDs fail validation. Inspect
+the raw evidence for a failed run and fetch corrected data before publishing.
+
 ### Lower-court district coverage hold
 
 The publish-pending sweep compares each lower-court candidate's districts with

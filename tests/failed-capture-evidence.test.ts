@@ -13,6 +13,31 @@ import { InMemoryArtifactStore } from "../src/storage/artifact-store.js";
 import { PgWarehouseStore } from "../src/storage/postgres.js";
 
 describe("failed capture evidence", () => {
+  it("preserves a mismatched High Court response and fails both capture and replay", async () => {
+    const { pool, config } = await createTestContext();
+    try {
+      const bundle = buildHimachalHighCourtCaptureBundle();
+      bundle.homePage.html = bundle.homePage.html.replace("2~5", "9~13");
+      const service = new PublishedHighCourtSnapshotService(
+        config, getHighCourtProfile("HPHC"), PgWarehouseStore.fromPool(pool),
+        new InMemoryArtifactStore(), { captureLatest: async () => bundle },
+      );
+      await expect(service.captureRun()).rejects.toThrow(/does not uniquely select 2~5/);
+      const [failed] = await service.listRuns();
+      await expect(service.replayRun(failed!.id)).rejects.toThrow(/does not uniquely select 2~5/);
+      const runs = await service.listRuns();
+      expect(runs.map((run) => run.status)).toEqual(["failed", "failed"]);
+      for (const run of runs) {
+        const inspection = await service.inspectRun(run.id);
+        expect(inspection?.candidate).toBeNull();
+        expect(inspection?.artifacts).toHaveLength(1);
+      }
+      expect(await service.getPublishedSnapshot()).toBeNull();
+    } finally {
+      await pool.end();
+    }
+  });
+
   it.each(["lower", "high", "supreme"])("preserves the exact malformed %s court bundle", async (tier) => {
     const { pool, config } = await createTestContext();
     try {

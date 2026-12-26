@@ -21,7 +21,10 @@ export const SnapshotCandidateMetadataSchema = z.preprocess(
 export const SnapshotCandidateSchema = z.object({
   snapshot: SnapshotCandidateMetadataSchema,
   stats: StateStatsSchema,
-  districts: z.array(DistrictSnapshotSchema).min(1),
+  districts: z.array(DistrictSnapshotSchema).min(1).refine(
+    (districts) => new Set(districts.map((district) => district.districtId)).size === districts.length,
+    "Duplicate district ID after normalizing NJDG district names.",
+  ),
   trends: z.array(TrendPointSchema).min(1),
 });
 
