@@ -281,6 +281,7 @@ export function renderHighCourtOverviewPage(
     ticker: `${profile.courtName.toUpperCase()} · ${referenceLabel.toUpperCase()} · ${snapshot.snapshot.methodologyVersion}`,
     pageCss: HIGH_COURT_OVERVIEW_CSS + INVESTIGATION_WORKFLOW_CSS,
     footer: {
+      publishedAt: snapshot.snapshot.publishedAt,
       sourceDateLabel: referenceLabel,
       methodologyVersion: snapshot.snapshot.methodologyVersion,
       sourceAttribution: snapshot.snapshot.sourceAttribution,

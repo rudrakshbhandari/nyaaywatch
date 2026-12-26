@@ -206,14 +206,14 @@ export function renderNationalHome(input: {
                 deltaDirectionHint: "up-is-good",
               })}
               ${renderStatTile({
-                label: "Disposed this month",
+                label: "Cleared this month",
                 value: model.supremeCourt.disposedLastMonthDisplay ?? "—",
                 note: "Cases the Supreme Court has cleared this month.",
                 infoDetail: scFlowInfoBody
-                  ? { term: "Disposed this month", body: scFlowInfoBody }
+                  ? { term: "Cleared this month", body: scFlowInfoBody }
                   : undefined,
                 series: scDisposedSeries,
-                seriesLabel: "Disposed across finalized months",
+                seriesLabel: "Cases cleared across finalized months",
                 deltaDirectionHint: "up-is-good",
               })}
               ${renderStatTile({
@@ -381,6 +381,7 @@ export function renderNationalHome(input: {
       { id: "learn", href: "/learn", label: "Learn" },
     ],
     footer: {
+      publishedAt: input.supremeCourtSnapshot?.snapshot.publishedAt ?? input.lowerCourtSnapshot.snapshot.publishedAt,
       sourceDateLabel: model.supremeCourt.referenceLabel ?? formatDate(input.lowerCourtSnapshot.snapshot.referenceDateAt),
       methodologyVersion:
         model.supremeCourt.snapshot?.snapshot.methodologyVersion ?? input.lowerCourtSnapshot.snapshot.methodologyVersion,

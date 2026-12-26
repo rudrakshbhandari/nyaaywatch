@@ -214,6 +214,7 @@ export function renderDistrictsPage(
     ticker: `${escapeHtml(snapshot.snapshot.stateName.toUpperCase())} · UPDATED ${escapeHtml(formatDate(snapshot.snapshot.referenceDateAt))} · ${escapeHtml(snapshot.snapshot.methodologyVersion)}`,
     pageCss: DISTRICTS_PAGE_CSS + INVESTIGATION_WORKFLOW_CSS,
     footer: {
+      publishedAt: snapshot.snapshot.publishedAt,
       sourceDateLabel: formatDate(snapshot.snapshot.referenceDateAt),
       methodologyVersion: snapshot.snapshot.methodologyVersion,
       sourceAttribution: snapshot.snapshot.sourceAttribution,

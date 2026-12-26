@@ -64,7 +64,7 @@ export const GLOSSARY: Record<
   },
   source: {
     term: "where the numbers come from",
-    short: "The National Judicial Data Grid public district aggregates.",
+    short: "Public court figures from the National Judicial Data Grid.",
     long:
       "NJDG provides the source figures. NyaayWatch also calculates estimates and flags using the methods linked on each page.",
   },

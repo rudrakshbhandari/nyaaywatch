@@ -251,6 +251,7 @@ export function renderHome(snapshot: PublishedSnapshot, context: PublicPageConte
     ticker: copy.ticker,
     pageCss: HOME_PAGE_CSS + INVESTIGATION_WORKFLOW_CSS,
     footer: {
+      publishedAt: snapshot.snapshot.publishedAt,
       sourceDateLabel: model.sourceDateLabel,
       methodologyVersion: model.methodologyVersion,
       sourceAttribution: model.sourceAttribution,

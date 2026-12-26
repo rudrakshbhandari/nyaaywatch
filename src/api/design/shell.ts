@@ -1,6 +1,7 @@
 import { escapeHtml } from "../../lib/html.js";
 import { renderCfAnalyticsSnippet } from "./cf-analytics.js";
 import { BASE_CSS, FONTS_LINK } from "./styles.js";
+import { formatDate } from "../home/view-model.js";
 import { infoIcon } from "./ui.js";
 
 const FAVICON_DATA_URL = createFaviconDataUrl();
@@ -42,6 +43,7 @@ export interface PageShellOptions {
 }
 
 export interface FooterMeta {
+  publishedAt?: string;
   sourceDateLabel: string | null;
   methodologyVersion: string | null;
   sourceAttribution: string | null;
@@ -169,8 +171,11 @@ function renderColophon(
   brandTag: string,
   navLinks: PageShellOptions["navLinks"],
 ): string {
-  const publishedLine = footer.sourceDateLabel
-    ? `<p>Numbers published ${escapeHtml(footer.sourceDateLabel)}</p>`
+  const referenceLine = footer.sourceDateLabel
+    ? `<p>Data date · ${escapeHtml(footer.sourceDateLabel)}</p>`
+    : "";
+  const publishedLine = footer.publishedAt
+    ? `<p>Numbers published ${escapeHtml(formatDate(footer.publishedAt))}</p>`
     : "";
   // The info icons carry the plain-English source + methodology explanations
   // from the glossary. Keeping them in every page's colophon means the site
@@ -200,6 +205,7 @@ function renderColophon(
       <p>${escapeHtml(brandTag)}</p>
     </div>
     <div class="colophon__col">
+      ${referenceLine}
       ${publishedLine}
       ${sourceLine}
       ${methodLine}

@@ -161,6 +161,7 @@ export function renderMoversPage(result: DistrictMoversResult, context: PublicPa
     stateLinks: context.stateLinks,
     ticker: `${escapeHtml(result.currentSnapshot.stateName.toUpperCase())} · MOVERS · ${escapeHtml(currentDate)} vs ${escapeHtml(previousDate)}`,
     footer: {
+      publishedAt: result.currentSnapshot.publishedAt,
       sourceDateLabel: currentDate,
       methodologyVersion: result.currentSnapshot.methodologyVersion,
       sourceAttribution: result.currentSnapshot.sourceAttribution,
