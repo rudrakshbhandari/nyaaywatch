@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { runAutoPublish } from "../src/ops/auto-publish-runner.js";
 
 import { PublishedSnapshotSchema, type PublishedSnapshot } from "../src/domain/snapshot-schema.js";
 import { buildSnapshotCandidate } from "../src/normalize/snapshot-candidate.js";
@@ -232,7 +233,7 @@ describe("snapshot candidate normalization", () => {
     expect(candidate.districts[0]?.flagReason).toContain("monthly clearance signal is unavailable");
   });
 
-  it("keeps the most recent published pending values in the trend window used by auto-publish", () => {
+  it("keeps the most recent published pending values in the trend window used by auto-publish", async () => {
     // Reproduce the MZ/GJ gate failure mode: several older April points plus a
     // recent July publish, then a new July candidate. The window must end with
     // [..., recentPublish, current], not [..., oldestApril, current].
@@ -286,15 +287,23 @@ describe("snapshot candidate normalization", () => {
     );
 
     expect(candidate.trends.map((point) => point.pendingCases)).toEqual([7677, 7655, 7739, 8063, 9619]);
-    expect(candidate.trends.at(-2)?.pendingCases).toBe(8063);
+    const request = {
+      scopeLabel: "Mizoram",
+      selector: { stateCode: "MZ" },
+      fetchResult: { run: { id: "mz-run" }, candidate },
+      pendingField: "pendingCases",
+    } as const;
+    const deps = { runOperator: vi.fn(), onReview: vi.fn() };
+    const scheduled = await runAutoPublish(request, deps);
+    expect(scheduled.action).toBe("skipped_review");
+    expect(scheduled.decision).toMatchObject({ previousPending: 7708, reason: "outlier_pending_delta" });
+    expect(scheduled.decision?.deltaFraction).toBeCloseTo(0.248, 3);
+    expect(deps.runOperator).not.toHaveBeenCalled();
 
-    const decision = evaluateAutoPublish({
-      qualityState: candidate.snapshot.qualityState,
-      currentPending: candidate.stats.pendingCases,
-      previousPending: candidate.trends.at(-2)?.pendingCases,
-    });
-    expect(decision.publish).toBe(true);
-    expect(decision.deltaFraction).toBeCloseTo(0.193, 3);
+    const sweep = await runAutoPublish({ ...request, previousPendingOverride: 8063 }, deps);
+    expect(sweep.action).toBe("published");
+    expect(sweep.decision?.deltaFraction).toBeCloseTo(0.193, 3);
+    expect(deps.runOperator).toHaveBeenCalledOnce();
   });
 
   it("keeps a replayed older capture in the trend window when newer publishes exist", () => {
