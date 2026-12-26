@@ -107,12 +107,18 @@ jobs:
           const publicOutcome = process.env.PUBLIC_ALPHA_OUTCOME ?? "failure";
           const internalFetchOutcome = process.env.INTERNAL_FETCH_OUTCOME ?? "failure";
           const failed = publicOutcome !== "success" || internalFetchOutcome !== "success";
-          const publicSummary = fs.existsSync("public-alpha-summary.json")
-            ? JSON.parse(fs.readFileSync("public-alpha-summary.json", "utf8"))
-            : null;
-          const scheduleSummary = fs.existsSync("internal-fetch-schedule-summary.json")
-            ? JSON.parse(fs.readFileSync("internal-fetch-schedule-summary.json", "utf8"))
-            : null;
+          function readSummary(path, arrays) {
+            try {
+              const summary = JSON.parse(fs.readFileSync(path, "utf8"));
+              return arrays.every(key => Array.isArray(summary[key])) ? summary : null;
+            } catch {
+              // A failed CLI can leave an empty or truncated redirect. Still file the alert.
+              return null;
+            }
+          }
+          const publicSummary = readSummary("public-alpha-summary.json",
+            ["healthyTargets", "staleTargets", "dailyFetchLagTargets", "failingTargets"]);
+          const scheduleSummary = readSummary("internal-fetch-schedule-summary.json", ["tiers", "failingTiers"]);
 
           const marker = "<!-- nyaaywatch-ops-watchdog -->";
           const lines = [
@@ -127,6 +133,9 @@ jobs:
             `- Internal fetch schedule watchdog: ${internalFetchOutcome}`,
             "",
           ];
+
+          if (!publicSummary) lines.push("Public alpha summary missing or unreadable.");
+          if (!scheduleSummary) lines.push("Schedule summary missing or unreadable.");
 
           if (publicSummary) {
             lines.push("## Public Alpha Sweep");
@@ -144,10 +153,12 @@ jobs:
           if (scheduleSummary) {
             lines.push("## Internal Fetch Schedules");
             lines.push(`- Failing tiers: ${scheduleSummary.failingTiers.length ? scheduleSummary.failingTiers.join(", ") : "none"}`);
-            for (const tier of scheduleSummary.tiers) {
+            for (const tier of scheduleSummary.tiers.filter(Boolean)) {
               lines.push(`### ${tier.tier}`);
               lines.push(`- Schedule: ${tier.scheduleName}`);
               lines.push(`- State: ${tier.scheduleState ?? "unknown"}`);
+              lines.push(`- Expected job and container: ${tier.schedulerTargetMatchesService}`);
+              lines.push(`- Expected command: ${tier.usesScheduledFetchEntrypoint}`);
               lines.push(`- Expression: ${tier.scheduleExpression ?? "unknown"} (${tier.scheduleExpressionTimezone ?? "unknown"})`);
               lines.push(`- Latest scheduled run: ${tier.latestScheduledRunId ?? "none"} (${tier.latestScheduledRunStatus ?? "unknown"})`);
               lines.push(`- Latest scheduled freshness: ${tier.latestScheduledRunFreshnessMinutes ?? "unknown"} minute(s)`);
