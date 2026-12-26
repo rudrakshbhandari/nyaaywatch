@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   buildOutreachArchiveKey,
@@ -8,11 +8,26 @@ import {
   deriveOutreachRecipients,
   parseEmailList,
   planNjdgOutreach,
+  sendOutreachEmail,
   sourceReportsMissingMonthlyMovement,
   validateOutreachSourceEmail,
   type MissingMonthlyMovementIssue,
 } from "../src/dev/njdg-missing-zero-outreach.js";
 import { listStateProfiles } from "../src/geographies.js";
+
+const { upload, beginSend } = vi.hoisted(() => ({ upload: vi.fn(), beginSend: vi.fn() }));
+vi.mock("@azure/communication-email", () => ({ EmailClient: class { beginSend = beginSend; } }));
+vi.mock("@azure/storage-blob", () => ({
+  BlobServiceClient: class {
+    getContainerClient() {
+      return { createIfNotExists: vi.fn(), getBlockBlobClient: () => ({ upload }) };
+    }
+  },
+}));
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.resetAllMocks();
+});
 
 function issue(overrides: Partial<MissingMonthlyMovementIssue> = {}): MissingMonthlyMovementIssue {
   return {
@@ -122,6 +137,32 @@ describe("NJDG missing zero outreach", () => {
     expect(batches.every((batch) => !batch.message.text.includes("Additional affected rows"))).toBe(true);
     const archiveKeys = batches.map((_, i) => buildOutreachArchiveKey("2026-05-01T06:02:51.350Z", i + 1));
     expect(new Set(archiveKeys).size).toBe(batches.length);
+  });
+
+  it("excludes unrelated official addresses even as mixed-case monitoring recipients", () => {
+    const extras = "CPC-CAL@aij.gov.in,monitor@example.com";
+    const expected = ["cpc-asm@aij.gov.in", "monitor@example.com"];
+    expect(deriveOutreachRecipients([issue()], extras)).toEqual(expected);
+    expect(planNjdgOutreach("https://nyaaywatch.in", [issue()], extras)[0]?.message.to).toEqual(expected);
+    expect(deriveOutreachBcc("sender@example.com", extras)).toEqual(["monitor@example.com", "sender@example.com"]);
+  });
+
+  it("blocks delivery without prepared evidence and preserves an accepted message ID on final archive failure", async () => {
+    vi.stubEnv("NJDG_OUTREACH_SENDER", "data@nyaaywatch.in");
+    vi.stubEnv("AZURE_COMMUNICATION_CONNECTION_STRING", "mock");
+    vi.stubEnv("AZURE_STORAGE_ACCOUNT_URL", "https://example.invalid");
+    vi.stubEnv("AZURE_STORAGE_CONTAINER", "archive");
+    const context = { baseUrl: "https://nyaaywatch.in", issues: [issue()], checkedAt: "2026-05-01T06:02:51.350Z" };
+    const message = composeNjdgOutreachMessage(context.baseUrl, context.issues);
+    upload.mockRejectedValueOnce(new Error("prepare failed"));
+    await expect(sendOutreachEmail(message, context)).rejects.toThrow("prepare failed");
+    expect(beginSend).not.toHaveBeenCalled();
+    upload.mockResolvedValueOnce({}).mockRejectedValueOnce(new Error("final write failed"));
+    beginSend.mockResolvedValue({ pollUntilDone: async () => ({ status: "Succeeded", id: "accepted" }) });
+    await expect(sendOutreachEmail(message, context)).resolves.toMatchObject({
+      messageId: "accepted", archiveError: "Error: final write failed", archiveKey: buildOutreachArchiveKey(context.checkedAt),
+    });
+    expect(beginSend).toHaveBeenCalledOnce();
   });
 
   it("parses comma-separated recipient overrides", () => {

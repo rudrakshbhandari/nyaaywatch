@@ -248,7 +248,7 @@ resource "azurerm_container_app" "this" {
   }
 
   dynamic "secret" {
-    for_each = coalesce(var.cloudflare_api_token, "") == "" ? [] : [var.cloudflare_api_token]
+    for_each = compact([var.cloudflare_api_token])
 
     content {
       name  = "cloudflare-api-token"
@@ -257,7 +257,7 @@ resource "azurerm_container_app" "this" {
   }
 
   dynamic "secret" {
-    for_each = coalesce(var.azure_communication_connection_string, "") == "" ? [] : [var.azure_communication_connection_string]
+    for_each = compact([var.azure_communication_connection_string])
 
     content {
       name  = "azure-communication-connection-string"
@@ -338,7 +338,7 @@ resource "azurerm_container_app" "this" {
       }
 
       dynamic "env" {
-        for_each = coalesce(var.azure_communication_connection_string, "") == "" ? [] : [var.azure_communication_connection_string]
+        for_each = compact([var.azure_communication_connection_string])
 
         content {
           name        = "AZURE_COMMUNICATION_CONNECTION_STRING"
@@ -347,7 +347,7 @@ resource "azurerm_container_app" "this" {
       }
 
       dynamic "env" {
-        for_each = coalesce(var.azure_email_sender, "") == "" ? [] : [var.azure_email_sender]
+        for_each = compact([var.azure_email_sender])
 
         content {
           name  = "AZURE_EMAIL_SENDER"
@@ -356,7 +356,7 @@ resource "azurerm_container_app" "this" {
       }
 
       dynamic "env" {
-        for_each = coalesce(var.alarm_email_to, "") == "" ? [] : [var.alarm_email_to]
+        for_each = compact([var.alarm_email_to])
 
         content {
           name  = "ALARM_EMAIL_TO"
@@ -379,7 +379,7 @@ resource "azurerm_container_app" "this" {
       }
 
       dynamic "env" {
-        for_each = coalesce(var.cloudflare_api_token, "") == "" ? [] : [var.cloudflare_api_token]
+        for_each = compact([var.cloudflare_api_token])
 
         content {
           name        = "CLOUDFLARE_API_TOKEN"
@@ -472,7 +472,7 @@ resource "azurerm_container_app_job" "scheduled" {
   }
 
   dynamic "secret" {
-    for_each = coalesce(var.cloudflare_api_token, "") == "" ? [] : [var.cloudflare_api_token]
+    for_each = compact([var.cloudflare_api_token])
 
     content {
       name  = "cloudflare-api-token"
@@ -481,7 +481,7 @@ resource "azurerm_container_app_job" "scheduled" {
   }
 
   dynamic "secret" {
-    for_each = coalesce(var.azure_communication_connection_string, "") == "" ? [] : [var.azure_communication_connection_string]
+    for_each = compact([var.azure_communication_connection_string])
 
     content {
       name  = "azure-communication-connection-string"
@@ -550,7 +550,7 @@ resource "azurerm_container_app_job" "scheduled" {
       }
 
       dynamic "env" {
-        for_each = var.azure_communication_connection_string == null ? [] : [var.azure_communication_connection_string]
+        for_each = compact([var.azure_communication_connection_string])
 
         content {
           name        = "AZURE_COMMUNICATION_CONNECTION_STRING"
@@ -559,7 +559,7 @@ resource "azurerm_container_app_job" "scheduled" {
       }
 
       dynamic "env" {
-        for_each = var.azure_email_sender == null ? [] : [var.azure_email_sender]
+        for_each = compact([var.azure_email_sender])
 
         content {
           name  = "AZURE_EMAIL_SENDER"
@@ -568,7 +568,7 @@ resource "azurerm_container_app_job" "scheduled" {
       }
 
       dynamic "env" {
-        for_each = coalesce(var.alarm_email_to, "") == "" ? [] : [var.alarm_email_to]
+        for_each = compact([var.alarm_email_to])
 
         content {
           name  = "ALARM_EMAIL_TO"
@@ -596,7 +596,7 @@ resource "azurerm_container_app_job" "scheduled" {
       }
 
       dynamic "env" {
-        for_each = coalesce(var.cloudflare_api_token, "") == "" ? [] : [var.cloudflare_api_token]
+        for_each = compact([var.cloudflare_api_token])
 
         content {
           name        = "CLOUDFLARE_API_TOKEN"

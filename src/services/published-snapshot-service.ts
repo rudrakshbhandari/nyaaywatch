@@ -185,10 +185,14 @@ export class PublishedSnapshotService {
   }
 
   async listMovers(): Promise<DistrictMoversResult | null> {
+    const current = (await this.getPublishedSnapshot())?.payload;
+    if (!current) return null;
+
+    // Rollbacks can leave later readings in the archive. Replays of the same
+    // reading are also ineligible as the previous comparison date.
     const history = await this.loadHistoricalSnapshots();
-    if (history.length < 2) return null;
-    const current = history[history.length - 1]!;
-    const previous = history[history.length - 2]!;
+    const previous = history.reverse().find((entry) => entry.snapshot.referenceDateAt < current.snapshot.referenceDateAt);
+    if (!previous) return null;
     const prevMap = new Map(previous.districts.map((d) => [d.districtId, d]));
     const movers: DistrictMover[] = [];
     for (const d of current.districts) {
