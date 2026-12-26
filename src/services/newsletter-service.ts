@@ -32,13 +32,19 @@ export class NewsletterService {
   async subscribe(email: string, scope: string): Promise<{ token: string; alreadyConfirmed: boolean }> {
     const id = randomUUID();
     const token = randomBytes(24).toString("hex");
+    const renew = `newsletter_subscriptions.unsubscribed_at IS NOT NULL
+      OR (newsletter_subscriptions.confirmed = FALSE AND newsletter_subscriptions.token_issued_at <= NOW() - INTERVAL '168 hours')`;
     const result = await this.pool.query<{ token: string; confirmed: boolean }>(
       `INSERT INTO newsletter_subscriptions (id, email, scope, token)
        VALUES ($1, $2, $3, $4)
        ON CONFLICT (email, scope) DO UPDATE
          SET token = CASE
-               WHEN newsletter_subscriptions.unsubscribed_at IS NOT NULL THEN EXCLUDED.token
+               WHEN ${renew} THEN EXCLUDED.token
                ELSE newsletter_subscriptions.token
+             END,
+             token_issued_at = CASE
+               WHEN ${renew} THEN NOW()
+               ELSE newsletter_subscriptions.token_issued_at
              END,
              confirmed = CASE
                WHEN newsletter_subscriptions.unsubscribed_at IS NOT NULL THEN FALSE
@@ -61,6 +67,7 @@ export class NewsletterService {
       `UPDATE newsletter_subscriptions
        SET confirmed = TRUE, confirmed_at = NOW()
        WHERE token = $1 AND confirmed = FALSE AND unsubscribed_at IS NULL
+         AND token_issued_at > NOW() - INTERVAL '168 hours'
        RETURNING id`,
       [token],
     );
@@ -134,7 +141,7 @@ export class NewsletterService {
 
     const text = [
       `NyaayWatch — ${meta.stateName} snapshot`,
-      `Published: ${meta.referenceDateAt.slice(0, 10)}`,
+      `Published: ${meta.publishedAt.slice(0, 10)}`,
       `Methodology: ${meta.methodologyVersion}`,
       "",
       "HEADLINE NUMBERS",
@@ -155,7 +162,7 @@ export class NewsletterService {
       `Full evidence: ${stateUrl}`,
       `Source: ${meta.sourceAttribution}`,
       "",
-    ].filter(Boolean).join("\n");
+    ].join("\n");
 
     let sent = 0;
     for (const sub of subscribers) {
@@ -189,7 +196,7 @@ export class NewsletterService {
     }
   }
 
-  private isConfigured(): boolean {
+  isConfigured(): boolean {
     return this.emailClient !== null && this.sourceEmail !== undefined;
   }
 }
