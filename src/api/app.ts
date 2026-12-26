@@ -57,6 +57,7 @@ import {
   renderSubscribeConfirmed,
   renderNewsletterAction,
   renderSubscribeAlreadyConfirmed,
+  renderSubscribeInvalidLink,
   renderUnsubscribed,
 } from "./pages/subscribe.js";
 
@@ -1763,7 +1764,7 @@ export function createApp(
         return;
       }
 
-      if (!newsletterService) {
+      if (!newsletterService?.isConfigured()) {
         const availableProfiles = await listAvailablePublicProfiles(publicServices, profile);
         const context = buildPublicPageContext(profile, availableProfiles);
         response.status(503).send(renderSubscribePage(context, { error: "Subscriptions are not available at this time." }));
@@ -1782,9 +1783,13 @@ export function createApp(
         return;
       }
 
-      await newsletterService.sendConfirmationEmail(rawEmail, token, origin).catch((err) =>
-        logError("[newsletter] sendConfirmationEmail failed", err),
-      );
+      try {
+        await newsletterService.sendConfirmationEmail(rawEmail, token, origin);
+      } catch (err) {
+        logError("[newsletter] sendConfirmationEmail failed", { error: err instanceof Error ? err.name : "unknown" });
+        response.status(503).send(renderSubscribePage(context, { error: "We couldn't send the confirmation link. Please try again later." }));
+        return;
+      }
       response.send(renderSubscribeConfirmPending(rawEmail, context));
     }),
   );
@@ -1813,11 +1818,12 @@ export function createApp(
         return;
       }
 
+      response.set("Cache-Control", "no-store").set("Referrer-Policy", "no-referrer");
       const confirmed = await newsletterService.confirm(token);
       if (confirmed) {
         response.send(renderSubscribeConfirmed(context));
       } else {
-        response.send(renderSubscribeAlreadyConfirmed(context));
+        response.status(400).send(renderSubscribeInvalidLink(context));
       }
     }),
   );

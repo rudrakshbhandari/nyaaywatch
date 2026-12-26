@@ -70,6 +70,15 @@ metadata and counts match the committed publication afterward.
 
 ### Subscriber digests
 
+Confirmation links expire 168 hours after issue. Migration 004 uses the
+subscription creation time for existing tokens. A repeat request reuses an
+unexpired pending link without extending it. Expired pending and unsubscribed
+addresses receive a new token. Confirmed unsubscribe links remain valid.
+Missing mail configuration or a failed send returns HTTP 503. An invalid,
+expired or used confirmation returns HTTP 400 without claiming success.
+Digests use the snapshot publication date. RSS descriptions use each
+publication event's date, including rollbacks.
+
 When newsletter delivery is configured, each newly committed lower-court
 publication (manual operator API or scheduled sweep) attempts delivery using
 its exact committed snapshot. The operator/sweep waits for this attempt before

@@ -117,6 +117,8 @@ curl "https://nyaaywatch.in/v1/high-courts/$COURT_SLUG/trends" | jq
 curl https://nyaaywatch.in/v1/supreme-court/stats | jq
 ```
 
+Confirmation links for snapshot subscriptions last seven days. A failed or unavailable email service returns HTTP 503. Invalid, expired or used confirmation links return HTTP 400. See [subscription operations](docs/STORAGE_AND_OPERATIONS.md#subscriber-digests) for token renewal and migration details.
+
 The site's **Data** page links to the archive for that scope. `/data` is the Himachal Pradesh lower-court shortcut; use `/states/:stateSlug/data` for another state or Union Territory, `/high-courts/:courtSlug/data` for a High Court, or `/supreme-court/data` for the Supreme Court.
 
 Useful public routes include:
