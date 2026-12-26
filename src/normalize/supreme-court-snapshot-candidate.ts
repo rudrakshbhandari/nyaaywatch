@@ -20,6 +20,7 @@ export function buildSupremeCourtSnapshotCandidate(
   const referenceDateAt = extracted.sourceSnapshotAt ?? extracted.capturedAt;
   const referenceDateKind = extracted.sourceSnapshotAt ? "source_snapshot_at" : "captured_at";
 
+  const history = buildChronologicalCaptureHistory(previousSnapshots, extracted);
   return SupremeCourtSnapshotCandidateSchema.parse({
     snapshot: {
       courtTier: "supreme_court",
@@ -57,8 +58,8 @@ export function buildSupremeCourtSnapshotCandidate(
       disposedCurrentYearCriminalCases: extracted.disposedCurrentYear.criminalCases,
       disposedCurrentYearTotalCases: extracted.disposedCurrentYear.totalCases,
     },
-    trends: buildTrendPoints(previousSnapshots, extracted),
-    monthlyFinalized: buildMonthlyFinalized(previousSnapshots, extracted),
+    trends: history.slice(-TREND_WINDOW_POINTS),
+    monthlyFinalized: finalizeMonths(history),
   });
 }
 
@@ -80,19 +81,8 @@ export function materializeSupremeCourtPublishedSnapshot(
   };
 }
 
-function buildTrendPoints(
-  previousSnapshots: SupremeCourtPublishedSnapshot[],
-  extracted: ExtractedSupremeCourtSnapshot,
-): SupremeCourtTrendPoint[] {
-  return buildChronologicalCaptureHistory(previousSnapshots, extracted).slice(-TREND_WINDOW_POINTS);
-}
-
-// Returns the full chronological series of distinct captures (ascending by
-// referenceDateAt) ending with the current extract. `previousSnapshots` is
-// expected ascending by publishedAt; we dedupe by (referenceDateKind,
-// referenceDateAt), keeping the most-recently-published value for each key so
-// that replays and corrections overwrite stale values while preserving
-// chronological order (Map preserves insertion order of first-seen keys).
+// Historical readings arrive in reference-date and publication order. The
+// current extract supersedes any older publication of the same reading.
 function buildChronologicalCaptureHistory(
   previousSnapshots: SupremeCourtPublishedSnapshot[],
   extracted: ExtractedSupremeCourtSnapshot,
@@ -113,17 +103,15 @@ function buildChronologicalCaptureHistory(
   }
 
   const currentDedupeKey = `${referenceDateKind}:${referenceDateAt}`;
-  if (!byKey.has(currentDedupeKey)) {
-    byKey.set(currentDedupeKey, {
-      referenceDateAt,
-      referenceDateKind,
-      pendingTotalCases: extracted.pendingTotalCases,
-      institutedLastMonthTotalCases: extracted.institutedLastMonth.totalCases,
-      disposedLastMonthTotalCases: extracted.disposedLastMonth.totalCases,
-    });
-  }
+  byKey.set(currentDedupeKey, {
+    referenceDateAt,
+    referenceDateKind,
+    pendingTotalCases: extracted.pendingTotalCases,
+    institutedLastMonthTotalCases: extracted.institutedLastMonth.totalCases,
+    disposedLastMonthTotalCases: extracted.disposedLastMonth.totalCases,
+  });
 
-  return [...byKey.values()];
+  return [...byKey.values()].sort((left, right) => left.referenceDateAt.localeCompare(right.referenceDateAt));
 }
 
 // `instituted in last month` / `disposal in last month` are accumulators on the
@@ -138,7 +126,10 @@ export function buildMonthlyFinalized(
   previousSnapshots: SupremeCourtPublishedSnapshot[],
   extracted: ExtractedSupremeCourtSnapshot,
 ): SupremeCourtMonthlyFinalized[] {
-  const points = buildChronologicalCaptureHistory(previousSnapshots, extracted);
+  return finalizeMonths(buildChronologicalCaptureHistory(previousSnapshots, extracted));
+}
+
+function finalizeMonths(points: SupremeCourtTrendPoint[]): SupremeCourtMonthlyFinalized[] {
   const finalized: SupremeCourtMonthlyFinalized[] = [];
   const seenMonths = new Set<string>();
 

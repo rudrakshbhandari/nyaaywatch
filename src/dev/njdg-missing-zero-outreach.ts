@@ -54,6 +54,7 @@ interface NjdgOutreachMessage {
 }
 
 interface SendOutreachResult {
+  archiveError?: string;
   archiveContainer: string;
   archiveKey: string;
   bcc: string[];
@@ -152,6 +153,9 @@ ${message.text}`);
   }
 
   console.log(JSON.stringify(summary, null, 2));
+  if (summary.deliveries.some((delivery) => delivery.result?.archiveError)) {
+    throw new Error("Outreach archive incomplete. Check each delivery and repair the archive without resending accepted mail.");
+  }
   if (send && !summary.sent) {
     throw new Error("One or more NJDG outreach deliveries failed; inspect the per-delivery summary.");
   }
@@ -210,7 +214,7 @@ async function findMissingMonthlyMovementIssues(baseUrl: string): Promise<Missin
 
 export function planNjdgOutreach(baseUrl: string, issues: MissingMonthlyMovementIssue[], extraRecipients = process.env.NJDG_OUTREACH_TO) {
   // Validate every CPC mapping before any message can be sent.
-  const official = deriveOutreachRecipients(issues, "");
+  deriveOutreachRecipients(issues, "");
   const groups = new Map<string, MissingMonthlyMovementIssue[]>();
   for (const issue of issues) {
     const recipient = OFFICIAL_CPC_EMAIL_BY_STATE_CODE[issue.stateCode as SupportedStateCode];
@@ -221,7 +225,7 @@ export function planNjdgOutreach(baseUrl: string, issues: MissingMonthlyMovement
 
   // Additional monitoring contacts receive copies, but an official CPC
   // address explicitly listed as extra still receives only its own rows.
-  const extras = uniqueEmailList(parseEmailList(extraRecipients)).filter((email) => !official.includes(email));
+  const extras = monitoringRecipients(extraRecipients);
   const batches: Array<{ issues: MissingMonthlyMovementIssue[]; message: NjdgOutreachMessage }> = [];
   for (const [recipient, rows] of groups) {
     for (let i = 0; i < rows.length; i += 25) {
@@ -273,7 +277,12 @@ export function deriveOutreachRecipients(issues: MissingMonthlyMovementIssue[], 
     }
     return cpcEmail;
   });
-  return uniqueEmailList([...recipients, ...parseEmailList(extraRecipients)]);
+  return uniqueEmailList([...recipients, ...monitoringRecipients(extraRecipients)]);
+}
+
+function monitoringRecipients(value?: string): string[] {
+  const officials = new Set(Object.values(OFFICIAL_CPC_EMAIL_BY_STATE_CODE));
+  return uniqueEmailList(parseEmailList(value).filter((email) => !officials.has(email.toLowerCase())));
 }
 
 export function parseEmailList(value: string | undefined): string[] {
@@ -286,7 +295,7 @@ export function parseEmailList(value: string | undefined): string[] {
 }
 
 export function deriveOutreachBcc(sourceEmail: string, extraBcc = process.env.NJDG_OUTREACH_BCC): string[] {
-  return uniqueEmailList([...parseEmailList(extraBcc), sourceEmail.trim()].filter(Boolean));
+  return uniqueEmailList([...monitoringRecipients(extraBcc), sourceEmail.trim()].filter(Boolean));
 }
 
 export function validateOutreachSourceEmail(sourceEmail: string): string {
@@ -314,7 +323,7 @@ function uniqueEmailList(values: string[]): string[] {
   return Array.from(new Set(values));
 }
 
-async function sendOutreachEmail(
+export async function sendOutreachEmail(
   message: NjdgOutreachMessage,
   context: { baseUrl: string; checkedAt: string; issues: MissingMonthlyMovementIssue[]; batchNumber?: number },
 ): Promise<SendOutreachResult> {
@@ -366,23 +375,27 @@ async function sendOutreachEmail(
     throw new Error(`Azure outreach email finished with status ${response.status}.`);
   }
   const sentAt = new Date().toISOString();
-  await archiveOutreachEmail({
-    accountUrl: storageAccountUrl,
-    container: archiveContainer,
-    key: archiveKey,
-    record: buildOutreachArchiveRecord({
-      ...context,
-      bcc,
-      message,
-      replyTo,
-      source,
-      status: "sent",
-      messageId: response.id ?? null,
-      sentAt,
-    }),
-  });
-
-  return { archiveContainer, archiveKey, bcc, messageId: response.id ?? null, replyTo };
+  const result = { archiveContainer, archiveKey, bcc, messageId: response.id ?? null, replyTo };
+  try {
+    await archiveOutreachEmail({
+      accountUrl: storageAccountUrl,
+      container: archiveContainer,
+      key: archiveKey,
+      record: buildOutreachArchiveRecord({
+        ...context,
+        bcc,
+        message,
+        replyTo,
+        source,
+        status: "sent",
+        messageId: response.id ?? null,
+        sentAt,
+      }),
+    });
+  } catch (error) {
+    return { ...result, archiveError: String(error) };
+  }
+  return result;
 }
 
 function buildOutreachArchiveRecord(input: {

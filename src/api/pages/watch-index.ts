@@ -5,6 +5,9 @@ import { renderPageShell } from "../design/shell.js";
 import { renderStatTile } from "../design/ui.js";
 import { SITE_ORIGIN } from "../share/site-origin.js";
 import { formatDate } from "../home/view-model.js";
+import { rankOldCaseGeographies } from "./old-case-watchroom.js";
+import { rankRepeatDistricts } from "./persistent-pressure-watchroom.js";
+import { hasComparableTopFive, rankConcentrationGeographies } from "./backlog-concentration-watchroom.js";
 import { WATCHROOM_PAGE_CSS } from "./watchroom-shared.js";
 
 export interface WatchIndexEntry {
@@ -13,42 +16,13 @@ export interface WatchIndexEntry {
 }
 
 export function renderWatchIndexPage(entries: WatchIndexEntry[]): string {
-  const geographiesWithAgeBuckets = entries.filter((entry) => entry.snapshot.stats.oldCaseBurden.state === "ok").length;
-  const geographiesWithConcentration = entries.filter((entry) => entry.snapshot.stats.backlogConcentration.state === "ok").length;
-  const oldCaseSignals = entries
-    .flatMap((entry) =>
-      entry.snapshot.stats.oldCaseBurden.state === "ok"
-        ? [{ entry, share: entry.snapshot.stats.oldCaseBurden.value.threePlusYearsShare }]
-        : [],
-    )
-    .sort((a, b) => b.share - a.share || b.entry.snapshot.stats.pendingCases - a.entry.snapshot.stats.pendingCases);
+  const oldCaseSignals = rankOldCaseGeographies(entries);
+  const persistentDistricts = rankRepeatDistricts(entries);
+  const concentrationSignals = rankConcentrationGeographies(entries);
   const topOldCaseSignal = oldCaseSignals[0] ?? null;
-  const persistentDistricts = entries
-    .flatMap((entry) =>
-      entry.snapshot.districts
-        .filter((district) => district.watchlistPersistence.lastSixWindow > 0 && district.watchlistPersistence.flaggedInLastSix > 0)
-        .map((district) => ({ entry, district })),
-    )
-    .sort(
-      (a, b) =>
-        persistenceRate(b.district) - persistenceRate(a.district) ||
-        b.district.watchlistPersistence.flaggedInLastSix - a.district.watchlistPersistence.flaggedInLastSix ||
-        b.district.backlogCases - a.district.backlogCases,
-    );
   const topPersistentSignal = persistentDistricts[0] ?? null;
-  const concentrationSignals = entries
-    .flatMap((entry) =>
-      entry.snapshot.stats.backlogConcentration.state === "ok" && entry.snapshot.districts.length > 5
-        ? [{ entry, share: entry.snapshot.stats.backlogConcentration.value.topFiveDistrictsShare }]
-        : [],
-    )
-    .sort((a, b) => b.share - a.share || b.entry.snapshot.stats.pendingCases - a.entry.snapshot.stats.pendingCases);
-  const topConcentrationSignal = concentrationSignals[0] ?? null;
-  const geographiesWithPersistentSignals = entries.filter((entry) =>
-    entry.snapshot.districts.some(
-      (district) => district.watchlistPersistence.lastSixWindow > 0 && district.watchlistPersistence.flaggedInLastSix > 0,
-    ),
-  ).length;
+  const topConcentrationSignal = concentrationSignals.find(({ entry }) => hasComparableTopFive(entry.snapshot)) ?? null;
+  const geographiesWithPersistentSignals = new Set(persistentDistricts.map(({ entry }) => entry.profile.stateCode)).size;
   const latestReferenceDate = entries
     .map((entry) => entry.snapshot.snapshot.referenceDateAt)
     .sort()
@@ -73,12 +47,12 @@ export function renderWatchIndexPage(entries: WatchIndexEntry[]): string {
       })}
       ${renderStatTile({
         label: "With age buckets",
-        value: geographiesWithAgeBuckets.toLocaleString("en-IN"),
+        value: oldCaseSignals.length.toLocaleString("en-IN"),
         unit: `/ ${entries.length.toLocaleString("en-IN")}`,
       })}
       ${renderStatTile({
         label: "With concentration",
-        value: geographiesWithConcentration.toLocaleString("en-IN"),
+        value: concentrationSignals.length.toLocaleString("en-IN"),
         unit: `/ ${entries.length.toLocaleString("en-IN")}`,
       })}
     </section>
@@ -138,15 +112,15 @@ export function renderWatchIndexPage(entries: WatchIndexEntry[]): string {
       <div class="watchroom-card-grid">
         <article>
           <h3>Repeat signals</h3>
-          <p>${geographiesWithPersistentSignals.toLocaleString("en-IN")} geographies include ${persistentDistricts.length.toLocaleString("en-IN")} districts flagged at least once in the recent window.</p>
+          <p>${geographiesWithPersistentSignals.toLocaleString("en-IN")} geographies include ${persistentDistricts.length.toLocaleString("en-IN")} districts flagged at least twice in up to six recent readings.</p>
         </article>
         <article>
           <h3>Age buckets</h3>
-          <p>${geographiesWithAgeBuckets.toLocaleString("en-IN")} geographies expose old-case age buckets for the old-case burden watchroom.</p>
+          <p>${oldCaseSignals.length.toLocaleString("en-IN")} geographies expose old-case age buckets for the old-case burden watchroom.</p>
         </article>
         <article>
           <h3>District concentration</h3>
-          <p>${geographiesWithConcentration.toLocaleString("en-IN")} geographies expose district pending-case counts for the concentration watchroom.</p>
+          <p>${concentrationSignals.length.toLocaleString("en-IN")} geographies expose district pending-case counts for the concentration watchroom.</p>
         </article>
       </div>
     </section>
@@ -200,11 +174,11 @@ export function renderWatchIndexPage(entries: WatchIndexEntry[]): string {
   });
 }
 
-function describeOldCaseSignal(signal: { entry: WatchIndexEntry; share: number } | null): string {
+function describeOldCaseSignal(signal: ReturnType<typeof rankOldCaseGeographies>[number] | null): string {
   if (!signal) {
     return "No age-bucket signal is available right now.";
   }
-  return `${signal.entry.profile.stateName}: ${formatPercent(signal.share)} of pending cases are older than 3 years.`;
+  return `${signal.entry.profile.stateName}: ${formatPercent(signal.burden.threePlusYearsShare)} of pending cases are older than 3 years.`;
 }
 
 function describePersistentSignal(signal: { entry: WatchIndexEntry; district: PublishedSnapshot["districts"][number] } | null): string {
@@ -215,16 +189,11 @@ function describePersistentSignal(signal: { entry: WatchIndexEntry; district: Pu
   return `${signal.district.districtName}, ${signal.entry.profile.stateName}: flagged in ${flaggedInLastSix} of ${lastSixWindow} recent readings.`;
 }
 
-function describeConcentrationSignal(signal: { entry: WatchIndexEntry; share: number } | null): string {
+function describeConcentrationSignal(signal: ReturnType<typeof rankConcentrationGeographies>[number] | null): string {
   if (!signal) {
     return "No comparable concentration signal is available right now.";
   }
-  return `${signal.entry.profile.stateName}: top 5 districts hold ${formatPercent(signal.share)} of pending cases.`;
-}
-
-function persistenceRate(district: PublishedSnapshot["districts"][number]): number {
-  const { flaggedInLastSix, lastSixWindow } = district.watchlistPersistence;
-  return lastSixWindow > 0 ? flaggedInLastSix / lastSixWindow : 0;
+  return `${signal.entry.profile.stateName}: top 5 districts hold ${formatPercent(signal.concentration.topFiveDistrictsShare)} of pending cases.`;
 }
 
 function formatPercent(value: number): string {

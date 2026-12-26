@@ -1,6 +1,7 @@
 import type { HighCourtPublishedSnapshot } from "../../domain/high-court-snapshot-schema.js";
 import type {
   BacklogConcentrationMetric,
+  DistrictSnapshot,
   MetricValue,
   MissingMetricReason,
   OldCaseBurdenMetric,
@@ -19,6 +20,12 @@ export function sourceReportsMissingMonthlyActivity(input: MonthlyActivityInputs
 
 export function canComputeClearancePace(input: MonthlyActivityInputs): boolean {
   return input.filedLastMonthCases > 0 && !sourceReportsMissingMonthlyActivity(input);
+}
+
+export function findSlowestClearance(districts: DistrictSnapshot[]) {
+  return districts
+    .filter((district) => district.filedLastMonthCases > 0)
+    .sort((left, right) => left.disposalRate - right.disposalRate)[0];
 }
 
 export function formatClearancePer100(input: MonthlyActivityInputs, digits = 0): string {

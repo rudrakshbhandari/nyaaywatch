@@ -39,6 +39,27 @@ describe("public alpha ops verification", () => {
     vi.clearAllMocks();
   });
 
+  it.each([
+    { status: "replayed", completedAt: "2026-04-18T08:00:00.000Z" },
+    { status: "completed", completedAt: "2026-04-18T08:00:00.000Z", replayOfRunId: "older" },
+    { status: "published", completedAt: "not-a-date" },
+  ])("does not clear lag with $status and $completedAt", async (recent) => {
+    listPublicStateProfiles.mockReturnValueOnce([{ stateCode: "HP", stateName: "Himachal Pradesh", stateSlug: "himachal-pradesh" }]);
+    verifyPublicRelease.mockResolvedValueOnce({ snapshot: { qualityState: "complete", currentFreshnessDays: 0 } });
+    const older = {
+      id: "older", stateCode: "HP", sourceSnapshotAt: "2026-04-13T00:00:00.000Z",
+      status: "published", completedAt: "2026-04-13T08:00:00.000Z",
+    };
+    fetchMock.mockResolvedValueOnce(Response.json({ runs: [{ ...older, id: "new", ...recent }, older] }));
+    const { verifyPublicAlphaOperations, assertPublicAlphaOperationsHealthy } = await import("../src/dev/public-alpha-ops.js");
+    const summary = await verifyPublicAlphaOperations("https://nyaaywatch.in", {
+      now: new Date("2026-04-18T12:00:00.000Z"), operatorToken: "test",
+    });
+    expect(summary.dailyFetchLagTargets).toEqual(["HP"]);
+    expect(summary.targets[0].latestSuccessfulRunLagDays).toBe(recent.status === "published" ? null : 5);
+    expect(() => assertPublicAlphaOperationsHealthy(summary)).toThrow("daily internal fetch lag: HP");
+  });
+
   it("aggregates the public-state sweep and keeps healthy states green", async () => {
     listPublicStateProfiles.mockReturnValueOnce([
       { stateCode: "HP", stateName: "Himachal Pradesh", stateSlug: "himachal-pradesh" },
