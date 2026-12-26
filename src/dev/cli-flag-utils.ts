@@ -51,3 +51,10 @@ export function stripFlag(args: string[], flag: string, takesValue = true) {
 
   return strippedArgs;
 }
+
+export function parseSupremeCourtSelection(value?: string): boolean {
+  const normalized = value?.trim().toLowerCase();
+  if (normalized === undefined || ["false", "0", "no"].includes(normalized)) return false;
+  if (["true", "1", "yes", "supreme-court"].includes(normalized)) return true;
+  throw new Error("Invalid --supreme-court selection.");
+}

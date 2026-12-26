@@ -287,6 +287,8 @@ npm run operator:remote -- --base-url=https://nyaaywatch.in --supreme-court fetc
 npm run ops:njdg-missing-zero-outreach -- --base-url=https://nyaaywatch.in
 ```
 
+Lower-court operator fetch, run-list and publication-list requests default to the configured state only when no selector is supplied. Every supplied `state`, `stateSlug` or `stateCode` must identify the same supported geography. Invalid or conflicting selections return HTTP 400. Both operator CLIs accept `--supreme-court=false` to disable that selector.
+
 Use `npm run operator:remote` for production operator actions. AWS is retired;
 the previous implementation remains recoverable from Git history.
 

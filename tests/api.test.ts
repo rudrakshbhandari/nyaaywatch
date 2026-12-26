@@ -620,6 +620,22 @@ describe("HTTP routes", () => {
     logSpy.mockRestore();
   });
 
+  it("rejects invalid or conflicting state selectors before calling any lower-court operator service", async () => {
+    const context = await createTestContext();
+    pools.push(context.pool);
+    const app = createTestApp(context.config, context.service, context.publicServices);
+    const auth = { "x-operator-token": context.config.OPERATOR_API_TOKEN };
+    const capture = vi.spyOn(context.service, "captureRun");
+    for (const state of ["unknown", "", null, ["HP"], 7]) {
+      await request(app).post("/operator/runs/fetch").set(auth).send({ state }).expect(400);
+    }
+    await request(app).post("/operator/runs/fetch?state=HP").set(auth).send({ stateCode: "PB" }).expect(400);
+    await request(app).get("/operator/runs?stateSlug=unknown").set(auth).expect(400);
+    await request(app).get("/operator/publications?state=HP&state=PB").set(auth).expect(400);
+    expect(capture).not.toHaveBeenCalled();
+    await request(app).get("/operator/publications?stateCode=PB&stateSlug=punjab").set(auth).expect(200);
+  });
+
   it("protects operator endpoints and exposes fetch, publish, replay, and rollback flows", async () => {
     const context = await createTestContext();
     pools.push(context.pool);
