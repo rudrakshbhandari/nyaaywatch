@@ -13,7 +13,8 @@ export function renderMoversPage(result: DistrictMoversResult, context: PublicPa
   const currentDate = formatDate(result.currentSnapshot.referenceDateAt);
   const previousDate = formatDate(result.previousSnapshot.referenceDateAt);
 
-  const biggestJumps = [...result.movers]
+  const biggestJumps = result.movers
+    .filter((m) => m.backlogDelta > 0)
     .sort((a, b) => b.backlogDelta - a.backlogDelta)
     .slice(0, 10);
 
@@ -26,14 +27,15 @@ export function renderMoversPage(result: DistrictMoversResult, context: PublicPa
     .filter((m) => m.rankDelta > 0)
     .sort((a, b) => b.rankDelta - a.rankDelta)
     .slice(0, 10);
+  const topMover = biggestJumps[0] ?? fastestImproving[0];
   const comparisonHref =
     biggestJumps.length >= 2
       ? context.routes.compare(biggestJumps[0].districtId, biggestJumps[1].districtId)
       : context.routes.districts;
   const moversCitation = `NyaayWatch. "Snapshot Movers for ${result.currentSnapshot.stateName}." ${currentDate} compared with ${previousDate}. ${result.currentSnapshot.sourceAttribution}. ${SITE_ORIGIN}${context.routes.movers}`;
-  const topMoverCitation = biggestJumps[0]
-    ? buildDistrictCitation(biggestJumps[0].districtName, currentDate, result.currentSnapshot.sourceAttribution, `${SITE_ORIGIN}${context.routes.district(biggestJumps[0].districtId)}`)
-    : moversCitation;
+  const topMoverCitation = topMover
+    ? buildDistrictCitation(topMover.districtName, currentDate, result.currentSnapshot.sourceAttribution, `${SITE_ORIGIN}${context.routes.district(topMover.districtId)}`)
+    : undefined;
 
   const body = `
     <section class="movers-hero">
@@ -66,8 +68,8 @@ export function renderMoversPage(result: DistrictMoversResult, context: PublicPa
           eyebrow: "03",
           title: "Check district history",
           body: "Open the district page to see whether the change appears in earlier readings too.",
-          href: biggestJumps[0] ? context.routes.district(biggestJumps[0].districtId) : context.routes.districts,
-          cta: "Open top mover",
+          href: topMover ? context.routes.district(topMover.districtId) : context.routes.districts,
+          cta: topMover ? "Open top mover" : "Browse districts",
         },
         {
           eyebrow: "04",
@@ -99,16 +101,14 @@ export function renderMoversPage(result: DistrictMoversResult, context: PublicPa
           cta: "Download state JSON",
           codeLabel: context.routes.stateEvidencePack,
         },
-        {
+        ...(topMover ? [{
           title: "Top mover pack",
-          body: biggestJumps[0]
-            ? `Metrics, history, citation, and CSV link for ${biggestJumps[0].districtName}.`
-            : "District metrics, history, citation, and CSV link.",
-          href: biggestJumps[0] ? context.routes.districtEvidencePack(biggestJumps[0].districtId) : context.routes.stateEvidencePack,
-          cta: biggestJumps[0] ? "Download top mover JSON" : "Download JSON",
-          codeLabel: biggestJumps[0] ? context.routes.districtEvidencePack(biggestJumps[0].districtId) : context.routes.stateEvidencePack,
+          body: `Metrics, history, citation, and CSV link for ${topMover.districtName}.`,
+          href: context.routes.districtEvidencePack(topMover.districtId),
+          cta: "Download top mover JSON",
+          codeLabel: context.routes.districtEvidencePack(topMover.districtId),
           citationText: topMoverCitation,
-        },
+        }] : []),
         {
           title: "Data download page",
           body: "Find CSV downloads and API routes.",
@@ -132,10 +132,7 @@ export function renderMoversPage(result: DistrictMoversResult, context: PublicPa
         headline: "Largest backlog decreases.",
         lede: "Districts where pending cases decreased most between the two readings.",
       })}
-      ${fastestImproving.length > 0
-        ? renderMoversTable(fastestImproving, "backlog-decrease", context)
-        : `<p class="movers-empty">No districts showed a decrease in pending cases between these dates.</p>`
-      }
+      ${renderMoversTable(fastestImproving, "backlog-decrease", context)}
     </section>
 
     <section class="movers-section">
@@ -178,7 +175,10 @@ function buildDistrictCitation(districtName: string, snapshotDate: string, sourc
 }
 
 function renderMoversTable(movers: DistrictMover[], kind: "backlog-increase" | "backlog-decrease", context: PublicPageContext): string {
-  if (movers.length === 0) return `<p class="movers-empty">No data available.</p>`;
+  if (movers.length === 0) {
+    const change = kind === "backlog-increase" ? "an increase" : "a decrease";
+    return `<p class="movers-empty">No districts showed ${change} in pending cases between these dates.</p>`;
+  }
   const rows = movers.map((m) => {
     const delta = m.backlogDelta;
     const magnitude = Math.abs(delta).toLocaleString("en-IN");
@@ -220,7 +220,7 @@ function renderMoversTable(movers: DistrictMover[], kind: "backlog-increase" | "
 function renderRankTable(movers: DistrictMover[], context: PublicPageContext): string {
   const rows = movers.map((m) => {
     const places = Math.abs(m.rankDelta);
-    const previousRank = m.rank - m.rankDelta;
+    const previousRank = m.rank + m.rankDelta;
     return `<tr>
       <td><a href="${context.routes.district(m.districtId)}">${escapeHtml(m.districtName)}</a></td>
       <td class="num">#${previousRank} → #${m.rank}</td>
