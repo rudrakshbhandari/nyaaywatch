@@ -118,6 +118,10 @@ Azure is the production provider. Production deployment and scheduled jobs are
 managed by `.github/workflows/azure-production.yml` and
 `infra/azure/production/`.
 
+## Lower-court pressure map
+
+The four existing weights apply only where reported filings are positive. Unranked geographies retain links and still contribute to the combined backlog, but do not affect the ranking or normalisation ranges. The five colour bands interpolate rank, assigning tied scores their middle rank. A single score uses the middle band.
+
 ## MVP Public Experience
 
 Canonical homepage hero:
