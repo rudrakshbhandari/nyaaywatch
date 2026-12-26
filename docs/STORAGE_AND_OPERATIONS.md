@@ -49,6 +49,15 @@ the coverage change is intentional and verified, a maintainer may explicitly
 publish the reviewed run through the manual operator path, provided the
 remaining publication requirements (including the supersession check) pass.
 
+### Supreme Court replay evidence
+
+A Supreme Court replay requires both a raw capture and a candidate on the
+source run. A missing candidate stops replay before a new run is created.
+The copy must match the stored raw checksum. When replay corrects a reading
+with the same reference date and date kind, the new snapshot uses the
+corrected values in trends and finalized months. Earlier published snapshots
+remain unchanged.
+
 ### Replay committed but cache purge failed
 
 An operator replay response in any court tier may include the optional

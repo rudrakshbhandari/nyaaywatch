@@ -42,6 +42,10 @@ describe("failed capture evidence", () => {
       const raw = inspection!.artifacts[0]!;
       expect(raw.metadata.capturedAt).toBe(bundle.capturedAt);
       expect(await artifacts.downloadJson(raw.objectKey, { expectedChecksumSha256: raw.checksumSha256 })).toEqual(bundle);
+      if (tier === "supreme") {
+        await expect(service.replayRun(runs[0]!.id)).rejects.toThrow("does not have a Supreme Court snapshot candidate");
+        expect(await service.listRuns()).toEqual(runs);
+      }
     } finally {
       await pool.end();
     }
