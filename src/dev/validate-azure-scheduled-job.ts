@@ -6,10 +6,19 @@ import { readFlag } from "./cli-flags.js";
 
 const INCOMPLETE_EXECUTION_STATUSES = new Set(["Running", "Scheduled", "Starting"]);
 
+// The production watchdog checks the five job targets in infra/azure/production.
+const JOB_TARGETS = new Map([
+  ["nyaaywatch-production-fetch", ["weekday-internal-fetch", "scheduled-fetch"]],
+  ["nyaaywatch-production-sc-fetch", ["supreme-court-internal-fetch", "scheduled-supreme-court-fetch"]],
+  ["nyaaywatch-production-hc-fetch", ["high-courts-internal-fetch", "scheduled-high-court-fetch"]],
+  ["nyaaywatch-production-publish", ["publish-pending-sweep", "publish-pending"]],
+  ["nyaaywatch-production-alpha-ops", ["public-alpha-ops-monitor", "public-alpha-ops"]],
+]);
+
 export interface AzureScheduledJobValidation {
   tier: string;
   scheduleName: string;
-  scheduleState: "ENABLED";
+  scheduleState: "ENABLED" | "NOT_CONFIGURED";
   scheduleExpression: string | null;
   scheduleExpressionTimezone: "UTC";
   latestScheduledRunId: string | null;
@@ -17,14 +26,18 @@ export interface AzureScheduledJobValidation {
   latestScheduledRunFreshnessMinutes: number | null;
   currentScheduledRunId: string | null;
   currentScheduledRunStatus: string | null;
-  schedulerTargetMatchesService: true;
-  usesScheduledFetchEntrypoint: true;
+  schedulerTargetMatchesService: boolean;
+  usesScheduledFetchEntrypoint: boolean;
   failures: string[];
 }
 
 interface AzureJobDocument {
+  name?: string;
   properties?: {
     provisioningState?: string;
+    template?: {
+      containers?: Array<{ name?: string; command?: string[] }>;
+    };
     configuration?: {
       triggerType?: string;
       scheduleTriggerConfig?: {
@@ -68,6 +81,15 @@ export function validateAzureScheduledJob(input: {
   if (config.triggerType !== "Schedule") failures.push("trigger is not Schedule");
   if (!config.scheduleTriggerConfig?.cronExpression) failures.push("cron expression is missing");
 
+  const target = JOB_TARGETS.get(input.jobName);
+  const container = input.job.properties?.template?.containers?.find((item) => item.name === target?.[0]);
+  const schedulerTargetMatchesService = !!target && input.job.name === input.jobName && !!container;
+  const command = container?.command;
+  const usesScheduledFetchEntrypoint = !!target && command?.length === 2 &&
+    command[0] === "node" && command[1] === `dist/src/dev/${target[1]}-entrypoint.js`;
+  if (!schedulerTargetMatchesService) failures.push("unexpected job or container name");
+  if (!usesScheduledFetchEntrypoint) failures.push("unexpected job entrypoint");
+
   if (!completed) {
     failures.push("no completed execution has been recorded");
   } else {
@@ -83,7 +105,8 @@ export function validateAzureScheduledJob(input: {
   return {
     tier: input.jobName,
     scheduleName: input.jobName,
-    scheduleState: "ENABLED",
+    scheduleState: config.triggerType === "Schedule" && config.scheduleTriggerConfig?.cronExpression
+      ? "ENABLED" : "NOT_CONFIGURED",
     scheduleExpression: config.scheduleTriggerConfig?.cronExpression ?? null,
     scheduleExpressionTimezone: "UTC",
     latestScheduledRunId: completed?.name ?? null,
@@ -93,8 +116,8 @@ export function validateAzureScheduledJob(input: {
       : null,
     currentScheduledRunId: latest?.name ?? null,
     currentScheduledRunStatus: latest?.properties?.status ?? null,
-    schedulerTargetMatchesService: true,
-    usesScheduledFetchEntrypoint: true,
+    schedulerTargetMatchesService,
+    usesScheduledFetchEntrypoint,
     failures,
   };
 }
