@@ -1,0 +1,82 @@
+import request from "supertest";
+import satori from "satori";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  buildPunjabTestSnapshot,
+  createTestApp,
+  createTestContext,
+  insertPublishedSnapshot,
+  seedTestHighCourtSnapshot,
+  seedTestSnapshot,
+  seedTestSupremeCourtSnapshot,
+} from "./helpers.js";
+
+// Inspect the labels handed to the real renderer as well as the PNG dimensions.
+vi.mock("satori", { spy: true });
+
+describe("share cards", () => {
+  let context: Awaited<ReturnType<typeof createTestContext>>;
+  let app: ReturnType<typeof createTestApp>;
+
+  beforeAll(async () => {
+    context = await createTestContext();
+    const { config, service, publicServices, highCourtServices, supremeCourtService, pool } = context;
+    const hp = await seedTestSnapshot(service);
+    const pb = buildPunjabTestSnapshot();
+    pb.snapshot.publishedAt = hp.snapshot.payload.snapshot.publishedAt;
+    pb.districts[0].districtId = "kangra";
+    pb.districts[0].filedLastMonthCases = 0;
+    await insertPublishedSnapshot(pool, {
+      stateCode: "PB", payload: pb, snapshotId: "pb", publicationId: "pub", runId: "run",
+    });
+    await seedTestHighCourtSnapshot(highCourtServices.HPHC!);
+    await seedTestSupremeCourtSnapshot(supremeCourtService);
+    app = createTestApp(config, service, publicServices, highCourtServices, supremeCourtService);
+  });
+
+  afterAll(async () => { await context.pool.end(); });
+
+  async function card(path: string, square = false) {
+    vi.mocked(satori).mockClear();
+    const { body } = await request(app).get(path).expect(200).expect("Content-Type", /image\/png/);
+    expect([body.readUInt32BE(16), body.readUInt32BE(20)]).toEqual(square ? [1080, 1080] : [1200, 630]);
+    expect(satori).toHaveBeenCalledOnce();
+    return JSON.stringify(vi.mocked(satori).mock.calls[0][0]);
+  }
+
+  it("keeps square variants distinct from landscape IDs", async () => {
+    await card("/og/state/himachal-pradesh-square.png", true);
+    await card("/og/district/kangra-square.png", true);
+    await card("/og/state/punjab/district/kangra-square.png", true);
+  });
+
+  it("scopes district page images and cache entries even for matching IDs and publication times", async () => {
+    const page = await request(app).get("/states/punjab/districts/kangra").expect(200);
+    expect(page.text).toContain("/og/state/punjab/district/kangra.png");
+    expect(await card("/og/district/kangra.png")).toContain("HIMACHAL PRADESH");
+    const district = await card("/og/state/punjab/district/kangra.png");
+    expect(district).toContain("Ludhiana");
+    expect(district).toContain("N/A");
+    await request(app).get("/og/state/unknown/district/kangra.png").expect(404);
+  });
+
+  it("identifies the court tier and does not turn missing filings into a zero rate", async () => {
+    const hc = context.highCourtServices.HPHC!;
+    const sc = context.supremeCourtService;
+    const high = (await hc.getPublishedSnapshot())!;
+    const supreme = (await sc.getPublishedSnapshot())!;
+    high.payload.stats.institutedLastMonthTotalCases = 0;
+    supreme.payload.stats.institutedLastMonthTotalCases = 0;
+    vi.spyOn(hc, "getPublishedSnapshot").mockResolvedValueOnce(high);
+    vi.spyOn(sc, "getPublishedSnapshot").mockResolvedValueOnce(supreme);
+    const highCard = await card("/og/high-court/himachal.png");
+    expect(highCard).toContain("HIGH COURT");
+    expect(highCard).toContain("N/A");
+    const supremeCard = await card("/og/supreme-court.png");
+    expect(supremeCard).toContain("SUPREME COURT");
+    expect(supremeCard).not.toContain("HIGH COURT");
+    expect(supremeCard).toContain("N/A");
+    expect(await card("/og/national.png")).toContain("SUPREME COURT OF INDIA");
+    expect(await card("/og/state/punjab.png")).toContain("N/A");
+  });
+});

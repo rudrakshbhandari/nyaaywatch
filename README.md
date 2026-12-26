@@ -129,6 +129,8 @@ GET /states/:stateSlug/data/evidence/state.json
 GET /states/:stateSlug/data/evidence/districts/:districtId.json
 ```
 
+District share images use `/og/state/:stateSlug/district/:districtId.png`. The old `/og/district/:districtId.png` path is a Himachal Pradesh shortcut. Append `-square` before `.png` on state or district images for a 1080 × 1080 card. The national share card identifies the court tier behind its figures. A missing filing denominator is shown as unavailable.
+
 Archive endpoints return full normalized records for published snapshots. Republishing the same source reading can add another record. Results are paginated (`limit` 1–100, default 20; `offset` default 0). Follow `pagination.nextOffset` until it is `null` to fetch every page. Raw captures and unpublished data are not included.
 
 This example prints every snapshot for a lower-court geography as one JSON record per line:
