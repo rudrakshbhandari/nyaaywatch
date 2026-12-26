@@ -6,6 +6,8 @@ Source of truth for product-specific route hierarchy, trust-surface rationale, a
 
 NyaayWatch makes Indian court-system data transparent and usable so the public can hold the judiciary accountable across India's Supreme Court, High Courts, and district/subordinate courts through reviewed, versioned snapshots.
 
+The district workspace and state evidence comparison select the slowest clearance only among districts with positive filings. A prior reading without filings cannot support a clearance change. The five-year share tile describes the district with the biggest backlog.
+
 ## Problem Statement
 
 Build a public judicial observability layer for India that keeps each court tier methodologically honest. The current product covers the Supreme Court, all 25 High Courts, and all 36 lower-court state and Union Territory geographies, while avoiding fake cross-tier comparability or unsupported live-data claims.
