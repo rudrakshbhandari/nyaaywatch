@@ -2,6 +2,7 @@ import type { DistrictSnapshot, PublishedSnapshot } from "../domain/snapshot-sch
 import type { DistrictHistoryPoint } from "../services/published-snapshot-service.js";
 import type { PublicPageContext } from "./public-state.js";
 import { formatDate } from "./home/view-model.js";
+import { findSlowestClearance } from "./pages/metric-insights.js";
 import { SITE_ORIGIN } from "./share/site-origin.js";
 
 const EVIDENCE_PACK_VERSION = "lower-court-evidence-pack.v1";
@@ -92,7 +93,7 @@ export function buildDistrictEvidencePack(
 
 export function buildStateEvidencePack(snapshot: PublishedSnapshot, context: PublicPageContext) {
   const highestBacklog = [...snapshot.districts].sort((left, right) => right.backlogCases - left.backlogCases)[0];
-  const slowestClearance = [...snapshot.districts].sort((left, right) => left.disposalRate - right.disposalRate)[0];
+  const slowestClearance = findSlowestClearance(snapshot.districts);
   const comparison =
     highestBacklog && slowestClearance && highestBacklog.districtId !== slowestClearance.districtId
       ? {
