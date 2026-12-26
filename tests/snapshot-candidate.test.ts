@@ -2,8 +2,28 @@ import { describe, expect, it, vi } from "vitest";
 import { runAutoPublish } from "../src/ops/auto-publish-runner.js";
 
 import { PublishedSnapshotSchema, type PublishedSnapshot } from "../src/domain/snapshot-schema.js";
+import type { ExtractedNjdgMetrics, ExtractedNjdgSnapshot } from "../src/extract/njdg-html.js";
 import { buildSnapshotCandidate } from "../src/normalize/snapshot-candidate.js";
 import { evaluateAutoPublish } from "../src/ops/auto-publish-gate.js";
+
+function singleDistrictCapture(input: {
+  capturedAt: string;
+  sourceSnapshotAt: string | null;
+  stateCode: string;
+  stateName: string;
+  districtCode: string;
+  districtName: string;
+  state: ExtractedNjdgMetrics;
+}): ExtractedNjdgSnapshot {
+  const { districtCode, districtName, ...capture } = input;
+  return {
+    ...capture,
+    expectedDistrictCount: 1,
+    sourceName: `NJDG ${capture.stateName} district dashboard`,
+    sourceAttribution: `National Judicial Data Grid public district dashboard for ${capture.stateName}`,
+    districts: [{ districtCode, districtName, ...capture.state, ageBuckets: { ...capture.state.ageBuckets } }],
+  };
+}
 
 function historySnapshot(input: {
   referenceDateAt: string;
@@ -68,13 +88,12 @@ function historySnapshot(input: {
 describe("snapshot candidate normalization", () => {
   it("falls back to captured_at when NJDG does not expose a defensible source date", () => {
     const candidate = buildSnapshotCandidate(
-      {
+      singleDistrictCapture({
         capturedAt: "2026-06-20T00:00:00.000Z",
         stateCode: "HP",
         stateName: "Himachal Pradesh",
-        expectedDistrictCount: 1,
-        sourceName: "NJDG Himachal Pradesh district dashboard",
-        sourceAttribution: "National Judicial Data Grid public district dashboard for Himachal Pradesh",
+        districtCode: "shimla",
+        districtName: "Shimla",
         sourceSnapshotAt: null,
         state: {
           pendingCases: 100,
@@ -88,23 +107,7 @@ describe("snapshot candidate normalization", () => {
             aboveTenYears: 0,
           },
         },
-        districts: [
-          {
-            districtCode: "shimla",
-            districtName: "Shimla",
-            pendingCases: 100,
-            institutedLastMonth: 10,
-            disposedLastMonth: 9,
-            ageBuckets: {
-              lessThanOneYear: 100,
-              oneToThreeYears: 0,
-              threeToFiveYears: 0,
-              fiveToTenYears: 0,
-              aboveTenYears: 0,
-            },
-          },
-        ],
-      },
+      }),
       [],
     );
 
@@ -156,13 +159,12 @@ describe("snapshot candidate normalization", () => {
 
   it("does not fabricate age or pressure metrics for zero-volume snapshots", () => {
     const candidate = buildSnapshotCandidate(
-      {
+      singleDistrictCapture({
         capturedAt: "2026-04-18T00:00:00.000Z",
         stateCode: "HP",
         stateName: "Himachal Pradesh",
-        expectedDistrictCount: 1,
-        sourceName: "NJDG Himachal Pradesh district dashboard",
-        sourceAttribution: "National Judicial Data Grid public district dashboard for Himachal Pradesh",
+        districtCode: "zero",
+        districtName: "Zero District",
         sourceSnapshotAt: "2026-04-18T00:00:00.000Z",
         state: {
           pendingCases: 0,
@@ -176,23 +178,7 @@ describe("snapshot candidate normalization", () => {
             aboveTenYears: 0,
           },
         },
-        districts: [
-          {
-            districtCode: "zero",
-            districtName: "Zero District",
-            pendingCases: 0,
-            institutedLastMonth: 0,
-            disposedLastMonth: 0,
-            ageBuckets: {
-              lessThanOneYear: 0,
-              oneToThreeYears: 0,
-              threeToFiveYears: 0,
-              fiveToTenYears: 0,
-              aboveTenYears: 0,
-            },
-          },
-        ],
-      },
+      }),
       [],
     );
 
@@ -212,13 +198,12 @@ describe("snapshot candidate normalization", () => {
 
   it("preserves valid zero monthly movement for state pressure metrics", () => {
     const candidate = buildSnapshotCandidate(
-      {
+      singleDistrictCapture({
         capturedAt: "2026-04-18T00:00:00.000Z",
         stateCode: "HP",
         stateName: "Himachal Pradesh",
-        expectedDistrictCount: 1,
-        sourceName: "NJDG Himachal Pradesh district dashboard",
-        sourceAttribution: "National Judicial Data Grid public district dashboard for Himachal Pradesh",
+        districtCode: "quiet",
+        districtName: "Quiet District",
         sourceSnapshotAt: "2026-04-18T00:00:00.000Z",
         state: {
           pendingCases: 10,
@@ -232,23 +217,7 @@ describe("snapshot candidate normalization", () => {
             aboveTenYears: 0,
           },
         },
-        districts: [
-          {
-            districtCode: "quiet",
-            districtName: "Quiet District",
-            pendingCases: 10,
-            institutedLastMonth: 0,
-            disposedLastMonth: 0,
-            ageBuckets: {
-              lessThanOneYear: 10,
-              oneToThreeYears: 0,
-              threeToFiveYears: 0,
-              fiveToTenYears: 0,
-              aboveTenYears: 0,
-            },
-          },
-        ],
-      },
+      }),
       [],
     );
 
@@ -285,13 +254,12 @@ describe("snapshot candidate normalization", () => {
     ];
 
     const candidate = buildSnapshotCandidate(
-      {
+      singleDistrictCapture({
         capturedAt: "2026-07-12T02:44:58.175Z",
         stateCode: "MZ",
         stateName: "Mizoram",
-        expectedDistrictCount: 1,
-        sourceName: "NJDG Mizoram district dashboard",
-        sourceAttribution: "National Judicial Data Grid public district dashboard for Mizoram",
+        districtCode: "aizawl",
+        districtName: "Aizawl",
         sourceSnapshotAt: null,
         state: {
           pendingCases: 9619,
@@ -305,23 +273,7 @@ describe("snapshot candidate normalization", () => {
             aboveTenYears: 19,
           },
         },
-        districts: [
-          {
-            districtCode: "aizawl",
-            districtName: "Aizawl",
-            pendingCases: 9619,
-            institutedLastMonth: 968,
-            disposedLastMonth: 814,
-            ageBuckets: {
-              lessThanOneYear: 5000,
-              oneToThreeYears: 3000,
-              threeToFiveYears: 1000,
-              fiveToTenYears: 600,
-              aboveTenYears: 19,
-            },
-          },
-        ],
-      },
+      }),
       previousSnapshots,
     );
 
@@ -359,13 +311,12 @@ describe("snapshot candidate normalization", () => {
     ];
 
     const candidate = buildSnapshotCandidate(
-      {
+      singleDistrictCapture({
         capturedAt: "2026-04-22T12:00:00.000Z",
         stateCode: "MZ",
         stateName: "Mizoram",
-        expectedDistrictCount: 1,
-        sourceName: "NJDG Mizoram district dashboard",
-        sourceAttribution: "National Judicial Data Grid public district dashboard for Mizoram",
+        districtCode: "aizawl",
+        districtName: "Aizawl",
         sourceSnapshotAt: "2026-04-22T00:00:00.000Z",
         state: {
           pendingCases: 7800,
@@ -379,23 +330,7 @@ describe("snapshot candidate normalization", () => {
             aboveTenYears: 0,
           },
         },
-        districts: [
-          {
-            districtCode: "aizawl",
-            districtName: "Aizawl",
-            pendingCases: 7800,
-            institutedLastMonth: 100,
-            disposedLastMonth: 90,
-            ageBuckets: {
-              lessThanOneYear: 7800,
-              oneToThreeYears: 0,
-              threeToFiveYears: 0,
-              fiveToTenYears: 0,
-              aboveTenYears: 0,
-            },
-          },
-        ],
-      },
+      }),
       previousSnapshots,
     );
 
@@ -407,9 +342,6 @@ describe("snapshot candidate normalization", () => {
       "2026-04-22T00:00:00.000Z",
     ]);
     expect(candidate.trends.map((point) => point.pendingCases)).toEqual([7677, 7677, 7655, 7739, 7800]);
-    expect(candidate.trends.at(-1)?.pendingCases).toBe(7800);
-    expect(candidate.trends.at(-2)?.pendingCases).toBe(7739);
-    expect(candidate.trends.some((point) => point.snapshotDate.startsWith("2026-07"))).toBe(false);
   });
 
   it("keeps a same-date published pending as the auto-publish baseline", () => {
@@ -420,13 +352,12 @@ describe("snapshot candidate normalization", () => {
     ];
 
     const candidate = buildSnapshotCandidate(
-      {
+      singleDistrictCapture({
         capturedAt: "2026-07-08T02:44:02.606Z",
         stateCode: "MZ",
         stateName: "Mizoram",
-        expectedDistrictCount: 1,
-        sourceName: "NJDG Mizoram district dashboard",
-        sourceAttribution: "National Judicial Data Grid public district dashboard for Mizoram",
+        districtCode: "aizawl",
+        districtName: "Aizawl",
         sourceSnapshotAt: null,
         state: {
           pendingCases: 12000,
@@ -440,23 +371,7 @@ describe("snapshot candidate normalization", () => {
             aboveTenYears: 100,
           },
         },
-        districts: [
-          {
-            districtCode: "aizawl",
-            districtName: "Aizawl",
-            pendingCases: 12000,
-            institutedLastMonth: 968,
-            disposedLastMonth: 814,
-            ageBuckets: {
-              lessThanOneYear: 7000,
-              oneToThreeYears: 3000,
-              threeToFiveYears: 1000,
-              fiveToTenYears: 900,
-              aboveTenYears: 100,
-            },
-          },
-        ],
-      },
+      }),
       previousSnapshots,
     );
 
@@ -480,13 +395,12 @@ describe("snapshot candidate normalization", () => {
     ];
 
     const candidate = buildSnapshotCandidate(
-      {
+      singleDistrictCapture({
         capturedAt: "2026-07-12T03:10:00.000Z",
         stateCode: "MZ",
         stateName: "Mizoram",
-        expectedDistrictCount: 1,
-        sourceName: "NJDG Mizoram district dashboard",
-        sourceAttribution: "National Judicial Data Grid public district dashboard for Mizoram",
+        districtCode: "aizawl",
+        districtName: "Aizawl",
         sourceSnapshotAt: "2026-07-12T00:00:00.000Z",
         state: {
           pendingCases: 12000,
@@ -500,23 +414,7 @@ describe("snapshot candidate normalization", () => {
             aboveTenYears: 100,
           },
         },
-        districts: [
-          {
-            districtCode: "aizawl",
-            districtName: "Aizawl",
-            pendingCases: 12000,
-            institutedLastMonth: 968,
-            disposedLastMonth: 814,
-            ageBuckets: {
-              lessThanOneYear: 7000,
-              oneToThreeYears: 3000,
-              threeToFiveYears: 1000,
-              fiveToTenYears: 900,
-              aboveTenYears: 100,
-            },
-          },
-        ],
-      },
+      }),
       previousSnapshots,
     );
 
