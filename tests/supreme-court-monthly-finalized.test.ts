@@ -5,8 +5,9 @@ import {
   SupremeCourtPublishedSnapshotSchema,
   type SupremeCourtPublishedSnapshot,
 } from "../src/domain/supreme-court-snapshot-schema.js";
-import type { ExtractedSupremeCourtSnapshot } from "../src/extract/supreme-court-njdg-html.js";
-import { buildMonthlyFinalized } from "../src/normalize/supreme-court-snapshot-candidate.js";
+import { buildSupremeCourtCaptureBundle } from "./fixtures/supreme-court.js";
+import { extractSupremeCourtCaptureBundle, type ExtractedSupremeCourtSnapshot } from "../src/extract/supreme-court-njdg-html.js";
+import { buildMonthlyFinalized, buildSupremeCourtSnapshotCandidate } from "../src/normalize/supreme-court-snapshot-candidate.js";
 
 type PublishedSnapshotInput = {
   referenceDateAt: string;
@@ -268,23 +269,47 @@ describe("buildMonthlyFinalized", () => {
     ]);
   });
 
-  it("dedupes multiple captures with the same reference date", () => {
-    // Same reference date appears twice in previousSnapshots — the second
-    // occurrence must be ignored so the derivation still sees a clean
-    // chronological history.
-    const duplicate = makePublishedSnapshot({
-      referenceDateAt: "2026-04-28T00:00:00.000Z",
-      institutedLastMonthTotalCases: 6638,
-      disposedLastMonthTotalCases: 4735,
+  it("uses the latest publication for a duplicated capture before a reset", () => {
+    const referenceDateAt = "2026-04-28T00:00:00.000Z";
+    const stale = makePublishedSnapshot({
+      referenceDateAt, institutedLastMonthTotalCases: 100, disposedLastMonthTotalCases: 90,
     });
+    const corrected = makePublishedSnapshot({
+      referenceDateAt, institutedLastMonthTotalCases: 6638, disposedLastMonthTotalCases: 4735,
+    });
+    corrected.snapshot.publishedAt = "2026-04-29T00:00:00.000Z";
     const extracted = makeExtracted({
-      capturedAt: "2026-05-01T06:00:00.000Z",
-      institutedTotal: 120,
-      disposedTotal: 95,
+      capturedAt: "2026-05-01T06:00:00.000Z", institutedTotal: 120, disposedTotal: 95,
     });
-    const result = buildMonthlyFinalized([duplicate, duplicate], extracted);
-    expect(result).toHaveLength(1);
-    expect(result[0]?.yearMonth).toBe("2026-04");
+    const candidate = buildSupremeCourtSnapshotCandidate(extracted, [stale, corrected]);
+    expect(candidate.trends).toHaveLength(2);
+    expect(candidate.trends[0]?.institutedLastMonthTotalCases).toBe(6638);
+    expect(candidate.monthlyFinalized).toEqual([{
+      yearMonth: "2026-04", institutedTotalCases: 6638, disposedTotalCases: 4735,
+      derivedFromReferenceDateAt: referenceDateAt,
+    }]);
+  });
+
+  it.each([true, false])("uses replay values in capture order and finalized months (previously published: %s)", (published) => {
+    const capturedAt = "2026-04-28T00:00:00.000Z";
+    const stale = makePublishedSnapshot({
+      referenceDateAt: capturedAt, institutedLastMonthTotalCases: 6000, disposedLastMonthTotalCases: 4000,
+    });
+    const next = makePublishedSnapshot({
+      referenceDateAt: "2026-05-01T06:00:00.000Z", institutedLastMonthTotalCases: 120, disposedLastMonthTotalCases: 95,
+    });
+    const replay = extractSupremeCourtCaptureBundle(buildSupremeCourtCaptureBundle(capturedAt));
+    const candidate = buildSupremeCourtSnapshotCandidate(replay, published ? [stale, next] : [next]);
+    expect(candidate.stats.pendingTotalCases).toBe(92245);
+    expect(candidate.trends).toEqual([{
+      referenceDateKind: "captured_at", referenceDateAt: capturedAt,
+      pendingTotalCases: candidate.stats.pendingTotalCases,
+      institutedLastMonthTotalCases: 6638, disposedLastMonthTotalCases: 4735,
+    }, next.trends[0]]);
+    expect(candidate.monthlyFinalized).toEqual([{
+      yearMonth: "2026-04", institutedTotalCases: 6638, disposedTotalCases: 4735,
+      derivedFromReferenceDateAt: capturedAt,
+    }]);
   });
 });
 

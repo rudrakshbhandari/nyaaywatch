@@ -148,13 +148,14 @@ export class InMemoryArtifactStore implements ArtifactStore {
   async copyObject(
     sourceKey: string,
     destinationKey: string,
-    _metadata: Record<string, string> = {},
+    metadata: Record<string, string> = {},
   ): Promise<StoredArtifact> {
     const body = this.objects.get(sourceKey);
     if (!body) {
       throw new Error(`Missing artifact ${sourceKey}`);
     }
 
+    verifyArtifactChecksum(sourceKey, body, metadata.checksumsha256);
     this.objects.set(destinationKey, body);
     return {
       container: "nyaaywatch-test-container",
