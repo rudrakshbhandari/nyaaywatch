@@ -7,6 +7,7 @@ import { infoIcon, renderBadge, renderSectionHead, renderStatTile } from "../des
 import { describeLowerCourtReferenceDate, formatDate } from "../home/view-model.js";
 import { SITE_ORIGIN } from "../share/site-origin.js";
 import {
+  canComputeClearancePace,
   describeBacklogMovementFromMonthlyActivity,
   describeBreakEvenFromMonthlyActivity,
   describeCatchUp,
@@ -40,12 +41,7 @@ export function renderDistrictPage(
       point.snapshotDate === snapshot.referenceDateAt && point.publishedAt === snapshot.publishedAt,
   );
   const currentPoint = currentIndex >= 0 ? history[currentIndex] : history[history.length - 1] ?? null;
-  const previousPoint =
-    currentIndex > 0
-      ? history[currentIndex - 1]
-      : history.length > 1
-        ? history[history.length - 2]
-        : null;
+  const previousPoint = currentIndex > 0 ? history[currentIndex - 1] : null;
   const backlogDelta = currentPoint && previousPoint ? currentPoint.backlogCases - previousPoint.backlogCases : null;
   const disposalDelta =
     currentPoint && previousPoint ? roundDelta(currentPoint.disposalRate - previousPoint.disposalRate) : null;
@@ -111,9 +107,11 @@ export function renderDistrictPage(
         label: "Cleared per 100",
         value: formatClearancePer100(monthlyActivity, 1),
         infoKey: "clearance",
-        note: monthlyActivityMissing
+        note: !canComputeClearancePace(monthlyActivity)
           ? describeClearancePer100(monthlyActivity)
-          : formatDeltaWithUnit(disposalDelta, "percentage points vs. prior snapshot"),
+          : previousPoint && !canComputeClearancePace(monthlyActivityInputs(previousPoint))
+            ? "Clearance pace was unavailable for the previous reading."
+            : formatDeltaWithUnit(disposalDelta, "percentage points vs. prior snapshot"),
         methodologyHref: `${context.routes.methodology}#metric-clearance`,
         anchorId: "stat-clearance",
       })}

@@ -6,6 +6,7 @@ import { infoIcon, renderBadge, renderSectionHead, renderStatTile } from "../des
 import { formatDate } from "../home/view-model.js";
 import {
   canComputeClearancePace,
+  findSlowestClearance,
   describeClearancePer100,
   formatClearancePer100,
   formatFileClearGap,
@@ -55,11 +56,8 @@ export function renderDistrictsPage(
   const sortedByBacklog = [...snapshot.districts].sort(
     (left, right) => right.backlogCases - left.backlogCases,
   );
-  const sortedByDisposal = [...snapshot.districts].sort(
-    (left, right) => left.disposalRate - right.disposalRate,
-  );
   const highestBacklog = sortedByBacklog[0];
-  const slowestClearance = sortedByDisposal[0];
+  const slowestClearance = findSlowestClearance(snapshot.districts);
   const comparisonHref =
     highestBacklog && slowestClearance && highestBacklog.districtId !== slowestClearance.districtId
       ? context.routes.compare(highestBacklog.districtId, slowestClearance.districtId)
@@ -103,7 +101,7 @@ export function renderDistrictsPage(
         value: slowestClearance?.districtName ?? "—",
         note: slowestClearance
           ? describeClearancePer100(monthlyActivityInputs(slowestClearance))
-          : "No district data.",
+          : "No district reported any filings last month.",
       })}
       ${renderStatTile({
         label: "Districts to watch",
@@ -113,7 +111,7 @@ export function renderDistrictsPage(
         tone: "flag",
       })}
       ${renderStatTile({
-        label: "Oldest burden",
+        label: "5+ year share in the biggest backlog",
         value: highestBacklog ? formatShare(highestBacklog.oldCaseBurden.fivePlusYearsShare) : "—",
         note: highestBacklog
           ? `${highestBacklog.districtName}: share of pending cases older than 5 years.`
