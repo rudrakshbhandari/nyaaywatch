@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { extractHighCourtCaptureBundle, extractHighCourtSourceSnapshotAt } from "../src/extract/high-court-njdg-html.js";
 import { getHighCourtProfile } from "../src/high-courts.js";
 import { buildHighCourtPageUrl, HcNjdgSourceClient } from "../src/ingest/high-court-source-client.js";
+import { buildHimachalHighCourtCaptureBundle } from "./fixtures/high-court.js";
 
 const HIMACHAL_HIGH_COURT_HTML = `
 <select class='form-select me-2 w-50' id='state_code' name='state_code'>
@@ -141,7 +142,7 @@ describe("High Court source client", () => {
     expect(bundle.benchOptions).toEqual([{ benchCode: "1", benchName: "Principal Bench Himachal P" }]);
   });
 
-  it("keeps the selected High Court metadata when another internal court uses the same source shape", async () => {
+  it("retains a wrong-court response as raw evidence but rejects it at extraction", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) => ({
@@ -156,6 +157,8 @@ describe("High Court source client", () => {
     const client = new HcNjdgSourceClient(getHighCourtProfile("UPHC"));
     const bundle = await client.captureLatest();
 
+    expect(bundle.homePage.html).toBe(HIMACHAL_HIGH_COURT_HTML);
+    expect(() => extractHighCourtCaptureBundle(bundle)).toThrow(/does not uniquely select 9~13/);
     expect(bundle.courtCode).toBe("UPHC");
     expect(bundle.courtSlug).toBe("uttar-pradesh");
     expect(bundle.courtName).toBe("Allahabad High Court");
@@ -172,6 +175,26 @@ describe("High Court source client", () => {
 });
 
 describe("High Court NJDG extraction", () => {
+  it.each([
+    "",
+    '<select id="state_code"><option value="2~5">HP</option></select>',
+    '<select id="state_code"><option selected value="9~13">UP</option><option selected value="2~5">HP</option></select>',
+    '<select id="state_code"><option selected value="2~5">HP</option></select><select id="state_code1"><option selected value="9~13">UP</option></select>',
+  ])("rejects missing or ambiguous selected court evidence (%s)", (selection) => {
+    const bundle = buildHimachalHighCourtCaptureBundle();
+    bundle.homePage.html = bundle.homePage.html.replace(/<select[\s\S]*?<\/select>/, selection);
+    expect(() => extractHighCourtCaptureBundle(bundle)).toThrow(/selector/);
+  });
+
+  it("binds the stored court metadata to the requested service scope", () => {
+    expect(() => extractHighCourtCaptureBundle(buildHimachalHighCourtCaptureBundle(), "UPHC")).toThrow(/requested court/);
+  });
+
+  it("rejects impossible calendar days while preserving leap days", () => {
+    expect(() => extractHighCourtSourceSnapshotAt("Last Reviewed and Updated on : 31-02-2026")).toThrow(/Invalid NJDG/);
+    expect(extractHighCourtSourceSnapshotAt("Last Reviewed and Updated on : 29-02-2024")).toBe("2024-02-29T00:00:00.000Z");
+  });
+
   it("extracts Himachal High Court aggregate metrics from the selected page", () => {
     const extracted = extractHighCourtCaptureBundle({
       capturedAt: "2026-04-19T00:00:00.000Z",
@@ -238,7 +261,7 @@ describe("High Court NJDG extraction", () => {
       sourceAttribution: "High Courts of India National Judicial Data Grid for Allahabad High Court",
       homePage: {
         url: "https://njdg.ecourts.gov.in/hcnjdg_v2/?p=home&state_code=9~13",
-        html: MALFORMED_DISPOSAL_HTML,
+        html: MALFORMED_DISPOSAL_HTML.replace("2~5", "9~13"),
       },
       benchOptions: [{ benchCode: "1", benchName: "Principal Bench" }],
     });
@@ -283,7 +306,7 @@ describe("High Court NJDG extraction", () => {
       sourceAttribution: "High Courts of India National Judicial Data Grid for High Court of Madhya Pradesh",
       homePage: {
         url: "https://njdg.ecourts.gov.in/hcnjdg_v2/?p=home&state_code=23~23",
-        html: recomputingHtml,
+        html: recomputingHtml.replace("2~5", "23~23"),
       },
       benchOptions: [{ benchCode: "1", benchName: "Principal Bench" }],
     });
@@ -322,7 +345,7 @@ describe("High Court NJDG extraction", () => {
         sourceAttribution: "High Courts of India National Judicial Data Grid for High Court of Madhya Pradesh",
         homePage: {
           url: "https://njdg.ecourts.gov.in/hcnjdg_v2/?p=home&state_code=23~23",
-          html: driftedHtml,
+          html: driftedHtml.replace("2~5", "23~23"),
         },
         benchOptions: [{ benchCode: "1", benchName: "Principal Bench" }],
       }),

@@ -307,6 +307,10 @@ export class PublishedSupremeCourtSnapshotService {
     }
 
     const rawArtifact = requireArtifact(sourceInspection.artifacts, RAW_CAPTURE_ARTIFACT_TYPE);
+    if (!sourceInspection.candidate) {
+      throw new Error(`Run ${runId} does not have a Supreme Court snapshot candidate.`);
+    }
+
     await this.artifactStore.ensureContainer();
 
     const replayRun = await this.store.insertRun({
@@ -322,10 +326,6 @@ export class PublishedSupremeCourtSnapshotService {
       replayOfRunId: runId,
       note: note ?? `Replay of Supreme Court run ${runId}.`,
     });
-
-    if (!sourceInspection.candidate) {
-      throw new Error(`Run ${runId} does not have a Supreme Court snapshot candidate.`);
-    }
 
     try {
       const copiedArtifact = await this.artifactStore.copyObject(

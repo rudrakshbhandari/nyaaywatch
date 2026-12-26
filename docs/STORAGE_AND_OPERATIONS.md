@@ -34,6 +34,15 @@ The public API and website continue to resolve the latest publication event.
 Operator endpoints require `x-operator-token`; preview runtimes keep operator
 routes disabled by default.
 
+### Source validation during fetch and replay
+
+High Court extraction requires the state_code selector in the stored HTML to
+select the configured court. The additional state_code1 selector must agree
+when present. A request URL alone cannot establish court identity. Invalid
+calendar dates in High Court and lower-court footers fail extraction, and
+lower-court candidates with duplicate district IDs fail validation. Inspect
+the raw evidence for a failed run and fetch corrected data before publishing.
+
 ### Lower-court district coverage hold
 
 The publish-pending sweep compares each lower-court candidate's districts with
@@ -48,6 +57,15 @@ and fetch a corrected complete candidate if the omission is unexpected. If
 the coverage change is intentional and verified, a maintainer may explicitly
 publish the reviewed run through the manual operator path, provided the
 remaining publication requirements (including the supersession check) pass.
+
+### Supreme Court replay evidence
+
+A Supreme Court replay requires both a raw capture and a candidate on the
+source run. A missing candidate stops replay before a new run is created.
+The copy must match the stored raw checksum. When replay corrects a reading
+with the same reference date and date kind, the new snapshot uses the
+corrected values in trends and finalized months. Earlier published snapshots
+remain unchanged.
 
 ### Replay committed but cache purge failed
 
