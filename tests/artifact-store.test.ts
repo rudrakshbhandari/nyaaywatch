@@ -26,7 +26,7 @@ vi.mock("@azure/storage-blob", () => ({
 }));
 
 import { loadConfig } from "../src/config/env.js";
-import { AzureBlobArtifactStore, createArtifactStore } from "../src/storage/artifact-store.js";
+import { AzureBlobArtifactStore, createArtifactStore, InMemoryArtifactStore } from "../src/storage/artifact-store.js";
 
 const baseEnv = {
   NODE_ENV: "test",
@@ -113,4 +113,13 @@ describe("AzureBlobArtifactStore", () => {
       AZURE_STORAGE_CONNECTION_STRING: "UseDevelopmentStorage=true",
     })).toThrow(/AZURE_STORAGE_CONTAINER/);
   });
+});
+
+it("rejects changed in-memory replay evidence before writing the destination", async () => {
+  const store = new InMemoryArtifactStore();
+  const original = await store.uploadJson("source", { count: 1 });
+  await store.uploadJson("source", { count: 2 });
+  await expect(store.copyObject("source", "copy", { checksumsha256: original.checksumSha256 }))
+    .rejects.toThrow("checksum mismatch");
+  await expect(store.downloadJson("copy")).rejects.toThrow("Missing artifact copy");
 });

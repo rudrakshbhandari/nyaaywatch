@@ -1,7 +1,20 @@
 import request from "supertest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { NewsletterService } from "../src/services/newsletter-service.js";
 import { createTestApp, createTestContext, insertHistoricalPublishedSnapshot, seedTestSnapshot } from "./helpers.js";
+
+const beginSend = vi.fn(async () => ({ pollUntilDone: async () => ({ status: "Succeeded" }) }));
+vi.mock("@azure/communication-email", () => ({
+  EmailClient: class {
+    beginSend = beginSend;
+  },
+}));
+
+const mailConfig = {
+  AZURE_COMMUNICATION_CONNECTION_STRING: "endpoint=https://example.communication.azure.com/;accesskey=test",
+  AZURE_EMAIL_SENDER: "news@nyaaywatch.in",
+};
 
 describe("Subscribe and RSS routes", () => {
   const pools: Array<{ end: () => Promise<void> }> = [];
@@ -17,7 +30,7 @@ describe("Subscribe and RSS routes", () => {
     pools.push(context.pool);
     await seedTestSnapshot(context.service);
     const app = createTestApp(
-      context.config,
+      { ...context.config, ...mailConfig },
       context.service,
       context.publicServices,
       context.highCourtServices,
@@ -37,7 +50,7 @@ describe("Subscribe and RSS routes", () => {
     pools.push(context.pool);
     await seedTestSnapshot(context.service);
     const app = createTestApp(
-      context.config,
+      { ...context.config, ...mailConfig },
       context.service,
       context.publicServices,
       context.highCourtServices,
@@ -55,12 +68,60 @@ describe("Subscribe and RSS routes", () => {
     expect(res.text).toContain("test@example.com");
   });
 
+  it("returns 503 instead of claiming delivery when email is disabled or fails", async () => {
+    const context = await createTestContext();
+    pools.push(context.pool);
+    const args = [context.service, context.publicServices, context.highCourtServices, context.supremeCourtService, context.pool] as const;
+    const input = { email: "disabled@example.com", scope: "HP" };
+    const disabled = await request(createTestApp(context.config, ...args)).post("/subscribe").type("form").send(input);
+    expect(disabled.status).toBe(503);
+    expect(disabled.text).not.toContain("Confirmation sent");
+    expect((await context.pool.query("SELECT * FROM newsletter_subscriptions")).rows).toHaveLength(0);
+
+    beginSend.mockRejectedValueOnce(new Error("provider failed"));
+    const app = createTestApp({ ...context.config, ...mailConfig }, ...args);
+    const failed = await request(app).post("/subscribe").type("form").send(input);
+    expect(failed.status).toBe(503);
+    expect(failed.text).toContain("send the confirmation link");
+    expect(failed.text).not.toContain("Confirmation sent");
+    await request(app).post("/subscribe").type("form").send(input).expect(200);
+  });
+
+  it("rejects invalid, used and expired links and renews only expired pending tokens", async () => {
+    const context = await createTestContext();
+    pools.push(context.pool);
+    const service = new NewsletterService(context.pool, mailConfig);
+    const app = createTestApp(context.config, context.service, context.publicServices, context.highCourtServices, context.supremeCourtService, context.pool);
+    const email = "renew@example.com";
+    const { token } = await service.subscribe(email, "HP");
+    await context.pool.query("UPDATE newsletter_subscriptions SET token_issued_at = NOW() - INTERVAL '167 hours'");
+    const issued = await context.pool.query("SELECT token_issued_at FROM newsletter_subscriptions");
+    expect((await service.subscribe(email, "HP")).token).toBe(token);
+    expect((await context.pool.query("SELECT token_issued_at FROM newsletter_subscriptions")).rows).toEqual(issued.rows);
+    await context.pool.query("UPDATE newsletter_subscriptions SET token_issued_at = NOW() - INTERVAL '168 hours'");
+    for (const badToken of ["unknown", token]) {
+      const invalid = await request(app).post(`/subscribe/confirm/${badToken}`);
+      expect(invalid.status).toBe(400);
+      expect(invalid.text).toContain("invalid, expired or already used");
+      expect(invalid.text).not.toContain("already subscribed");
+    }
+    expect(await service.getConfirmedSubscribers("HP")).toEqual([]);
+    const next = await service.subscribe(email, "HP");
+    expect(next.token).not.toBe(token);
+    expect(await service.confirm(token)).toBe(false);
+    await request(app).post(`/subscribe/confirm/${next.token}`).expect(200);
+    await request(app).post(`/subscribe/confirm/${next.token}`).expect(400);
+    await context.pool.query("UPDATE newsletter_subscriptions SET token_issued_at = NOW() - INTERVAL '170 hours'");
+    expect(await service.subscribe(email, "HP")).toEqual({ token: next.token, alreadyConfirmed: true });
+    expect(await service.unsubscribe(next.token)).toBe(true);
+  });
+
   it("POST /subscribe with an invalid email shows an inline error", async () => {
     const context = await createTestContext();
     pools.push(context.pool);
     await seedTestSnapshot(context.service);
     const app = createTestApp(
-      context.config,
+      { ...context.config, ...mailConfig },
       context.service,
       context.publicServices,
       context.highCourtServices,
@@ -82,7 +143,7 @@ describe("Subscribe and RSS routes", () => {
     pools.push(context.pool);
     await seedTestSnapshot(context.service);
     const app = createTestApp(
-      context.config,
+      { ...context.config, ...mailConfig },
       context.service,
       context.publicServices,
       context.highCourtServices,
@@ -104,7 +165,7 @@ describe("Subscribe and RSS routes", () => {
     pools.push(context.pool);
     await seedTestSnapshot(context.service);
     const app = createTestApp(
-      context.config,
+      { ...context.config, ...mailConfig },
       context.service,
       context.publicServices,
       context.highCourtServices,
@@ -139,7 +200,7 @@ describe("Subscribe and RSS routes", () => {
     pools.push(context.pool);
     await seedTestSnapshot(context.service);
     const app = createTestApp(
-      context.config,
+      { ...context.config, ...mailConfig },
       context.service,
       context.publicServices,
       context.highCourtServices,
@@ -184,7 +245,7 @@ describe("Subscribe and RSS routes", () => {
     pools.push(context.pool);
     await seedTestSnapshot(context.service);
     const app = createTestApp(
-      context.config,
+      { ...context.config, ...mailConfig },
       context.service,
       context.publicServices,
       context.highCourtServices,
@@ -192,7 +253,6 @@ describe("Subscribe and RSS routes", () => {
       context.pool,
     );
 
-    // Create and confirm a subscription
     await request(app)
       .post("/subscribe")
       .type("form")
@@ -204,6 +264,7 @@ describe("Subscribe and RSS routes", () => {
     );
     const token = row.rows[0]!.token;
 
+    await request(app).post(`/subscribe/confirm/${token}`).expect(200);
     const path = `/unsubscribe/${token}`;
     expect((await request(app).get(path)).text).toContain('method="post"');
     expect((await request(app).head(path)).status).toBe(200);
@@ -226,7 +287,7 @@ describe("Subscribe and RSS routes", () => {
     pools.push(context.pool);
     await seedTestSnapshot(context.service);
     const app = createTestApp(
-      context.config,
+      { ...context.config, ...mailConfig },
       context.service,
       context.publicServices,
       context.highCourtServices,
@@ -276,7 +337,7 @@ describe("Subscribe and RSS routes", () => {
     pools.push(context.pool);
     await seedTestSnapshot(context.service);
     const app = createTestApp(
-      context.config,
+      { ...context.config, ...mailConfig },
       context.service,
       context.publicServices,
       context.highCourtServices,
@@ -361,12 +422,14 @@ describe("Subscribe and RSS routes", () => {
       context.pool,
     );
 
+    await context.pool.query("UPDATE publication_history SET created_at = '2026-04-03T10:00:00Z' WHERE id = 'rss-older-publication'");
     const res = await request(app).get("/states/himachal-pradesh/feed.xml");
     expect(res.status).toBe(200);
     const items = res.text.match(/<item>[\s\S]*?<\/item>/g) ?? [];
     expect(items).toHaveLength(2);
     const oldItem = items.find((item) => item.includes("publication-rss-older-publication"));
     const newItem = items.find((item) => item.includes("publication-rss-newer-publication"));
+    expect(oldItem).toContain("snapshot published 2026-04-03");
     expect(oldItem).toContain("Cases waiting: 12,345");
     expect(oldItem).toContain("Flagged districts: 2");
     expect(oldItem).not.toContain("67,890");

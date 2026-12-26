@@ -81,14 +81,7 @@ export function resolveRemoteOperatorHighCourtSlug(selected?: string) {
   return profile.courtSlug;
 }
 
-export function resolveRemoteOperatorSupremeCourtSelection(selected?: string) {
-  if (!selected) {
-    return false;
-  }
-
-  const normalized = selected.trim().toLowerCase();
-  return normalized === "true" || normalized === "1" || normalized === "yes" || normalized === "supreme-court";
-}
+export { parseSupremeCourtSelection as resolveRemoteOperatorSupremeCourtSelection } from "./cli-flag-utils.js";
 
 export function parseRemoteOperatorCommand(args: string[]): RemoteOperatorCommand {
   const command = args[0];
