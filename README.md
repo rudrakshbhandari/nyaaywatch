@@ -117,6 +117,8 @@ curl "https://nyaaywatch.in/v1/high-courts/$COURT_SLUG/trends" | jq
 curl https://nyaaywatch.in/v1/supreme-court/stats | jq
 ```
 
+Confirmation links for snapshot subscriptions last seven days. A failed or unavailable email service returns HTTP 503. Invalid, expired or used confirmation links return HTTP 400. See [subscription operations](docs/STORAGE_AND_OPERATIONS.md#subscriber-digests) for token renewal and migration details.
+
 The site's **Data** page links to the archive for that scope. `/data` is the Himachal Pradesh lower-court shortcut; use `/states/:stateSlug/data` for another state or Union Territory, `/high-courts/:courtSlug/data` for a High Court, or `/supreme-court/data` for the Supreme Court.
 
 Useful public routes include:
@@ -216,6 +218,8 @@ Open [http://127.0.0.1:3000](http://127.0.0.1:3000).
 
 The local stack starts PostgreSQL and Azurite Blob Storage. `dev:bootstrap` loads the development fixtures and creates a local published snapshot, so the public routes are useful immediately.
 
+Both `scripts/dev-up.sh` and `npm run docker:up` wait for the PostgreSQL and Azurite health checks inside Compose. No host PostgreSQL client is required.
+
 If ports `5432` or `10000` are already in use, set `POSTGRES_PORT` and `AZURITE_BLOB_PORT` in `.env`.
 
 Stop the local services without deleting the PostgreSQL or Azurite data volumes:
@@ -289,6 +293,8 @@ npm run operator:remote -- --base-url=https://nyaaywatch.in --supreme-court fetc
 npm run ops:njdg-missing-zero-outreach -- --base-url=https://nyaaywatch.in
 ```
 
+Lower-court operator fetch, run-list and publication-list requests default to the configured state only when no selector is supplied. Every supplied `state`, `stateSlug` or `stateCode` must identify the same supported geography. Invalid or conflicting selections return HTTP 400. Both operator CLIs accept `--supreme-court=false` to disable that selector.
+
 Use `npm run operator:remote` for production operator actions. AWS is retired;
 the previous implementation remains recoverable from Git history.
 
@@ -308,6 +314,8 @@ the previous implementation remains recoverable from Git history.
 
 NyaayWatch starts from official aggregate dashboards and documents its source boundary in the repository and on the public methodology pages:
 Use `npm run ops:njdg-missing-zero-outreach -- --base-url=https://nyaaywatch.in` to scan public lower-court snapshots for rows where NJDG reports pending cases but `0` filed and `0` cleared cases for last month. The command routes unresolved rows to the official NJDG CPC contact for each affected state or Union Territory. Add `--send` only when `NJDG_OUTREACH_SENDER` is an authenticated `@nyaaywatch.in` or `@outreach.nyaaywatch.in` sender and Azure Blob Storage is configured; the send path BCCs the verified sender, sets `Reply-To` from `NJDG_OUTREACH_REPLY_TO` when configured, and archives the outbound payload in Azure Blob Storage.
+
+Extra monitoring addresses exclude official CPC mailboxes, including BCC. If the final archive write fails after Azure accepts a message, the command exits unsuccessfully and reports `archiveError` alongside the message ID and archive key. Repair that record without resending the accepted batch.
 
 - [Supreme Court NJDG](https://scdg.sci.gov.in/scnjdg/)
 - [High Court NJDG](https://njdg.ecourts.gov.in/hcnjdg_v2/)
