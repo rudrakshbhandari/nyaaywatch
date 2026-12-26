@@ -11,7 +11,11 @@ const NOW = Date.parse("2026-10-12T05:00:00.000Z");
 
 function jobDocument(cronExpression: string | null = "30 2 * * *") {
   return {
+    name: "nyaaywatch-production-fetch",
     properties: {
+      template: {
+        containers: [{ name: "weekday-internal-fetch", command: ["node", "dist/src/dev/scheduled-fetch-entrypoint.js"] }],
+      },
       provisioningState: "Succeeded",
       configuration: {
         triggerType: "Schedule",
@@ -51,6 +55,41 @@ describe("Azure scheduled job watchdog", () => {
     expect(validation.latestScheduledRunId).toBe("latest-success");
     expect(validation.latestScheduledRunStatus).toBe("Succeeded");
     expect(validation.latestScheduledRunFreshnessMinutes).toBe(143);
+  });
+
+  it.each([
+    ["sc-fetch", "supreme-court-internal-fetch", "scheduled-supreme-court-fetch"],
+    ["hc-fetch", "high-courts-internal-fetch", "scheduled-high-court-fetch"],
+    ["publish", "publish-pending-sweep", "publish-pending"],
+    ["alpha-ops", "public-alpha-ops-monitor", "public-alpha-ops"],
+  ])("rejects a recent successful %s job running another tier's command", (suffix, name, entrypoint) => {
+    const job = jobDocument();
+    job.name = `nyaaywatch-production-${suffix}`;
+    const container = job.properties.template.containers[0];
+    container.name = name;
+    const check = () => validateAzureScheduledJob({
+      jobName: job.name, job, maxAgeMinutes: 1560, now: NOW,
+      executions: [execution("fresh", "Succeeded", "2026-10-12T02:30:00.000Z")],
+    });
+    expect(check().failures).toContain("unexpected job entrypoint");
+    expect(check().usesScheduledFetchEntrypoint).toBe(false);
+    container.command[1] = `dist/src/dev/${entrypoint}-entrypoint.js`;
+    expect(check().failures).toEqual([]);
+    container.name = "wrong";
+    expect(check().schedulerTargetMatchesService).toBe(false);
+    expect(check().failures).toContain("unexpected job or container name");
+  });
+
+  it("does not claim a manual job with a mismatched name is scheduled correctly", () => {
+    const job = jobDocument(null);
+    job.properties.configuration.triggerType = "Manual";
+    job.name = "different-job";
+    const result = validateAzureScheduledJob({
+      jobName: "nyaaywatch-production-fetch", job, maxAgeMinutes: 1560, now: NOW, executions: [],
+    });
+    expect(result.scheduleState).toBe("NOT_CONFIGURED");
+    expect(result.schedulerTargetMatchesService).toBe(false);
+    expect(result.failures).toContain("trigger is not Schedule");
   });
 
   it("reports a failed latest execution", () => {

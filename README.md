@@ -273,6 +273,8 @@ A completed run superseded by a newer committed publication in the same court sc
 
 A successful operator replay (lower court, High Court, or Supreme Court) may include `cachePurgeWarning` in its result when the publication committed but the cache purge failed. This is not a failed replay. Verify the published run and recover the affected public-route cache separately; do not replay again just to retry the purge. See [Storage and operator flow](docs/STORAGE_AND_OPERATIONS.md).
 
+The production watchdog checks each scheduled job's trigger, configured job and container names, command and recent execution. Replay runs do not reset the daily fetch clock. Unreadable fetch timestamps trigger a lag alert. If a failed check leaves a missing or unreadable summary, the watchdog still reports the failure.
+
 Scheduled internal fetches run as Azure Container Apps Jobs; repository verification and watchdogs run through GitHub Actions. Read [Storage and operator flow](docs/STORAGE_AND_OPERATIONS.md), [Development workflow](docs/DEVELOPMENT_WORKFLOW.md), and [Release policy](docs/RELEASE_POLICY.md) before using those paths. Production operation requires separate credentials and access; it is not part of the local quickstart.
 
 </details>

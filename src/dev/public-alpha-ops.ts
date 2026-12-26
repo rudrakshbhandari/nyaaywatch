@@ -6,7 +6,7 @@ import { verifyPublicRelease, type ReleaseVerificationSummary } from "./release-
 
 export const DEFAULT_DAILY_FETCH_LAG_THRESHOLD_DAYS = 2;
 export const PUBLIC_ALPHA_TARGET_SETS = ["all", "smoke"] as const;
-const SUCCESSFUL_RUN_STATUSES = new Set(["completed", "published", "replayed"]);
+const SUCCESSFUL_RUN_STATUSES = new Set(["completed", "published"]);
 const TRANSIENT_HTTP_STATUSES = new Set([408, 425, 429, 500, 502, 503, 504]);
 const OPERATOR_RUN_FETCH_TIMEOUT_MS = 30_000;
 const OPERATOR_RUN_FETCH_RETRY_DELAYS_MS = [250, 1_000];
@@ -19,6 +19,7 @@ interface OperatorRunRecord {
   sourceSnapshotAt: string;
   status: string;
   completedAt: string | null;
+  replayOfRunId?: string | null;
 }
 
 type PublicAlphaOpsTier = "lower_court_state" | "high_court" | "supreme_court";
@@ -352,6 +353,7 @@ function isSuccessfulOperatorRun(value: unknown): value is OperatorRunRecord {
     typeof record.sourceSnapshotAt === "string" &&
     typeof record.status === "string" &&
     SUCCESSFUL_RUN_STATUSES.has(record.status) &&
+    record.replayOfRunId == null &&
     (typeof record.completedAt === "string" || record.completedAt === null)
   );
 }
@@ -360,7 +362,7 @@ function latestSuccessfulRunAgeDays(run: OperatorRunRecord, checkedAt: Date) {
   // Completion time is the real cadence signal; source snapshot date can stay older
   // when the internal scheduler reruns without changing the upstream day's data.
   const measuredAt = run.completedAt ?? run.sourceSnapshotAt;
-  return freshnessDays(measuredAt, checkedAt);
+  return Number.isFinite(Date.parse(measuredAt)) ? freshnessDays(measuredAt, checkedAt) : null;
 }
 
 function sleep(delayMs: number) {
