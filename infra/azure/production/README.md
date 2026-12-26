@@ -39,3 +39,7 @@ Do not commit `terraform.tfvars`, state files, credentials, database URLs, or
 time-limited storage tokens. Record release evidence in
 `docs/internal/RELEASE_HISTORY.md` and keep the current environment map in
 `docs/internal/DEPLOYMENT_STATUS.md`.
+
+Optional Cloudflare token and email inputs may be null or empty. The app and
+scheduled jobs omit the corresponding secrets and environment variables
+in both cases. Set a non-empty value to emit the setting.

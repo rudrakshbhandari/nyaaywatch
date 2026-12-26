@@ -58,6 +58,15 @@ the coverage change is intentional and verified, a maintainer may explicitly
 publish the reviewed run through the manual operator path, provided the
 remaining publication requirements (including the supersession check) pass.
 
+### Supreme Court replay evidence
+
+A Supreme Court replay requires both a raw capture and a candidate on the
+source run. A missing candidate stops replay before a new run is created.
+The copy must match the stored raw checksum. When replay corrects a reading
+with the same reference date and date kind, the new snapshot uses the
+corrected values in trends and finalized months. Earlier published snapshots
+remain unchanged.
+
 ### Replay committed but cache purge failed
 
 An operator replay response in any court tier may include the optional
@@ -78,6 +87,15 @@ purge following the route list built by
 metadata and counts match the committed publication afterward.
 
 ### Subscriber digests
+
+Confirmation links expire 168 hours after issue. Migration 004 uses the
+subscription creation time for existing tokens. A repeat request reuses an
+unexpired pending link without extending it. Expired pending and unsubscribed
+addresses receive a new token. Confirmed unsubscribe links remain valid.
+Missing mail configuration or a failed send returns HTTP 503. An invalid,
+expired or used confirmation returns HTTP 400 without claiming success.
+Digests use the snapshot publication date. RSS descriptions use each
+publication event's date, including rollbacks.
 
 When newsletter delivery is configured, each newly committed lower-court
 publication (manual operator API or scheduled sweep) attempts delivery using
