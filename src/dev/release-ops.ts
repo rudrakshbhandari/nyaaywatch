@@ -1,5 +1,5 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, parse, resolve } from "node:path";
 
 import type { PublishedSnapshotService, PublicationHistoryEntry, RunInspection } from "../services/published-snapshot-service.js";
 import { getStateProfileByCode } from "../geographies.js";
@@ -84,6 +84,18 @@ export async function buildPostpublishSummary(
   const targetProfile = getRequiredReleaseStateProfile(publication.snapshot.stateCode);
   const currentPublicRelease = await verifyPublicRelease(baseUrl, { stateSlug: targetProfile.stateSlug });
 
+  const actual = currentPublicRelease.snapshot;
+  const expected = publication.snapshot;
+  if (
+    actual.publishedFromRunId !== (expected.publishedFromRunId ?? null) ||
+    (actual.publishedFromRunId !== null && actual.publishedFromRunId !== publication.run.id) ||
+    actual.publishedAt !== expected.publishedAt ||
+    actual.referenceDateAt !== expected.referenceDateAt ||
+    actual.methodologyVersion !== expected.methodologyVersion
+  ) {
+    throw new Error(`Public snapshot does not match active publication ${publicationId}.`);
+  }
+
   const summaryBase = {
     checkedAt: new Date().toISOString(),
     baseUrl: currentPublicRelease.baseUrl,
@@ -91,8 +103,15 @@ export async function buildPostpublishSummary(
     currentPublicRelease,
     rollbackTarget: publicationHistory[1] ?? null,
   };
-  const evidencePath = await writeReleaseEvidenceFile(summaryBase, outputPath);
-  const evidenceJsonPath = await writeReleaseEvidenceJson(summaryBase, changeExtension(evidencePath, ".json"));
+  const evidencePath = resolve(outputPath ?? join("output", "release-evidence", `${publicationId}.md`));
+  const { dir, name, ext } = parse(evidencePath);
+  if (ext.toLowerCase() === ".json") {
+    throw new Error("Use a Markdown output path. The JSON file is generated alongside it.");
+  }
+  const evidenceJsonPath = join(dir, `${name}.json`);
+  await mkdir(dir, { recursive: true });
+  await writeFile(evidencePath, renderReleaseEvidence(summaryBase), "utf8");
+  await writeFile(evidenceJsonPath, `${JSON.stringify(summaryBase, null, 2)}\n`, "utf8");
 
   return {
     ...summaryBase,
@@ -147,28 +166,6 @@ function assertInspectableRun(runId: string, inspection: RunInspection | null): 
   if (!inspection.candidate) {
     throw new Error(`Run ${runId} does not have a stored snapshot candidate.`);
   }
-}
-
-async function writeReleaseEvidenceFile(
-  summary: Omit<PostpublishSummary, "evidencePath" | "evidenceJsonPath">,
-  outputPath?: string,
-): Promise<string> {
-  const resolvedPath = resolve(
-    outputPath ?? join(process.cwd(), "output", "release-evidence", `${summary.publication.publication.id}.md`),
-  );
-  await mkdir(dirname(resolvedPath), { recursive: true });
-  await writeFile(resolvedPath, renderReleaseEvidence(summary), "utf8");
-  return resolvedPath;
-}
-
-async function writeReleaseEvidenceJson(
-  summary: Omit<PostpublishSummary, "evidencePath" | "evidenceJsonPath">,
-  outputPath: string,
-): Promise<string> {
-  const resolvedPath = resolve(outputPath);
-  await mkdir(dirname(resolvedPath), { recursive: true });
-  await writeFile(resolvedPath, `${JSON.stringify(summary, null, 2)}\n`, "utf8");
-  return resolvedPath;
 }
 
 function renderReleaseEvidence(summary: Omit<PostpublishSummary, "evidencePath" | "evidenceJsonPath">) {
@@ -268,11 +265,6 @@ Use \`npm run release:record\` after each successful publish to keep this file a
 
 <!-- release-history:entries -->
 `;
-}
-
-function changeExtension(path: string, extension: string) {
-  const index = path.lastIndexOf(".");
-  return index >= 0 ? `${path.slice(0, index)}${extension}` : `${path}${extension}`;
 }
 
 function escapeRegExp(value: string) {

@@ -262,6 +262,22 @@ describe("verifyPublicRelease", () => {
     }
   });
 
+  it.each([
+    { status: 404, body: "missing", error: /received 404/ },
+    { status: 401, body: "unauthorized", error: /received 401/ },
+    { status: 200, body: "{", error: /JSON/ },
+  ])("does not retry permanent HTTP or parse errors ($status)", async ({ status, body, error }) => {
+    const request = vi.spyOn(global, "fetch").mockImplementation(async () =>
+      new Response(body, { status, headers: { "content-type": status === 200 ? "application/json" : "text/plain" } }),
+    );
+    try {
+      await expect(verifyPublicRelease("https://example.test")).rejects.toThrow(error);
+      expect(request.mock.calls.filter(([url]) => url === "https://example.test/health")).toHaveLength(1);
+    } finally {
+      request.mockRestore();
+    }
+  });
+
   it("retries transient public endpoint body read failures before failing the release check", async () => {
     const originalFetch = global.fetch;
     let trendsAttempts = 0;
