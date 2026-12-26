@@ -27,11 +27,7 @@ export function renderMoversPage(result: DistrictMoversResult, context: PublicPa
     .filter((m) => m.rankDelta > 0)
     .sort((a, b) => b.rankDelta - a.rankDelta)
     .slice(0, 10);
-  const topMover = biggestJumps[0] ?? fastestImproving[0];
-  const comparisonHref =
-    biggestJumps.length >= 2
-      ? context.routes.compare(biggestJumps[0].districtId, biggestJumps[1].districtId)
-      : context.routes.districts;
+  const [topMover, secondMover] = [...biggestJumps, ...fastestImproving];
   const moversCitation = `NyaayWatch. "Snapshot Movers for ${result.currentSnapshot.stateName}." ${currentDate} compared with ${previousDate}. ${result.currentSnapshot.sourceAttribution}. ${SITE_ORIGIN}${context.routes.movers}`;
   const topMoverCitation = topMover
     ? buildDistrictCitation(topMover.districtName, currentDate, result.currentSnapshot.sourceAttribution, `${SITE_ORIGIN}${context.routes.district(topMover.districtId)}`)
@@ -59,10 +55,12 @@ export function renderMoversPage(result: DistrictMoversResult, context: PublicPa
         },
         {
           eyebrow: "02",
-          title: "Compare two movers",
-          body: "Compare two districts by case count, wait, clearance pace, and rank change.",
-          href: comparisonHref,
-          cta: "Open comparison",
+          title: secondMover ? "Compare two movers" : "Browse districts",
+          body: secondMover
+            ? "Compare two districts by case count, wait, clearance pace, and rank change."
+            : "Check case counts, waiting times and clearance across districts.",
+          href: secondMover ? context.routes.compare(topMover.districtId, secondMover.districtId) : context.routes.districts,
+          cta: secondMover ? "Open comparison" : "Browse districts",
         },
         {
           eyebrow: "03",

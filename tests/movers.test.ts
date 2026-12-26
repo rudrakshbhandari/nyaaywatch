@@ -47,6 +47,7 @@ describe("district movers", () => {
       const movers = await service.listMovers();
       expect(movers).not.toBeNull();
       const page = renderMoversPage(movers!, context);
+      expect(page).toContain(context.routes.compare("mandi", "kangra").replaceAll("&", "&amp;"));
       expect(page).toContain("#5 → #1");
       expect(page).toContain("▲ 7 worse");
       expect(page).toContain("▼ 5 better");
@@ -60,6 +61,11 @@ describe("district movers", () => {
       expect(decreases).toContain("▼ 5 better");
       expect(decreases).not.toContain("▲ 5 worse");
       expect(decreases).toContain("CSV link for Kangra.");
+      expect(decreases).not.toContain("Open comparison");
+      const bothDown = renderMoversPage({
+        ...movers!, movers: movers!.movers.map((m) => ({ ...m, backlogDelta: -Math.abs(m.backlogDelta) })),
+      }, context);
+      expect(bothDown).toContain(context.routes.compare("mandi", "kangra").replaceAll("&", "&amp;"));
 
       const unchanged = renderMoversPage({
         ...movers!, movers: movers!.movers.filter((district) => district.backlogDelta === 0),
