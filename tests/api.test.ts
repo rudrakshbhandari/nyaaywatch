@@ -196,8 +196,8 @@ describe("HTTP routes", () => {
     expect(districtsPage.text).toContain("Snapshot movers");
     expect(districtsPage.text).toContain("Explore the district list.");
     expect(districtsPage.text).toContain("Kangra");
-    expect(districtsPage.text.indexOf("Haryana")).toBeLessThan(districtsPage.text.indexOf("Himachal Pradesh"));
-    expect(districtsPage.text.indexOf("Himachal Pradesh")).toBeLessThan(districtsPage.text.indexOf("Punjab"));
+    const switcher = districtsPage.text.match(/class="state-switcher"[\s\S]*?<\/(?:nav|details)>/)?.[0];
+    expect(switcher).toMatch(/>Haryana<.*>Himachal Pradesh<.*>Punjab</s);
 
     const districtPage = await request(app).get("/districts/kangra");
     expect(districtPage.status).toBe(200);

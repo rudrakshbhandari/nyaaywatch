@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { Readable } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
 
+const fromConnectionString = vi.fn();
 const azureBlob = {
   upload: vi.fn(),
   download: vi.fn(),
@@ -15,7 +16,8 @@ const azureContainer = {
 
 vi.mock("@azure/storage-blob", () => ({
   BlobServiceClient: class {
-    static fromConnectionString() {
+    static fromConnectionString(value: string) {
+      fromConnectionString(value);
       return { getContainerClient: () => azureContainer };
     }
     constructor() {}
@@ -55,6 +57,7 @@ describe("AzureBlobArtifactStore", () => {
       AZURE_STORAGE_CONNECTION_STRING: "UseDevelopmentStorage=true",
     }));
     expect(store).toBeInstanceOf(AzureBlobArtifactStore);
+    expect(fromConnectionString).toHaveBeenCalledWith("UseDevelopmentStorage=true");
   });
 
   it("preserves checksums across upload and download", async () => {

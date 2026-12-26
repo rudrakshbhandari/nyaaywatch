@@ -4,13 +4,10 @@ import request from "supertest";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { verifyPublicRelease } from "../src/dev/release-verification.js";
-import { getPublicStateProfileBySlug } from "../src/geographies.js";
 import { createTestApp, createTestContext, insertPublishedSnapshot, seedTestSnapshot } from "./helpers.js";
 import { buildTelanganaTestSnapshot } from "./telangana-test-snapshot.js";
 
-const describeTelanganaPublic = getPublicStateProfileBySlug("telangana") ? describe : describe.skip;
-
-describeTelanganaPublic("Telangana public rollout preflight", () => {
+describe("Telangana public rollout preflight", () => {
   const pools: Array<{ end: () => Promise<void> }> = [];
   const servers: Server[] = [];
 

@@ -1,4 +1,5 @@
-import { readFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -60,14 +61,19 @@ describe("runMigrations", () => {
     expect(release).toHaveBeenCalledTimes(1);
   });
 
-  it("falls back to source migrations when running from a compiled dist path", () => {
-    const compiledModuleUrl = pathToFileURL(join(repoRoot, "dist", "src", "db", "migrate.js"));
-    const resolvedDirectory = resolveMigrationsDirectory(compiledModuleUrl);
-
-    expect([
-      join(repoRoot, "dist", "src", "db", "migrations"),
-      sourceMigrationsDirectory,
-    ]).toContain(resolvedDirectory);
+  it("uses compiled migrations when available and falls back to source otherwise", async () => {
+    const root = await mkdtemp(join(tmpdir(), "nyaaywatch-migrations-"));
+    try {
+      const compiled = join(root, "dist", "src", "db");
+      const url = pathToFileURL(join(compiled, "migrate.js"));
+      const source = join(root, "src", "db", "migrations");
+      await mkdir(source, { recursive: true });
+      expect(resolveMigrationsDirectory(url)).toBe(source);
+      await mkdir(join(compiled, "migrations"), { recursive: true });
+      expect(resolveMigrationsDirectory(url)).toBe(join(compiled, "migrations"));
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
   });
 
   it("backfills scope identity for legacy rows when applying the scope migration", async () => {
