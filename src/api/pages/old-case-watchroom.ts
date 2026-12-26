@@ -26,14 +26,18 @@ interface RankedDistrictEntry {
   burden: OldCaseBurden;
 }
 
-export function renderOldCaseWatchroomPage(entries: OldCaseWatchroomEntry[]): string {
-  const rankedStates = entries
+export function rankOldCaseGeographies(entries: OldCaseWatchroomEntry[]) {
+  return entries
     .flatMap((entry) =>
       entry.snapshot.stats.oldCaseBurden.state === "ok"
         ? [{ entry, burden: entry.snapshot.stats.oldCaseBurden.value }]
         : [],
     )
     .sort((a, b) => b.burden.threePlusYearsShare - a.burden.threePlusYearsShare || b.burden.threePlusYearsCases - a.burden.threePlusYearsCases);
+}
+
+export function renderOldCaseWatchroomPage(entries: OldCaseWatchroomEntry[]): string {
+  const rankedStates = rankOldCaseGeographies(entries);
 
   const rankedDistricts = rankedStates
     .flatMap(({ entry }) =>
