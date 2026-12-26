@@ -254,6 +254,10 @@ function buildSummary(
     return `${district.districtName} has no pending cases in the latest data, and the source didn't report a pending-age distribution or recent filings-vs-clearances for this district.`;
   }
 
+  if (district.backlogCases === 0) {
+    return `${district.districtName} has no pending cases. Last month, ${district.filedLastMonthCases.toLocaleString("en-IN")} cases were filed and ${district.clearedLastMonthCases.toLocaleString("en-IN")} were cleared.`;
+  }
+
   if (sourceReportsNoMonthlyActivity(district)) {
     const sentence = `${district.districtName} has ${district.backlogCases.toLocaleString("en-IN")} cases waiting. NJDG reports 0 filed and 0 cleared cases for last month, so NyaayWatch marks clearance pace as N/A instead of treating it as a zero rate.`;
     return isFlagged ? `${sentence} It stays on the list of districts to watch in this snapshot.` : sentence;
@@ -465,14 +469,14 @@ function slugifyDistrict(name: string): string {
 function hasNoRecentDistrictActivity(district: {
   backlogCases: number;
   medianAgeDays: number;
-  disposalRate: number;
-  filingVsDisposalGap: number;
+  filedLastMonthCases: number;
+  clearedLastMonthCases: number;
 }) {
   return (
     district.backlogCases === 0 &&
     district.medianAgeDays === 0 &&
-    district.disposalRate === 0 &&
-    district.filingVsDisposalGap === 0
+    district.filedLastMonthCases === 0 &&
+    district.clearedLastMonthCases === 0
   );
 }
 
