@@ -2098,18 +2098,17 @@ function readOperatorRequestedProfile(request: Request) {
     request.body?.state,
   ];
 
+  let selected: NjdgStateProfile | undefined;
   for (const candidate of candidates) {
-    if (typeof candidate !== "string") {
-      continue;
+    if (candidate === undefined) continue;
+    const profile = typeof candidate === "string" && getStateProfileByCodeOrSlug(candidate);
+    if (!profile || (selected && selected.stateCode !== profile.stateCode)) {
+      throw Object.assign(new Error("Invalid or conflicting operator state"), { status: 400 });
     }
-
-    const profile = getStateProfileByCodeOrSlug(candidate);
-    if (profile) {
-      return profile;
-    }
+    selected = profile;
   }
 
-  return null;
+  return selected;
 }
 
 async function findRunInspectionAcrossServices(runId: string, services: PublicServiceMap) {
