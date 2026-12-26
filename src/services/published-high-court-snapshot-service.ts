@@ -444,7 +444,7 @@ export class PublishedHighCourtSnapshotService {
     const bundle = await this.artifactStore.downloadJson<HighCourtCaptureBundle>(rawArtifactKey, {
       expectedChecksumSha256: rawArtifactChecksumSha256,
     });
-    const extracted = extractHighCourtCaptureBundle(bundle);
+    const extracted = extractHighCourtCaptureBundle(bundle, this.profile.courtCode);
     if (extracted.institutedLastMonth === null || extracted.disposedLastMonth === null) {
       logInfo("high_court_monthly_metric_carried_forward", {
         courtCode: this.profile.courtCode,
