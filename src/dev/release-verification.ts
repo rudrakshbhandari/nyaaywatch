@@ -408,32 +408,27 @@ async function fetchTextResponse(url: string, expectedStatus = 200): Promise<{ b
 }
 
 async function fetchWithTransientRetry(url: string, expectedStatus: number): Promise<{ body: unknown; response: Response }> {
-  let lastError: unknown;
-
-  for (let attempt = 0; attempt <= FETCH_RETRY_DELAYS_MS.length; attempt += 1) {
+  for (let attempt = 0; ; attempt += 1) {
+    const delayMs = FETCH_RETRY_DELAYS_MS[attempt];
+    let response: Response | undefined;
     try {
-      const response = await fetch(url);
-      const shouldRetryStatus =
-        response.status !== expectedStatus &&
-        TRANSIENT_HTTP_STATUSES.has(response.status) &&
-        attempt < FETCH_RETRY_DELAYS_MS.length;
-      if (!shouldRetryStatus) {
+      response = await fetch(url);
+      if (response.status === expectedStatus || !TRANSIENT_HTTP_STATUSES.has(response.status) || delayMs === undefined) {
         const body = await readResponse(url, response, expectedStatus);
         return { body, response };
       }
-      lastError = new Error(`Transient HTTP ${response.status}`);
+      await response.body?.cancel();
     } catch (error) {
-      lastError = error;
+      if (error instanceof SyntaxError || (response && response.status !== expectedStatus)) {
+        throw error;
+      }
+      if (delayMs === undefined) {
+        const message = error instanceof Error ? error.message : String(error);
+        throw new Error(`Failed to fetch ${url} after transient retries: ${message}`);
+      }
     }
-
-    const delayMs = FETCH_RETRY_DELAYS_MS[attempt];
-    if (delayMs !== undefined) {
-      await sleep(delayMs);
-    }
+    await sleep(delayMs);
   }
-
-  const message = lastError instanceof Error ? lastError.message : String(lastError);
-  throw new Error(`Failed to fetch ${url} after transient retries: ${message}`);
 }
 
 function sleep(delayMs: number) {

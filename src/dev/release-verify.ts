@@ -9,13 +9,13 @@ export async function main(args = process.argv.slice(2), env: NodeJS.ProcessEnv 
   console.log(JSON.stringify(summary, null, 2));
 }
 
-function readBaseUrl(args: string[], env: NodeJS.ProcessEnv) {
+export function readBaseUrl(args: string[], env: NodeJS.ProcessEnv) {
   const value = readFlag(args, "--base-url");
   if (value) {
     return value;
   }
 
-  const positional = args.find((value) => !value.startsWith("--"));
+  const positional = args.find((value) => /^https?:\/\//i.test(value));
   if (positional) {
     return positional;
   }
