@@ -309,7 +309,7 @@ const INDIA_MAP_CSS = `<style>
 .india-choropleth__state { transition: fill 140ms ease, stroke 140ms ease, filter 140ms ease; }
 .india-choropleth__state-link { cursor: pointer; outline: none; }
 .india-choropleth__state-link:hover .india-choropleth__state--live,
-.india-choropleth__state-link:focus-visible .india-choropleth__state--live {
+.india-choropleth__state-link:focus-visible .india-choropleth__state {
   stroke: var(--ink);
   stroke-width: 1.4;
   filter: brightness(1.04) saturate(1.08);
