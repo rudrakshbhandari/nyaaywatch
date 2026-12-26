@@ -216,6 +216,8 @@ Open [http://127.0.0.1:3000](http://127.0.0.1:3000).
 
 The local stack starts PostgreSQL and Azurite Blob Storage. `dev:bootstrap` loads the development fixtures and creates a local published snapshot, so the public routes are useful immediately.
 
+Both `scripts/dev-up.sh` and `npm run docker:up` wait for the PostgreSQL and Azurite health checks inside Compose. No host PostgreSQL client is required.
+
 If ports `5432` or `10000` are already in use, set `POSTGRES_PORT` and `AZURITE_BLOB_PORT` in `.env`.
 
 Stop the local services without deleting the PostgreSQL or Azurite data volumes:
