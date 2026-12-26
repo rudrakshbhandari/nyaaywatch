@@ -114,6 +114,45 @@ describe("snapshot candidate normalization", () => {
     expect(candidate.trends.at(-1)?.snapshotDate).toBe("2026-06-20T00:00:00.000Z");
   });
 
+  const emptyMetrics = {
+    pendingCases: 0,
+    institutedLastMonth: 0,
+    disposedLastMonth: 0,
+    ageBuckets: { lessThanOneYear: 0, oneToThreeYears: 0, threeToFiveYears: 0, fiveToTenYears: 0, aboveTenYears: 0 },
+  };
+  const emptyState = {
+    capturedAt: "2026-04-18T00:00:00.000Z",
+    sourceSnapshotAt: null,
+    stateCode: "HP",
+    stateName: "Himachal Pradesh",
+    sourceName: "NJDG",
+    sourceAttribution: "NJDG district dashboard",
+    state: emptyMetrics,
+  };
+
+  it("rejects distinct district codes that collapse to one public district ID", () => {
+    expect(() => buildSnapshotCandidate({
+      ...emptyState,
+      expectedDistrictCount: 2,
+      districts: [
+        { ...emptyMetrics, districtCode: "1", districtName: "A & B" },
+        { ...emptyMetrics, districtCode: "2", districtName: "A and B" },
+      ],
+    }, [])).toThrow(/Duplicate district ID/);
+  });
+
+  it("reports clearances even when there were no filings or pending cases", () => {
+    const state = { ...emptyMetrics, disposedLastMonth: 3 };
+    const candidate = buildSnapshotCandidate({
+      ...emptyState,
+      state,
+      expectedDistrictCount: 1,
+      districts: [{ ...state, districtCode: "1", districtName: "Zero District" }],
+    }, []);
+    expect(candidate.districts[0]?.summary).toContain("0 cases were filed and 3 were cleared");
+    expect(candidate.districts[0]?.flagReason).toContain("positive filed-case count");
+  });
+
   it("does not fabricate age or pressure metrics for zero-volume snapshots", () => {
     const candidate = buildSnapshotCandidate(
       {
