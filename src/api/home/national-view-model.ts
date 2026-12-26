@@ -128,12 +128,14 @@ export function buildNationalHomeViewModel(input: {
         ? describePileChange(
             input.supremeCourtSnapshot.stats.institutedLastMonthTotalCases,
             input.supremeCourtSnapshot.stats.disposedLastMonthTotalCases,
+            "so far this month",
           ).display
         : null,
       monthlyGapNote: input.supremeCourtSnapshot
         ? describePileChange(
             input.supremeCourtSnapshot.stats.institutedLastMonthTotalCases,
             input.supremeCourtSnapshot.stats.disposedLastMonthTotalCases,
+            "so far this month",
           ).note
         : null,
     },
@@ -192,25 +194,25 @@ export function formatClearanceRateDisplay(disposedCases: number, institutedCase
   return calculateClearanceRate(disposedCases, institutedCases).toFixed(1);
 }
 
-export function describePileChange(institutedCases: number, disposedCases: number) {
+export function describePileChange(institutedCases: number, disposedCases: number, period = "last month") {
   const difference = calculateMonthlyGap(institutedCases, disposedCases);
   if (difference === 0) {
     return {
       display: "0",
-      note: "Filings and clearances matched last month.",
+      note: `Filings and clearances matched ${period}.`,
     };
   }
 
   if (difference > 0) {
     return {
       display: `+${difference.toLocaleString("en-IN")}`,
-      note: "More cases were filed than cleared last month.",
+      note: `More cases were filed than cleared ${period}.`,
     };
   }
 
   return {
     display: `−${Math.abs(difference).toLocaleString("en-IN")}`,
-    note: "More cases were cleared than filed last month.",
+    note: `More cases were cleared than filed ${period}.`,
   };
 }
 

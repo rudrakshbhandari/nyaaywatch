@@ -64,6 +64,18 @@ export function renderApiPage(context: PublicPageContext, scope: "national" | "s
     </section>
   `
       : "";
+  const sampleSnapshot = `{
+    "stateCode": "STATE_CODE",
+    "stateName": "Selected state or Union Territory",
+    "sourceSnapshotAt": "2025-03-15T00:00:00.000Z",
+    "referenceDateAt": "2025-03-15T00:00:00.000Z",
+    "referenceDateKind": "source_snapshot_at",
+    "publishedAt": "2025-03-20T11:42:00.000Z",
+    "methodologyVersion": "v1.3.0",
+    "qualityState": "complete",
+    "freshnessDays": 5,
+    "sourceAttribution": "NJDG \u2014 March 2025"
+  }`;
   const body = `
     ${renderSectionHead({
       eyebrow: "DEVELOPER ACCESS",
@@ -82,25 +94,14 @@ export function renderApiPage(context: PublicPageContext, scope: "national" | "s
           <code class="endpoint__path">${documentedRoutes.stats}</code>
           <p>${aggregateAdjectiveTitle} backlog, disposal pace, wait estimate, and count of districts to watch for the active publication.</p>
           <details class="code-sample-reveal">
-            <summary>Sample response</summary>
+            <summary>Sample response (selected fields)</summary>
             <pre class="code-sample">{
-  "snapshot": {
-    "stateCode": "STATE_CODE",
-    "stateName": "Selected state or Union Territory",
-    "sourceSnapshotAt": "2025-03-15T00:00:00.000Z",
-    "referenceDateAt": "2025-03-15T00:00:00.000Z",
-    "referenceDateKind": "source_snapshot_at",
-    "publishedAt": "2025-03-20T11:42:00.000Z",
-    "methodologyVersion": "v1.3.0",
-    "qualityState": "complete",
-    "freshnessDays": 5,
-    "sourceAttribution": "NJDG \u2014 March 2025"
-  },
+  "snapshot": ${sampleSnapshot},
   "stats": {
     "pendingCases": 94158,
     "filedLastMonthCases": 10420,
     "clearedLastMonthCases": 9820,
-    "disposalRate": 74.3,
+    "disposalRate": 94.2,
     "medianCaseAgeDays": 847,
     "flaggedDistricts": 9,
     "oldCaseBurden": {
@@ -133,11 +134,7 @@ export function renderApiPage(context: PublicPageContext, scope: "national" | "s
         "topTenDistrictsShare": 81.4
       }
     }
-  },
-  "trends": [
-    { "snapshotDate": "2025-01-15T00:00:00.000Z", "pendingCases": 91240, "filedLastMonthCases": 10120, "clearedLastMonthCases": 9460, "disposalRate": 71.8 },
-    { "snapshotDate": "2025-02-15T00:00:00.000Z", "pendingCases": 94158, "filedLastMonthCases": 10420, "clearedLastMonthCases": 9820, "disposalRate": 74.3 }
-  ]
+  }
 }</pre>
           </details>
         </article>
@@ -146,8 +143,9 @@ export function renderApiPage(context: PublicPageContext, scope: "national" | "s
           <code class="endpoint__path">${documentedRoutes.districts}</code>
           <p>District-level rows with rankings, queue size, disposal pace, wait estimate, and flag explanations.</p>
           <details class="code-sample-reveal">
-            <summary>Sample response</summary>
+            <summary>Sample response (selected fields)</summary>
             <pre class="code-sample">{
+  "snapshot": ${sampleSnapshot},
   "districts": [
     {
       "districtId": "district-id",
@@ -156,9 +154,9 @@ export function renderApiPage(context: PublicPageContext, scope: "national" | "s
       "backlogCases": 12453,
       "filedLastMonthCases": 1520,
       "clearedLastMonthCases": 1360,
-      "disposalRate": 68.2,
+      "disposalRate": 89.5,
       "medianAgeDays": 912,
-      "filingVsDisposalGap": 8.4,
+      "filingVsDisposalGap": 10.5,
       "oldCaseBurden": {
         "fivePlusYearsCases": 3210,
         "fivePlusYearsShare": 25.8
@@ -179,9 +177,9 @@ export function renderApiPage(context: PublicPageContext, scope: "national" | "s
       "backlogCases": 10421,
       "filedLastMonthCases": 1210,
       "clearedLastMonthCases": 1240,
-      "disposalRate": 71.5,
+      "disposalRate": 102.5,
       "medianAgeDays": 874,
-      "filingVsDisposalGap": 5.9,
+      "filingVsDisposalGap": -2.5,
       "oldCaseBurden": {
         "fivePlusYearsCases": 2240,
         "fivePlusYearsShare": 21.5
@@ -204,11 +202,12 @@ export function renderApiPage(context: PublicPageContext, scope: "national" | "s
           <code class="endpoint__path">${documentedRoutes.trends}</code>
           <p>Trend points from published snapshots for the ${aggregateAdjective} data.</p>
           <details class="code-sample-reveal">
-            <summary>Sample response</summary>
+            <summary>Sample response (selected fields)</summary>
             <pre class="code-sample">{
+  "snapshot": ${sampleSnapshot},
   "trends": [
-    { "snapshotDate": "2025-01-15T00:00:00.000Z", "pendingCases": 91240, "filedLastMonthCases": 10120, "clearedLastMonthCases": 9460, "disposalRate": 71.8 },
-    { "snapshotDate": "2025-03-15T00:00:00.000Z", "pendingCases": 94158, "filedLastMonthCases": 10420, "clearedLastMonthCases": 9820, "disposalRate": 74.3 }
+    { "snapshotDate": "2025-01-15T00:00:00.000Z", "pendingCases": 91240, "filedLastMonthCases": 10120, "clearedLastMonthCases": 9460, "disposalRate": 93.5 },
+    { "snapshotDate": "2025-03-15T00:00:00.000Z", "pendingCases": 94158, "filedLastMonthCases": 10420, "clearedLastMonthCases": 9820, "disposalRate": 94.2 }
   ]
 }</pre>
           </details>
@@ -226,7 +225,7 @@ export function renderApiPage(context: PublicPageContext, scope: "national" | "s
           </div>
           <p>Evidence packs include metrics, data and source dates, method version, CSV and API links, citation text, and caveats.</p>
           <details class="code-sample-reveal">
-            <summary>Sample response</summary>
+            <summary>Sample response (selected fields)</summary>
             <pre class="code-sample">{
   "packType": "district_evidence_pack",
   "version": "lower-court-evidence-pack.v1",
@@ -245,7 +244,7 @@ export function renderApiPage(context: PublicPageContext, scope: "national" | "s
   },
   "metrics": {
     "backlogCases": 12453,
-    "clearedPer100Filed": 68.2,
+    "clearedPer100Filed": 89.5,
     "typicalWaitMonths": 30
   },
   "safety": {

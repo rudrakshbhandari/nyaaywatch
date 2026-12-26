@@ -3,6 +3,20 @@ import { renderSectionHead } from "../design/ui.js";
 import type { PublicHighCourtPageContext } from "../public-high-court.js";
 
 export function renderHighCourtApiPage(context: PublicHighCourtPageContext): string {
+  const sampleSnapshot = `{
+    "courtTier": "high_court",
+    "courtCode": "HPHC",
+    "courtSlug": "himachal",
+    "courtName": "High Court of Himachal Pradesh",
+    "coveredGeographies": [
+      { "geographyCode": "HP", "geographyName": "Himachal Pradesh", "geographyType": "state" }
+    ],
+    "referenceDateAt": "2025-03-15T00:00:00.000Z",
+    "referenceDateKind": "source_snapshot_at",
+    "publishedAt": "2025-03-21T09:10:00.000Z",
+    "methodologyVersion": "v1.3.0",
+    "qualityState": "complete"
+  }`;
   const body = `
     ${renderSectionHead({
       eyebrow: "HIGH COURT API",
@@ -21,22 +35,9 @@ export function renderHighCourtApiPage(context: PublicHighCourtPageContext): str
           <code class="endpoint__path">${context.routes.statsApi}</code>
           <p>Court details, <code>coveredGeographies[]</code>, pending cases, and monthly cases filed and cleared.</p>
           <details class="code-sample-reveal">
-            <summary>Sample response</summary>
+            <summary>Sample response (selected fields)</summary>
             <pre class="code-sample">{
-  "snapshot": {
-    "courtTier": "high_court",
-    "courtCode": "HPHC",
-    "courtSlug": "himachal",
-    "courtName": "High Court of Himachal Pradesh",
-    "coveredGeographies": [
-      { "geographyCode": "HP", "geographyName": "Himachal Pradesh", "geographyType": "state" }
-    ],
-    "referenceDateAt": "2025-03-15T00:00:00.000Z",
-    "referenceDateKind": "source_snapshot_at",
-    "publishedAt": "2025-03-21T09:10:00.000Z",
-    "methodologyVersion": "v1.3.0",
-    "qualityState": "complete"
-  },
+  "snapshot": ${sampleSnapshot},
   "stats": {
     "pendingCivilCases": 48930,
     "pendingCriminalCases": 27240,
@@ -47,18 +48,7 @@ export function renderHighCourtApiPage(context: PublicHighCourtPageContext): str
     "disposedLastMonthCivilCases": 830,
     "disposedLastMonthCriminalCases": 820,
     "disposedLastMonthTotalCases": 1650
-  },
-  "ageBuckets": {
-    "lessThanOneYear": 12400,
-    "oneToThreeYears": 18600,
-    "threeToFiveYears": 14200,
-    "fiveToTenYears": 19800,
-    "aboveTenYears": 11170
-  },
-  "trends": [
-    { "referenceDateAt": "2025-01-15T00:00:00.000Z", "referenceDateKind": "source_snapshot_at", "pendingTotalCases": 74310, "institutedLastMonthTotalCases": 1760, "disposedLastMonthTotalCases": 1690 },
-    { "referenceDateAt": "2025-02-15T00:00:00.000Z", "referenceDateKind": "source_snapshot_at", "pendingTotalCases": 76170, "institutedLastMonthTotalCases": 1820, "disposedLastMonthTotalCases": 1650 }
-  ]
+  }
 }</pre>
           </details>
         </article>
@@ -67,8 +57,9 @@ export function renderHighCourtApiPage(context: PublicHighCourtPageContext): str
           <code class="endpoint__path">${context.routes.trendsApi}</code>
           <p>Court-wide trends for pending cases and cases filed or cleared last month. Trends are not split by geography.</p>
           <details class="code-sample-reveal">
-            <summary>Sample response</summary>
+            <summary>Sample response (selected fields)</summary>
             <pre class="code-sample">{
+  "snapshot": ${sampleSnapshot},
   "trends": [
     {
       "referenceDateAt": "2025-01-15T00:00:00.000Z",

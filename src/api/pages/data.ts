@@ -119,6 +119,7 @@ export function renderDataPage(snapshot: PublishedSnapshot, context: PublicPageC
     ticker: `${escapeHtml(snapshot.snapshot.stateName.toUpperCase())} · UPDATED ${escapeHtml(formatDate(snapshot.snapshot.referenceDateAt))}`,
     pageCss: DATA_PAGE_CSS,
     footer: {
+      publishedAt: snapshot.snapshot.publishedAt,
       sourceDateLabel: formatDate(snapshot.snapshot.referenceDateAt),
       methodologyVersion: snapshot.snapshot.methodologyVersion,
       sourceAttribution: snapshot.snapshot.sourceAttribution,
