@@ -171,6 +171,7 @@ export function renderMethodologyPage(
     ticker,
     pageCss: METHODOLOGY_PAGE_CSS,
     footer: {
+      publishedAt: snapshot?.publishedAt,
       sourceDateLabel: snapshot ? formatDate(snapshot.referenceDateAt) : null,
       methodologyVersion: snapshot?.methodologyVersion ?? null,
       sourceAttribution: snapshot?.sourceAttribution ?? null,

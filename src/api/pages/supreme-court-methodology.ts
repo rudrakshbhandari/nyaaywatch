@@ -26,7 +26,7 @@ export function renderSupremeCourtMethodologyPage(
       <div class="card-grid card-grid--2">
         <article class="card">
           <h3>What this page covers</h3>
-          <p>Supreme Court aggregate figures: pending cases, registered and unregistered totals, cases filed and cleared last month, current-year totals, and published trend points.</p>
+          <p>Supreme Court aggregate figures: pending cases, registered and unregistered totals, cases filed and cleared so far this month, current-year totals, and published trend points.</p>
           <p>It is a Supreme Court module inside NyaayWatch, not a national all-courts summary alias and not a case-search surface.</p>
         </article>
         <article class="card">
@@ -131,6 +131,7 @@ export function renderSupremeCourtMethodologyPage(
     ticker: snapshot ? `SUPREME COURT · ${snapshot.methodologyVersion}` : "SUPREME COURT · METHOD",
     pageCss: SUPREME_COURT_METHODOLOGY_CSS,
     footer: {
+      publishedAt: snapshot?.publishedAt,
       sourceDateLabel: snapshot ? describeReferenceDate(snapshot) : null,
       methodologyVersion: snapshot?.methodologyVersion ?? null,
       sourceAttribution: snapshot?.sourceAttribution ?? null,
@@ -164,7 +165,7 @@ function renderHistoryTable(history: SupremeCourtPublicationHistoryEntry[]) {
             <th>Quality</th>
             <th>Action</th>
             <th>Pending</th>
-            <th>Disposed last month</th>
+            <th>Cleared so far this month</th>
           </tr>
         </thead>
         <tbody>${rows}</tbody>

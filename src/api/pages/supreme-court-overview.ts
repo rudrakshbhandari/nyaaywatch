@@ -3,7 +3,7 @@ import type { SupremeCourtProfile } from "../../supreme-court.js";
 import { renderPageShell } from "../design/shell.js";
 import { renderBadge, renderSectionHead, renderStatTile } from "../design/ui.js";
 import type { PublicSupremeCourtPageContext } from "../public-supreme-court.js";
-import { describeClearanceTrend, describePileTrend } from "../home/national-view-model.js";
+import { describeClearanceTrend, describePileChange, describePileTrend } from "../home/national-view-model.js";
 import { formatDate } from "../home/view-model.js";
 import {
   calculateBacklogMovementShare,
@@ -29,6 +29,7 @@ export function renderSupremeCourtOverviewPage(
   const pileChange = describePileChange(
     snapshot.stats.institutedLastMonthTotalCases,
     snapshot.stats.disposedLastMonthTotalCases,
+    "so far this month",
   );
   const backlogMovement = calculateBacklogMovementShare(
     snapshot.stats.pendingTotalCases,
@@ -65,14 +66,14 @@ export function renderSupremeCourtOverviewPage(
         ${renderStatTile({
           label: "Cleared / 100 filed",
           value: clearanceRateDisplay,
-          note: "How quickly the Supreme Court cleared cases last month.",
+          note: "Cases cleared for every 100 filed so far this month.",
           trendSignal: describeClearanceTrend(
             snapshot.stats.disposedLastMonthTotalCases,
             snapshot.stats.institutedLastMonthTotalCases,
           ),
         })}
         ${renderStatTile({
-          label: "Last-month backlog change",
+          label: "Backlog change this month",
           value: pileChange.display,
           note: pileChange.note,
           trendSignal: describePileTrend(
@@ -135,19 +136,19 @@ export function renderSupremeCourtOverviewPage(
         ${renderStatTile({
           label: "Backlog movement",
           value: `${backlogMovement > 0 ? "+" : ""}${backlogMovement.toFixed(1)}%`,
-          note: describeBacklogMovement(backlogMovement, "in the current publication"),
+          note: describeBacklogMovement(backlogMovement, "so far this month"),
           methodologyHref: `${context.routes.methodology}#metric-backlog-movement`,
         })}
         ${renderStatTile({
           label: "Break-even clearances",
           value: breakEvenClearances.toLocaleString("en-IN"),
-          note: describeBreakEven(breakEvenClearances, "in the current publication"),
+          note: describeBreakEven(breakEvenClearances, "so far this month"),
           methodologyHref: `${context.routes.methodology}#metric-break-even-clearances`,
         })}
         ${renderStatTile({
           label: "10% reduction scenario",
           value: catchUpClearances.toLocaleString("en-IN"),
-          note: describeCatchUp(catchUpClearances),
+          note: describeCatchUp(catchUpClearances, "this month so far"),
           tone: "flag",
           methodologyHref: `${context.routes.methodology}#metric-catch-up-burden`,
         })}
@@ -189,19 +190,19 @@ export function renderSupremeCourtOverviewPage(
       ${renderSectionHead({
         headline: "Monthly and year-to-date filings and clearances",
         lede:
-          "Supreme Court NJDG reports totals for last month and the current year.",
+          "The Supreme Court totals cover the month and year up to the date shown.",
       })}
       <div class="card-grid card-grid--2">
         <article class="card">
-          <h3>Last month</h3>
-          <p><strong>Instituted:</strong> ${snapshot.stats.institutedLastMonthTotalCases.toLocaleString("en-IN")}</p>
-          <p><strong>Disposed:</strong> ${snapshot.stats.disposedLastMonthTotalCases.toLocaleString("en-IN")}</p>
+          <h3>This month so far</h3>
+          <p><strong>Filed:</strong> ${snapshot.stats.institutedLastMonthTotalCases.toLocaleString("en-IN")}</p>
+          <p><strong>Cleared:</strong> ${snapshot.stats.disposedLastMonthTotalCases.toLocaleString("en-IN")}</p>
           <p>These totals come directly from the published aggregate source, not from reconstructed case records.</p>
         </article>
         <article class="card">
           <h3>Current year</h3>
-          <p><strong>Instituted:</strong> ${snapshot.stats.institutedCurrentYearTotalCases.toLocaleString("en-IN")}</p>
-          <p><strong>Disposed:</strong> ${snapshot.stats.disposedCurrentYearTotalCases.toLocaleString("en-IN")}</p>
+          <p><strong>Filed:</strong> ${snapshot.stats.institutedCurrentYearTotalCases.toLocaleString("en-IN")}</p>
+          <p><strong>Cleared:</strong> ${snapshot.stats.disposedCurrentYearTotalCases.toLocaleString("en-IN")}</p>
           <p>These are year-to-date totals, not case-level counts.</p>
         </article>
       </div>
@@ -248,6 +249,7 @@ export function renderSupremeCourtOverviewPage(
     ticker: `SUPREME COURT · ${referenceLabel.toUpperCase()} · ${snapshot.snapshot.methodologyVersion}`,
     pageCss: SUPREME_COURT_OVERVIEW_CSS + INVESTIGATION_WORKFLOW_CSS,
     footer: {
+      publishedAt: snapshot.snapshot.publishedAt,
       sourceDateLabel: referenceLabel,
       methodologyVersion: snapshot.snapshot.methodologyVersion,
       sourceAttribution: snapshot.snapshot.sourceAttribution,
@@ -261,28 +263,6 @@ function formatClearanceRateDisplay(disposedCases: number, institutedCases: numb
   }
 
   return ((disposedCases / institutedCases) * 100).toFixed(1);
-}
-
-function describePileChange(institutedCases: number, disposedCases: number) {
-  const difference = institutedCases - disposedCases;
-  if (difference === 0) {
-    return {
-      display: "0",
-      note: "Filings and clearances matched last month.",
-    };
-  }
-
-  if (difference > 0) {
-    return {
-      display: `+${difference.toLocaleString("en-IN")}`,
-      note: "More cases were filed than cleared last month.",
-    };
-  }
-
-  return {
-    display: `−${Math.abs(difference).toLocaleString("en-IN")}`,
-    note: "More cases were cleared than filed last month.",
-  };
 }
 
 function describeReferenceDate(snapshot: SupremeCourtPublishedSnapshot["snapshot"]) {

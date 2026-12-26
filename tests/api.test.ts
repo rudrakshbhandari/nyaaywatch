@@ -1149,7 +1149,9 @@ describe("HTTP routes", () => {
     expect(overview.text).toContain("Where is pressure building at the Supreme Court?");
     expect(overview.text).toContain("The official page has no source date, so NyaayWatch shows when it was captured.");
     expect(overview.text).toContain("Cleared / 100 filed");
-    expect(overview.text).toContain("Last-month backlog change");
+    expect(overview.text).toContain("Backlog change this month");
+    expect(overview.text).toContain("This month so far");
+    expect(overview.text).not.toMatch(/last[ -]month/i);
     expect(overview.text).toContain("Explore other court tiers");
 
     const data = await request(app).get("/supreme-court/data");

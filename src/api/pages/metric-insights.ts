@@ -207,9 +207,9 @@ export function calculateCatchUpClearancesPerMonth(
   return Math.max(0, monthlyReductionTarget + filedCases - clearedCases);
 }
 
-export function describeCatchUp(clearancesPerMonth: number): string {
+export function describeCatchUp(clearancesPerMonth: number, period = "last month"): string {
   if (clearancesPerMonth <= 0) {
-    return "At last month's pace, the 10% reduction scenario did not require extra clearances.";
+    return `At the pace recorded ${period}, the 10% reduction scenario needed no extra clearances.`;
   }
   return `A 10% backlog cut in a year would need about ${clearancesPerMonth.toLocaleString("en-IN")} extra clearances per month.`;
 }
