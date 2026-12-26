@@ -1,5 +1,5 @@
 import { NjdgCaptureBundleSchema, type NjdgCaptureBundle } from "../domain/njdg-capture-schema.js";
-import { freshnessDays, STALE_SNAPSHOT_THRESHOLD_DAYS } from "../lib/time.js";
+import { freshnessDays, parseNjdgDate, STALE_SNAPSHOT_THRESHOLD_DAYS } from "../lib/time.js";
 
 export interface AgeBucketTotals {
   lessThanOneYear: number;
@@ -66,12 +66,7 @@ export function extractSourceSnapshotAt(html: string, capturedAt?: string): stri
   if (!rawDate) {
     throw new Error("Could not extract source snapshot date from NJDG HTML.");
   }
-  const [, day, month, year] = /(\d{2})-(\d{2})-(\d{4})/.exec(rawDate) ?? [];
-  if (!day || !month || !year) {
-    throw new Error("Could not parse NJDG source snapshot date.");
-  }
-
-  const sourceSnapshotAt = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day))).toISOString();
+  const sourceSnapshotAt = parseNjdgDate(rawDate);
   if (
     capturedAt &&
     freshnessDays(sourceSnapshotAt, new Date(capturedAt)) > STALE_SNAPSHOT_THRESHOLD_DAYS

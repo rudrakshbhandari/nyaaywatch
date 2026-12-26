@@ -88,7 +88,7 @@ export type StateOgCardData = {
   headline: string;
   pendingLakh: string;
   typicalWaitMonths: number;
-  clearanceRate: number;
+  clearanceRate: number | null;
   flaggedCount: number;
   sourceDateLabel: string;
 };
@@ -101,7 +101,7 @@ export type DistrictOgCardData = {
   summary: string;
   backlogCases: number;
   typicalWaitMonths: number;
-  clearanceRate: number;
+  clearanceRate: number | null;
   sourceDateLabel: string;
 };
 
@@ -121,10 +121,11 @@ export type NationalOgCardData = {
 };
 
 export type HighCourtOgCardData = {
+  courtTier: "HIGH COURT" | "SUPREME COURT";
   courtName: string;
   headline: string;
   pendingLakh: string;
-  clearanceRate: number;
+  clearanceRate: number | null;
   sourceDateLabel: string;
 };
 
@@ -234,7 +235,7 @@ export async function renderStateOgCard(data: StateOgCardData, cacheKey: string)
           children: [
             numberCell(pendingNum, pendingUnit, "PENDING CASES"),
             numberCell(`~${data.typicalWaitMonths}`, "mo", "TYPICAL WAIT"),
-            numberCell(data.clearanceRate.toFixed(0), "/ 100", "CLEARED PER 100"),
+            numberCell(data.clearanceRate?.toFixed(0) ?? "N/A", data.clearanceRate === null ? "" : "/ 100", "CLEARED PER 100"),
             numberCell(data.flaggedCount.toLocaleString("en-IN"), "", "DISTRICTS FLAGGED"),
           ],
         },
@@ -311,7 +312,7 @@ export async function renderDistrictOgCard(data: DistrictOgCardData, cacheKey: s
           children: [
             numberCell(data.backlogCases.toLocaleString("en-IN"), "", "BACKLOG"),
             numberCell(`~${data.typicalWaitMonths}`, "mo", "TYPICAL WAIT"),
-            numberCell(data.clearanceRate.toFixed(0), "/ 100", "CLEARED PER 100"),
+            numberCell(data.clearanceRate?.toFixed(0) ?? "N/A", data.clearanceRate === null ? "" : "/ 100", "CLEARED PER 100"),
           ],
         },
       },
@@ -421,7 +422,7 @@ export async function renderHighCourtOgCard(data: HighCourtOgCardData, cacheKey:
           letterSpacing: "0.18em",
           marginBottom: 16,
         },
-        "HIGH COURT",
+        data.courtTier,
       ),
 
       text(
@@ -449,7 +450,7 @@ export async function renderHighCourtOgCard(data: HighCourtOgCardData, cacheKey:
           },
           children: [
             numberCell(pendingNum, pendingUnit, "PENDING CASES"),
-            numberCell(data.clearanceRate.toFixed(0), "/ 100", "CLEARED PER 100"),
+            numberCell(data.clearanceRate?.toFixed(0) ?? "N/A", data.clearanceRate === null ? "" : "/ 100", "CLEARED PER 100"),
           ],
         },
       },
@@ -545,7 +546,7 @@ export async function renderSquareDistrictCard(data: DistrictOgCardData, cacheKe
           children: [
             squareNumberCell(data.backlogCases.toLocaleString("en-IN"), "", "BACKLOG"),
             squareNumberCell(`~${data.typicalWaitMonths}`, "mo", "TYPICAL WAIT"),
-            squareNumberCell(data.clearanceRate.toFixed(0), "/ 100", "CLEARED PER 100"),
+            squareNumberCell(data.clearanceRate?.toFixed(0) ?? "N/A", data.clearanceRate === null ? "" : "/ 100", "CLEARED PER 100"),
           ],
         },
       },

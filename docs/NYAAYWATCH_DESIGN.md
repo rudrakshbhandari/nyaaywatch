@@ -6,6 +6,8 @@ Source of truth for product-specific route hierarchy, trust-surface rationale, a
 
 NyaayWatch makes Indian court-system data transparent and usable so the public can hold the judiciary accountable across India's Supreme Court, High Courts, and district/subordinate courts through reviewed, versioned snapshots.
 
+The district workspace and state evidence comparison select the slowest clearance only among districts with positive filings. A prior reading without filings cannot support a clearance change. The five-year share tile describes the district with the biggest backlog.
+
 ## Problem Statement
 
 Build a public judicial observability layer for India that keeps each court tier methodologically honest. The current product covers the Supreme Court, all 25 High Courts, and all 36 lower-court state and Union Territory geographies, while avoiding fake cross-tier comparability or unsupported live-data claims.
@@ -17,6 +19,14 @@ The public alpha should let an ordinary citizen, reporter, or civic group answer
 - How old are pending cases?
 - Is filing outpacing disposal?
 - Which districts or courts show pressure signals in the latest published snapshot?
+
+### District movers
+
+Movers compares the active lower-court reading with the closest strictly
+earlier reference date. A rollback restores the comparison for that reading,
+while the archive retains later publications. Repeated publications at one
+reference date do not count as separate readings. Districts with unchanged
+pending counts appear in neither the increases nor the decreases list.
 
 ## Release Posture
 
@@ -118,6 +128,10 @@ Azure is the production provider. Production deployment and scheduled jobs are
 managed by `.github/workflows/azure-production.yml` and
 `infra/azure/production/`.
 
+## Lower-court pressure map
+
+The four existing weights apply only where reported filings are positive. Unranked geographies retain links and still contribute to the combined backlog, but do not affect the ranking or normalisation ranges. The five colour bands interpolate rank, assigning tied scores their middle rank. A single score uses the middle band.
+
 ## MVP Public Experience
 
 Canonical homepage hero:
@@ -199,6 +213,8 @@ Homepage
 The alpha information architecture should separate overview from browsing so the product can scale beyond one state without turning the homepage into a dense control panel.
 
 - `/` is the national front page for the latest published tier snapshots, toplines, pressure signals, and trust context
+- When Supreme Court data is unavailable, the combined lower-court figure has no single-state trend. Its component readings can have different dates.
+- State and Union Territory introductions use the reported monthly counts. The district count for long waits includes only districts with pending cases and a median age of at least 365 days. Headline numbers remain visible without scripts and with reduced motion.
 - `/districts` is the legacy unscoped district-browsing workspace for ranking, scanning, filtering, and opening district permalinks
 - `/districts/:id` is the durable evidence page for a specific district in the legacy unscoped lower-court geography
 - `/states/:stateSlug` is the explicit state/Union Territory-scoped overview page for supported lower-court geographies

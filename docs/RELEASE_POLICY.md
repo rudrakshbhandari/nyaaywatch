@@ -161,6 +161,17 @@ For the next 15 minutes:
 - run `npm run release:record -- --publication-id=<publication-id> --base-url=https://nyaaywatch.in --reviewer="<name>"` so `docs/internal/RELEASE_HISTORY.md` stays current
 - run the same release-record command with `--state-slug=<state-slug>` for any approved state-scoped rollout
 
+Release verification accepts a positional HTTP(S) URL, `--base-url`, or
+`BASE_URL`. Spaced target flags such as `--state-slug punjab` work with each
+form. Permanent HTTP errors and invalid JSON fail immediately. Transient
+HTTP and network failures still retry.
+
+Postpublish and release recording require the public run metadata, publication
+time, reference date and methodology to match the active database snapshot
+before writing evidence. If these differ, check the selected scope and cache
+before rerunning. Use a Markdown path for `--output`. The sibling JSON file
+uses the same basename, and a `.json` output path is rejected.
+
 ### Weekly review
 
 At least once each week, even without a publish:

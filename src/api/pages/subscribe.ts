@@ -50,7 +50,7 @@ export function renderSubscribeConfirmPending(email: string, context: PublicPage
       <h1 class="page-hero__hed">Confirmation sent.</h1>
       <p class="page-hero__lede">We sent a confirmation link to <strong>${escapeHtml(email)}</strong>. Open it and confirm to activate your subscription.</p>
     </section>
-    <p style="margin-bottom:80px;color:var(--ink-soft)">Didn't receive it? Check your spam folder. The link expires after 7 days.</p>
+    <p style="margin-bottom:80px;color:var(--ink-soft)">Didn't receive it? Check your spam folder. Each link is valid for 7 days from the time it was issued.</p>
   `;
 
   return renderPageShell({
@@ -109,6 +109,21 @@ export function renderSubscribeConfirmed(context: PublicPageContext): string {
     navLinks: context.navLinks,
     stateLinks: context.stateLinks,
     ticker: "",
+    footer: { sourceDateLabel: "", methodologyVersion: "", sourceAttribution: "" },
+  });
+}
+
+export function renderSubscribeInvalidLink(context: PublicPageContext): string {
+  return renderPageShell({
+    title: "Confirmation link unavailable — NyaayWatch",
+    body: `
+      <section class="page-hero">
+        <h1 class="page-hero__hed">This link is invalid, expired or already used.</h1>
+        <p class="page-hero__lede"><a href="/#lower-court-pages">Choose your state or Union Territory</a> to request a new link.</p>
+      </section>
+    `,
+    navLinks: context.navLinks,
+    stateLinks: context.stateLinks,
     footer: { sourceDateLabel: "", methodologyVersion: "", sourceAttribution: "" },
   });
 }
