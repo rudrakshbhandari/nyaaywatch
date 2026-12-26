@@ -51,7 +51,7 @@ ${items.join("\n")}
 
 function buildItemDescription(entry: PublicationHistoryEntry): string {
   const lines: string[] = [
-    `<strong>${entry.snapshot.stateName}</strong> — snapshot published ${entry.snapshot.referenceDateAt.slice(0, 10)}`,
+    `<strong>${entry.snapshot.stateName}</strong> — snapshot published ${entry.publication.createdAt.slice(0, 10)}`,
     `<br>Methodology: ${entry.snapshot.methodologyVersion}`,
     `<br>Source: ${entry.snapshot.sourceAttribution}`,
   ];
