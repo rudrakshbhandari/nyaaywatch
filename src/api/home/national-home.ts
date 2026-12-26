@@ -105,7 +105,6 @@ export function renderNationalHome(input: {
   // progress are deliberately absent — they are not yet comparable.
   const scTrends = input.supremeCourtSnapshot?.trends ?? [];
   const scFinalized = input.supremeCourtSnapshot?.monthlyFinalized ?? [];
-  const lcTrends = input.lowerCourtSnapshot.trends;
   const scPendingSeries = buildPendingTrendSeries(scTrends);
   const scClearanceSeries = scFinalized.map((entry) =>
     entry.institutedTotalCases > 0
@@ -114,7 +113,6 @@ export function renderNationalHome(input: {
   );
   const scDisposedSeries = scFinalized.map((entry) => entry.disposedTotalCases);
   const scGapSeries = scFinalized.map((entry) => entry.institutedTotalCases - entry.disposedTotalCases);
-  const lcPendingSeries = lcTrends.map((point) => point.pendingCases);
 
   // The three flow tiles ("Cleared / 100 filed", "Disposed", "Backlog change")
   // all describe month-to-date accumulators read from the current snapshot.
@@ -206,14 +204,14 @@ export function renderNationalHome(input: {
                 deltaDirectionHint: "up-is-good",
               })}
               ${renderStatTile({
-                label: "Disposed this month",
+                label: "Cleared this month",
                 value: model.supremeCourt.disposedLastMonthDisplay ?? "—",
                 note: "Cases the Supreme Court has cleared this month.",
                 infoDetail: scFlowInfoBody
-                  ? { term: "Disposed this month", body: scFlowInfoBody }
+                  ? { term: "Cleared this month", body: scFlowInfoBody }
                   : undefined,
                 series: scDisposedSeries,
-                seriesLabel: "Disposed across finalized months",
+                seriesLabel: "Cases cleared across finalized months",
                 deltaDirectionHint: "up-is-good",
               })}
               ${renderStatTile({
@@ -233,10 +231,7 @@ export function renderNationalHome(input: {
               ${renderStatTile({
                 label: "Lower-court pending",
                 value: model.lowerCourts.pendingDisplay,
-                note: "Most of the public case volume on the site still sits in the lower courts.",
-                series: lcPendingSeries,
-                seriesLabel: "Lower-court pending over recent months",
-                deltaDirectionHint: "up-is-bad",
+                note: "Pending cases across the states and Union Territories shown here. Reading dates can differ.",
               })}
               ${renderStatTile({
                 label: "Public lower-court geographies",
@@ -330,7 +325,7 @@ export function renderNationalHome(input: {
       <div class="national-section__actions">
         <a class="btn btn--primary" href="#lower-court-pages">Browse lower-court pages</a>
         <a class="btn btn--ghost" href="/watch">Open watchrooms</a>
-        <a class="btn btn--ghost" href="${model.lowerCourts.topStateHref}">Open top geography</a>
+        ${model.lowerCourts.topStateHref ? `<a class="btn btn--ghost" href="${model.lowerCourts.topStateHref}">Open top geography</a>` : ""}
         <a class="btn btn--ghost" href="/learn#pressure-signals">Read pressure signals</a>
       </div>
     </section>
@@ -381,6 +376,7 @@ export function renderNationalHome(input: {
       { id: "learn", href: "/learn", label: "Learn" },
     ],
     footer: {
+      publishedAt: input.supremeCourtSnapshot?.snapshot.publishedAt ?? input.lowerCourtSnapshot.snapshot.publishedAt,
       sourceDateLabel: model.supremeCourt.referenceLabel ?? formatDate(input.lowerCourtSnapshot.snapshot.referenceDateAt),
       methodologyVersion:
         model.supremeCourt.snapshot?.snapshot.methodologyVersion ?? input.lowerCourtSnapshot.snapshot.methodologyVersion,

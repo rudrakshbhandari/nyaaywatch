@@ -155,6 +155,7 @@ export function renderHighCourtMethodologyPage(
     ticker: snapshot ? `${profile.courtName.toUpperCase()} · ${snapshot.methodologyVersion}` : `${profile.courtName.toUpperCase()} · METHOD`,
     pageCss: HIGH_COURT_METHODOLOGY_CSS,
     footer: {
+      publishedAt: snapshot?.publishedAt,
       sourceDateLabel: snapshot ? describeReferenceDate(snapshot) : null,
       methodologyVersion: snapshot?.methodologyVersion ?? null,
       sourceAttribution: snapshot?.sourceAttribution ?? null,

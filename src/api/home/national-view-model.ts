@@ -75,7 +75,7 @@ export interface NationalHomeViewModel {
     flaggedDistricts: number;
     publicStateCount: number;
     topStateName: string;
-    topStateHref: string;
+    topStateHref: string | null;
     topStateSummary: string;
   };
 }
@@ -128,12 +128,14 @@ export function buildNationalHomeViewModel(input: {
         ? describePileChange(
             input.supremeCourtSnapshot.stats.institutedLastMonthTotalCases,
             input.supremeCourtSnapshot.stats.disposedLastMonthTotalCases,
+            "so far this month",
           ).display
         : null,
       monthlyGapNote: input.supremeCourtSnapshot
         ? describePileChange(
             input.supremeCourtSnapshot.stats.institutedLastMonthTotalCases,
             input.supremeCourtSnapshot.stats.disposedLastMonthTotalCases,
+            "so far this month",
           ).note
         : null,
     },
@@ -175,11 +177,11 @@ export function buildNationalHomeViewModel(input: {
       pendingDisplay: formatLakh(aggregatedPendingCases),
       flaggedDistricts: aggregatedFlaggedDistricts,
       publicStateCount: input.publicStateCount,
-      topStateName: topState?.profile.stateName ?? input.lowerCourtProfile.stateName,
-      topStateHref: buildPublicStateRoutes(topState?.profile ?? input.lowerCourtProfile).home,
+      topStateName: topState?.profile.stateName ?? "N/A",
+      topStateHref: topState ? buildPublicStateRoutes(topState.profile).home : null,
       topStateSummary: topState
-        ? `${topState.profile.stateName} ranks highest on the current lower-court pressure index across States and Union Territories with published data. ${topState.stats.pendingCases.toLocaleString("en-IN")} pending cases, median age ${topState.stats.medianCaseAgeDays.toLocaleString("en-IN")} days, cleared per 100 filed ${formatClearancePer100(topState.stats, 1)} in the latest data. Relative ranking only, not a conclusive claim.`
-        : "Open any published lower-court page to inspect the latest snapshot and district drilldown.",
+        ? `${topState.profile.stateName} ranks highest on the current lower-court pressure index among states and Union Territories with a measurable clearance rate. ${topState.stats.pendingCases.toLocaleString("en-IN")} pending cases, median age ${topState.stats.medianCaseAgeDays.toLocaleString("en-IN")} days, cleared per 100 filed ${formatClearancePer100(topState.stats, 1)} in the latest data. Relative ranking only, not a conclusive claim.`
+        : "No geography has enough filing data to rank clearance.",
     },
   };
 }
@@ -192,25 +194,25 @@ export function formatClearanceRateDisplay(disposedCases: number, institutedCase
   return calculateClearanceRate(disposedCases, institutedCases).toFixed(1);
 }
 
-export function describePileChange(institutedCases: number, disposedCases: number) {
+export function describePileChange(institutedCases: number, disposedCases: number, period = "last month") {
   const difference = calculateMonthlyGap(institutedCases, disposedCases);
   if (difference === 0) {
     return {
       display: "0",
-      note: "Filings and clearances matched last month.",
+      note: `Filings and clearances matched ${period}.`,
     };
   }
 
   if (difference > 0) {
     return {
       display: `+${difference.toLocaleString("en-IN")}`,
-      note: "More cases were filed than cleared last month.",
+      note: `More cases were filed than cleared ${period}.`,
     };
   }
 
   return {
     display: `−${Math.abs(difference).toLocaleString("en-IN")}`,
-    note: "More cases were cleared than filed last month.",
+    note: `More cases were cleared than filed ${period}.`,
   };
 }
 

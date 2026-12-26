@@ -68,13 +68,15 @@ on home / overview / district / press copy.
 | Before | After |
 | --- | --- |
 | Backlog at the top of the court system in the latest published snapshot. | Cases still pending at the Supreme Court. |
-| How quickly the Supreme Court is clearing incoming work in the latest monthly window. | How quickly the Supreme Court cleared cases last month. |
-| How many matters the Court cleared in the latest published month. | Cases the Supreme Court cleared last month. |
+| How quickly the Supreme Court is clearing incoming work in the latest monthly window. | Cases cleared for every 100 filed at the Supreme Court so far this month. |
+| How many matters the Court cleared in the latest published month. | Cases the Supreme Court cleared so far this month. |
 | More matters were filed than cleared in the latest monthly window. | More cases were filed than cleared last month. |
 | Filed and cleared moved in lockstep in the latest monthly window. | Filings and clearances matched last month. |
 | What is the latest published snapshot showing in High Court of Himachal Pradesh? | What does the latest data show for High Court of Himachal Pradesh? |
 | The API matches the latest published snapshot. | The API matches what's currently on the public site. |
 | People appear to be waiting longer here than in much of Punjab, based on the latest published snapshot. | People appear to be waiting longer here than in much of Punjab. |
+
+Supreme Court NJDG monthly counters reset at the start of each calendar month in India. Describe them as month-to-date, even when the API key contains `LastMonth`. Keep the publication date (`publishedAt`) separate from the source or capture date (`referenceDateAt`). Sample API responses show selected fields and must keep the same top-level keys as their endpoints.
 
 ## When to ignore this guide
 

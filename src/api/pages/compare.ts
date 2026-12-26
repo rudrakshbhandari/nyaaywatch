@@ -177,6 +177,7 @@ export function renderComparePage(
     navLinks: context.navLinks,
     stateLinks: context.stateLinks,
     footer: {
+      publishedAt: snapshot.snapshot.publishedAt,
       sourceDateLabel: snapshotDate,
       methodologyVersion: snapshot.snapshot.methodologyVersion,
       sourceAttribution: snapshot.snapshot.sourceAttribution,

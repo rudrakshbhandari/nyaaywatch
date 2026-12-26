@@ -1,6 +1,7 @@
 import type { HighCourtPublishedSnapshot } from "../../domain/high-court-snapshot-schema.js";
 import type {
   BacklogConcentrationMetric,
+  DistrictSnapshot,
   MetricValue,
   MissingMetricReason,
   OldCaseBurdenMetric,
@@ -19,6 +20,12 @@ export function sourceReportsMissingMonthlyActivity(input: MonthlyActivityInputs
 
 export function canComputeClearancePace(input: MonthlyActivityInputs): boolean {
   return input.filedLastMonthCases > 0 && !sourceReportsMissingMonthlyActivity(input);
+}
+
+export function findSlowestClearance(districts: DistrictSnapshot[]) {
+  return districts
+    .filter((district) => district.filedLastMonthCases > 0)
+    .sort((left, right) => left.disposalRate - right.disposalRate)[0];
 }
 
 export function formatClearancePer100(input: MonthlyActivityInputs, digits = 0): string {
@@ -207,9 +214,9 @@ export function calculateCatchUpClearancesPerMonth(
   return Math.max(0, monthlyReductionTarget + filedCases - clearedCases);
 }
 
-export function describeCatchUp(clearancesPerMonth: number): string {
+export function describeCatchUp(clearancesPerMonth: number, period = "last month"): string {
   if (clearancesPerMonth <= 0) {
-    return "At last month's pace, the 10% reduction scenario did not require extra clearances.";
+    return `At the pace recorded ${period}, the 10% reduction scenario needed no extra clearances.`;
   }
   return `A 10% backlog cut in a year would need about ${clearancesPerMonth.toLocaleString("en-IN")} extra clearances per month.`;
 }
