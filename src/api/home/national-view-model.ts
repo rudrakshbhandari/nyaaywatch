@@ -75,7 +75,7 @@ export interface NationalHomeViewModel {
     flaggedDistricts: number;
     publicStateCount: number;
     topStateName: string;
-    topStateHref: string;
+    topStateHref: string | null;
     topStateSummary: string;
   };
 }
@@ -175,11 +175,11 @@ export function buildNationalHomeViewModel(input: {
       pendingDisplay: formatLakh(aggregatedPendingCases),
       flaggedDistricts: aggregatedFlaggedDistricts,
       publicStateCount: input.publicStateCount,
-      topStateName: topState?.profile.stateName ?? input.lowerCourtProfile.stateName,
-      topStateHref: buildPublicStateRoutes(topState?.profile ?? input.lowerCourtProfile).home,
+      topStateName: topState?.profile.stateName ?? "N/A",
+      topStateHref: topState ? buildPublicStateRoutes(topState.profile).home : null,
       topStateSummary: topState
-        ? `${topState.profile.stateName} ranks highest on the current lower-court pressure index across States and Union Territories with published data. ${topState.stats.pendingCases.toLocaleString("en-IN")} pending cases, median age ${topState.stats.medianCaseAgeDays.toLocaleString("en-IN")} days, cleared per 100 filed ${formatClearancePer100(topState.stats, 1)} in the latest data. Relative ranking only, not a conclusive claim.`
-        : "Open any published lower-court page to inspect the latest snapshot and district drilldown.",
+        ? `${topState.profile.stateName} ranks highest on the current lower-court pressure index among states and Union Territories with a measurable clearance rate. ${topState.stats.pendingCases.toLocaleString("en-IN")} pending cases, median age ${topState.stats.medianCaseAgeDays.toLocaleString("en-IN")} days, cleared per 100 filed ${formatClearancePer100(topState.stats, 1)} in the latest data. Relative ranking only, not a conclusive claim.`
+        : "No geography has enough filing data to rank clearance.",
     },
   };
 }
