@@ -1,4 +1,5 @@
 import type { SupremeCourtProfile } from "../supreme-court.js";
+import { extractRunId } from "./scheduled-fetch-job.js";
 import { runOperatorInvocation } from "./operator-ops.js";
 import { getReviewedSupremeCourtProfileForScheduledFetch } from "./scheduled-fetch-targets.js";
 
@@ -79,20 +80,4 @@ export function assertScheduledSupremeCourtFetchSucceeded(summary: ScheduledSupr
   }
 
   throw new Error(`Scheduled internal Supreme Court fetch failed: ${summary.error ?? "Unknown error"}`);
-}
-
-function extractRunId(result: unknown) {
-  if (!result || typeof result !== "object") {
-    return undefined;
-  }
-
-  if ("run" in result && result.run && typeof result.run === "object" && "id" in result.run && typeof result.run.id === "string") {
-    return result.run.id;
-  }
-
-  if ("id" in result && typeof result.id === "string") {
-    return result.id;
-  }
-
-  return undefined;
 }

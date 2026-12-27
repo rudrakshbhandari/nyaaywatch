@@ -479,6 +479,21 @@ describe("HTTP routes", () => {
     expect(punjabStats.body.snapshot.stateName).toBe("Punjab");
   });
 
+  it("identifies each watchroom when no states have published data", async () => {
+    const context = await createTestContext();
+    pools.push(context.pool);
+    const app = createTestApp(context.config, context.service, context.publicServices);
+    for (const [path, title] of [
+      ["/watch", "Watchrooms"],
+      ["/watch/old-case-burden", "Old-Case Burden Watchroom"],
+      ["/watch/backlog-concentration", "Backlog Concentration Watchroom"],
+      ["/watch/persistent-pressure", "Persistent Pressure Watchroom"],
+    ]) {
+      const response = await request(app).get(path).expect(503);
+      expect(response.text).toContain(`<h1 class="empty__hed">${title}</h1>`);
+    }
+  });
+
   it("redirects legacy .com hosts to the canonical .in hostname", async () => {
     const context = await createTestContext();
     pools.push(context.pool);
