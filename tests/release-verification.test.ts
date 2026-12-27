@@ -1,12 +1,12 @@
-import { createServer, type Server } from "node:http";
+import { createServer } from "node:http";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { createVerificationContext, listen } from "./fixtures/verification.js";
 import {
   buildLadakhTestSnapshot,
   buildPunjabTestSnapshot,
   createTestApp,
-  createTestContext,
   insertPublishedSnapshot,
   seedTestHighCourtSnapshot,
   seedTestSnapshot,
@@ -17,37 +17,10 @@ import { verifyPublicRelease } from "../src/dev/release-verification.js";
 vi.setConfig({ testTimeout: 15_000 });
 
 describe("verifyPublicRelease", () => {
-  const pools: Array<{ end: () => Promise<void> }> = [];
-  const servers: Server[] = [];
-
-  async function listen(server: Server) {
-    servers.push(server);
-
-    await new Promise<void>((resolve) => server.listen(0, resolve));
-    const address = server.address();
-    if (!address || typeof address === "string") {
-      throw new Error("Expected an ephemeral TCP port.");
-    }
-    return `http://127.0.0.1:${address.port}`;
-  }
-
-  afterEach(async () => {
-    vi.restoreAllMocks();
-    while (servers.length > 0) {
-      await new Promise<void>((resolve, reject) => {
-        const server = servers.pop();
-        server?.close((error) => (error ? reject(error) : resolve()));
-      });
-    }
-
-    while (pools.length > 0) {
-      await pools.pop()?.end();
-    }
-  });
+  afterEach(() => vi.restoreAllMocks());
 
   it("verifies the public hostname, metadata parity, and operator auth boundary", async () => {
-    const context = await createTestContext();
-    pools.push(context.pool);
+    const context = await createVerificationContext();
     await seedTestSnapshot(context.service);
     const app = createTestApp(context.config, context.service);
     const baseUrl = await listen(createServer(app));
@@ -65,8 +38,7 @@ describe("verifyPublicRelease", () => {
   });
 
   it("verifies state-scoped Punjab public routes once Punjab is published", async () => {
-    const context = await createTestContext();
-    pools.push(context.pool);
+    const context = await createVerificationContext();
     await seedTestSnapshot(context.service);
     await insertPublishedSnapshot(context.pool, {
       publicationId: "publication_pb_release_verify",
@@ -91,8 +63,7 @@ describe("verifyPublicRelease", () => {
   });
 
   it("verifies Union Territory public routes once Ladakh is published", async () => {
-    const context = await createTestContext();
-    pools.push(context.pool);
+    const context = await createVerificationContext();
     await seedTestSnapshot(context.service);
     await insertPublishedSnapshot(context.pool, {
       publicationId: "publication_la_release_verify",
@@ -117,8 +88,7 @@ describe("verifyPublicRelease", () => {
   });
 
   it("verifies public High Court and Supreme Court release targets", async () => {
-    const context = await createTestContext();
-    pools.push(context.pool);
+    const context = await createVerificationContext();
     await seedTestSnapshot(context.service);
     await seedTestHighCourtSnapshot(context.highCourtServices.HPHC!);
     await seedTestSupremeCourtSnapshot(context.supremeCourtService);
