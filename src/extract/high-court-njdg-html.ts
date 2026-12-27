@@ -6,6 +6,7 @@ import {
 } from "../domain/high-court-capture-schema.js";
 import { getHighCourtProfileByCode } from "../high-courts.js";
 import { parseNjdgDate } from "../lib/time.js";
+import { parseIndianNumber, escapeLabelForRegex } from "./njdg-metrics.js";
 
 export interface HighCourtMetricBreakdown {
   civilCases: number;
@@ -188,23 +189,10 @@ function captureRaw(html: string, pattern: RegExp, label: string): string {
   return value;
 }
 
-function parseIndianNumber(value: string): number {
-  const digits = value.match(/[\d,]+/)?.[0];
-  if (!digits) {
-    throw new Error(`Could not parse numeric value from "${value}".`);
-  }
-
-  return Number(digits.replaceAll(",", ""));
-}
-
 function stripTags(value: string): string {
   return value.replace(/<[^>]+>/g, "");
 }
 
 function stripHtmlComments(value: string): string {
   return value.replace(/<!--[\s\S]*?-->/g, "");
-}
-
-function escapeLabelForRegex(value: string) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }

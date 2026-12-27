@@ -45,7 +45,6 @@ export interface PublicPageContext {
     label: string;
   }>;
   stateLinks: PublicStateLink[];
-  brandHref: string;
   brandTag: string;
   lowerCourtCopy: PublicLowerCourtCopy;
   publicScopeDescription: string;
@@ -76,7 +75,6 @@ export function buildPublicPageContext(
       href: buildPublicStateRoutes(profile).home,
       active: profile.stateCode === currentProfile.stateCode,
     })),
-    brandHref: routes.home,
     brandTag: `Court transparency, ${currentProfile.stateName}`,
     lowerCourtCopy,
     publicScopeDescription: buildPublicScopeDescription(currentProfile, visibleProfiles),

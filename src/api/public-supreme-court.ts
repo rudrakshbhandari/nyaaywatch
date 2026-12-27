@@ -18,7 +18,6 @@ export interface PublicSupremeCourtPageContext {
     href: string;
     label: string;
   }>;
-  brandHref: string;
   brandTag: string;
 }
 
@@ -46,7 +45,6 @@ export function buildPublicSupremeCourtPageContext(profile: SupremeCourtProfile)
       { id: "methodology", href: routes.methodology, label: "Method" },
       { id: "api", href: routes.api, label: "API" },
     ],
-    brandHref: routes.home,
     brandTag: "Supreme Court observability",
   };
 }
