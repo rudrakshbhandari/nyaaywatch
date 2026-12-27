@@ -29,7 +29,7 @@ jobs:
     steps:
       - name: Validate source workflow and pull request
         id: validate
-        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           SOURCE_RUN_ID: ${{ github.event.workflow_run.id }}
         with:
@@ -56,7 +56,7 @@ jobs:
             core.setOutput("number", String(pull.number));
             core.setOutput("sha", current.data.head.sha);
       - name: Download image artifact from build run
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: preview-image
           run-id: ${{ github.event.workflow_run.id }}
@@ -65,7 +65,7 @@ jobs:
       - name: Load built image
         run: gzip -dc "$RUNNER_TEMP/preview/preview-image.tar.gz" | docker load
       - name: Revalidate pull request head before Azure access
-        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           SOURCE_RUN_ID: ${{ github.event.workflow_run.id }}
           EXPECTED_PR_NUMBER: ${{ steps.validate.outputs.number }}
@@ -86,7 +86,7 @@ jobs:
               core.setFailed("Pull request changed while the image was loading; refusing stale deployment.");
             }
       - name: Log in to Azure using the preview-only identity
-        uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ secrets.AZURE_PREVIEW_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
@@ -129,7 +129,7 @@ jobs:
             [ -z "$old_tag" ] || az acr repository delete --name "$AZURE_CONTAINER_REGISTRY" --image "nyaaywatch:$old_tag" --yes
           done <<< "$old_tags"
       - name: Comment preview URL
-        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           PREVIEW_URL: ${{ steps.deploy.outputs.url }}
           PR_NUMBER: ${{ steps.validate.outputs.number }}

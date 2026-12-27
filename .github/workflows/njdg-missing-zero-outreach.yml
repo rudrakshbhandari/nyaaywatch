@@ -41,7 +41,7 @@ jobs:
         run: npm install
 
       - name: Log in to Azure
-        uses: azure/login@eec3c95657c1536435858eda1f3ff5437fee8474
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
