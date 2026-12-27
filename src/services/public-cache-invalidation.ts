@@ -23,51 +23,19 @@ export class PublicCacheInvalidationService {
   }
 
   async invalidatePublishedData(stateCode: SupportedStateCode, districtIds: string[]) {
-    if (!this.isConfigured()) {
-      logInfo("public_cache_invalidation_skipped", {
-        scope: `state:${stateCode}`,
-        reason: "cloudflare_not_configured",
-      });
-      return;
-    }
-
-    await this.purgeUrls(this.buildPublicDataUrls(stateCode, districtIds), `state:${stateCode}`);
+    await this.purgeUrls(`state:${stateCode}`, () => this.buildPublicDataUrls(stateCode, districtIds));
   }
 
   async invalidateHighCourtRoutes(profile: HighCourtProfile) {
-    if (!this.isConfigured()) {
-      logInfo("public_cache_invalidation_skipped", {
-        scope: `high_court:${profile.courtSlug}`,
-        reason: "cloudflare_not_configured",
-      });
-      return;
-    }
-
-    await this.purgeUrls(this.buildHighCourtUrls(profile), `high_court:${profile.courtSlug}`);
+    await this.purgeUrls(`high_court:${profile.courtSlug}`, () => this.buildHighCourtUrls(profile));
   }
 
   async invalidateSupremeCourtRoutes() {
-    if (!this.isConfigured()) {
-      logInfo("public_cache_invalidation_skipped", {
-        scope: "supreme_court",
-        reason: "cloudflare_not_configured",
-      });
-      return;
-    }
-
-    await this.purgeUrls(this.buildSupremeCourtUrls(), "supreme_court");
+    await this.purgeUrls("supreme_court", () => this.buildSupremeCourtUrls());
   }
 
   async invalidateExplicitUrls(urls: string[], scope: string) {
-    if (!this.isConfigured()) {
-      logInfo("public_cache_invalidation_skipped", {
-        scope,
-        reason: "cloudflare_not_configured",
-      });
-      return;
-    }
-
-    await this.purgeUrls(urls, scope);
+    await this.purgeUrls(scope, () => urls);
   }
 
   private buildPublicDataUrls(stateCode: SupportedStateCode, districtIds: string[]) {
@@ -101,7 +69,16 @@ export class PublicCacheInvalidationService {
     );
   }
 
-  private async purgeUrls(urls: string[], scope: string) {
+  private async purgeUrls(scope: string, buildUrls: () => string[]) {
+    if (!this.isConfigured()) {
+      logInfo("public_cache_invalidation_skipped", {
+        scope,
+        reason: "cloudflare_not_configured",
+      });
+      return;
+    }
+
+    const urls = buildUrls();
     const zoneId = await this.resolveZoneId();
     const chunks = chunkUrls(urls, CLOUDFLARE_SINGLE_FILE_PURGE_MAX_OPERATIONS);
 

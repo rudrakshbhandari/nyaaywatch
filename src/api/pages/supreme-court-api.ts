@@ -107,7 +107,6 @@ export function renderSupremeCourtApiPage(context: PublicSupremeCourtPageContext
     title: "Supreme Court API — NyaayWatch",
     body,
     activeNav: "api",
-    brandHref: context.brandHref,
     brandTag: context.brandTag,
     navLinks: context.navLinks,
     footer: {
