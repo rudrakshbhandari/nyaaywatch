@@ -5,7 +5,7 @@ import type { PublicPageContext } from "../public-state.js";
 import { renderPageShell } from "../design/shell.js";
 import { renderSectionHead, renderStatTile } from "../design/ui.js";
 import { escapeHtml, formatDate } from "./view-model.js";
-import { buildNationalHomeViewModel, type NationalHighCourtEntry } from "./national-view-model.js";
+import { buildNationalHomeViewModel, describePileTrend, type NationalHighCourtEntry } from "./national-view-model.js";
 import { SITE_ORIGIN } from "../share/site-origin.js";
 import { renderIndiaMap, type IndiaMapStateEntry } from "./india-map.js";
 import { INVESTIGATION_WORKFLOW_CSS, renderInvestigationWorkflow } from "../pages/investigation-workflow.js";
@@ -401,14 +401,7 @@ function describeMtdGapSignal(
   if (!snapshot) {
     return { tone: "neutral" as const, label: "Steady" };
   }
-  const gap = snapshot.stats.institutedLastMonthTotalCases - snapshot.stats.disposedLastMonthTotalCases;
-  if (gap > 0) {
-    return { tone: "worsening" as const, label: "Backlog growing" };
-  }
-  if (gap < 0) {
-    return { tone: "improving" as const, label: "Backlog shrinking" };
-  }
-  return { tone: "neutral" as const, label: "Steady" };
+  return describePileTrend(snapshot.stats.institutedLastMonthTotalCases, snapshot.stats.disposedLastMonthTotalCases);
 }
 
 function buildPendingTrendSeries(

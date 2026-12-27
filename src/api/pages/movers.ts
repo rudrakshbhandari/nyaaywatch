@@ -5,7 +5,7 @@ import type { PublicPageContext } from "../public-state.js";
 import { renderSectionHead } from "../design/ui.js";
 import { formatDate } from "../home/view-model.js";
 import { SITE_ORIGIN } from "../share/site-origin.js";
-import { describeWatchlistPersistence, formatClearancePer100, type MonthlyActivityInputs } from "./metric-insights.js";
+import { describeWatchlistPersistence, formatClearancePer100, monthlyActivityInputs } from "./metric-insights.js";
 import { EVIDENCE_ENTRY_POINTS_CSS, EVIDENCE_ENTRY_POINTS_SCRIPT, renderEvidenceEntryPoints } from "./evidence-entry-points.js";
 import { INVESTIGATION_WORKFLOW_CSS, renderInvestigationWorkflow } from "./investigation-workflow.js";
 
@@ -283,15 +283,3 @@ const MOVERS_PAGE_CSS = `
   .movers-delta--better { color: #2a7a3f; }
   .movers-empty { color: var(--ink-muted); font-size: 14px; margin: 0; }
 `;
-
-function monthlyActivityInputs(input: {
-  backlogCases: number;
-  filedLastMonthCases: number;
-  clearedLastMonthCases: number;
-}): MonthlyActivityInputs {
-  return {
-    pendingCases: input.backlogCases,
-    filedLastMonthCases: input.filedLastMonthCases,
-    clearedLastMonthCases: input.clearedLastMonthCases,
-  };
-}

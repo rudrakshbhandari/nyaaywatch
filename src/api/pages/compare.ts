@@ -11,7 +11,7 @@ import {
   canComputeClearancePace,
   formatClearancePer100,
   formatFileClearGap,
-  type MonthlyActivityInputs,
+  monthlyActivityInputs,
 } from "./metric-insights.js";
 
 export function renderComparePage(
@@ -223,14 +223,6 @@ function compareRow(
     diffCell = diff === 0 ? "Equal" : `${dir} ${abs.toLocaleString("en-IN")}${unit ? " " + unit : ""}`;
   }
   return `<tr><td>${escapeHtml(label)}</td><td class="num">${escapeHtml(valA)}</td><td class="num">${escapeHtml(valB)}</td><td class="num">${diffCell}</td></tr>`;
-}
-
-function monthlyActivityInputs(district: DistrictSnapshot): MonthlyActivityInputs {
-  return {
-    pendingCases: district.backlogCases,
-    filedLastMonthCases: district.filedLastMonthCases,
-    clearedLastMonthCases: district.clearedLastMonthCases,
-  };
 }
 
 function clearanceDiff(a: DistrictSnapshot, b: DistrictSnapshot): number | null {
