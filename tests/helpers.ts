@@ -15,7 +15,6 @@ import type { HighCourtSourceClient } from "../src/ingest/high-court-source-clie
 import type { SupremeCourtSourceClient } from "../src/ingest/supreme-court-source-client.js";
 import { PublishedSnapshotSchema, type PublishedSnapshot } from "../src/domain/snapshot-schema.js";
 import { getStateProfile, listStateProfiles, type SupportedStateCode } from "../src/geographies.js";
-import { createApp } from "../src/api/app.js";
 import { PublishedHighCourtSnapshotService } from "../src/services/published-high-court-snapshot-service.js";
 import { PublishedSupremeCourtSnapshotService } from "../src/services/published-supreme-court-snapshot-service.js";
 import { PublishedSnapshotService } from "../src/services/published-snapshot-service.js";
@@ -23,36 +22,10 @@ import { InMemoryArtifactStore } from "../src/storage/artifact-store.js";
 import { PgWarehouseStore } from "../src/storage/postgres.js";
 import { getSupremeCourtProfile } from "../src/supreme-court.js";
 import { buildHighCourtCaptureBundle } from "./fixtures/high-court.js";
+import { buildStateSnapshot, SYNTHETIC_STATE_PRESSURE_STATS } from "./fixtures/state.js";
 import { buildSupremeCourtCaptureBundle } from "./fixtures/supreme-court.js";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
-
-const EMPTY_TEST_AGE_BUCKETS = {
-  lessThanOneYear: 0,
-  oneToThreeYears: 0,
-  threeToFiveYears: 0,
-  fiveToTenYears: 0,
-  aboveTenYears: 0,
-};
-
-const MISSING_SOURCE_TEST_METRIC = {
-  state: "missing",
-  reason: "source-not-published",
-} as const;
-
-const SYNTHETIC_STATE_PRESSURE_STATS = {
-  filedLastMonthCases: 0,
-  clearedLastMonthCases: 0,
-  ageBuckets: EMPTY_TEST_AGE_BUCKETS,
-  oldCaseBurden: MISSING_SOURCE_TEST_METRIC,
-  backlogMovementShare: MISSING_SOURCE_TEST_METRIC,
-  breakEvenClearancesNeeded: MISSING_SOURCE_TEST_METRIC,
-  catchUpClearancesPerMonth: MISSING_SOURCE_TEST_METRIC,
-  backlogConcentration: {
-    state: "missing",
-    reason: "incomplete-breakdown",
-  } as const,
-};
 
 export async function createTestContext(options: { stateCode?: SupportedStateCode; newsletter?: ConstructorParameters<typeof PublishedSnapshotService>[5] } = {}) {
   const db = newDb({ autoCreateForeignKeyIndices: true, noAstCoverageCheck: true });
@@ -307,16 +280,7 @@ export async function insertPublishedSnapshot(
   );
 }
 
-export function createTestApp(
-  config: AppConfig,
-  service: PublishedSnapshotService,
-  publicServices?: Partial<Record<SupportedStateCode, PublishedSnapshotService>>,
-  highCourtServices?: Partial<Record<SupportedHighCourtCode, PublishedHighCourtSnapshotService>>,
-  supremeCourtService?: PublishedSupremeCourtSnapshotService,
-  pool?: Pool,
-) {
-  return createApp(config, service, publicServices, highCourtServices, supremeCourtService, pool);
-}
+export { createApp as createTestApp } from "../src/api/app.js";
 
 export function createScopedTestService(
   pool: Pool,
@@ -507,26 +471,15 @@ export function buildLadakhTestSnapshot(): PublishedSnapshot {
 }
 
 export function buildHaryanaTestSnapshot(): PublishedSnapshot {
-  return PublishedSnapshotSchema.parse({
-    snapshot: {
-      stateCode: "HR",
-      stateName: "Haryana",
-      sourceName: "NJDG Haryana district dashboard",
-      sourceSnapshotAt: "2026-04-16T00:00:00.000Z",
-      publishedAt: "2026-04-17T09:32:11.000Z",
-      methodologyVersion: "2026.04-alpha",
-      qualityState: "complete",
-      freshnessDays: 0,
-      sourceAttribution: "National Judicial Data Grid public district dashboard for Haryana",
-      publishedFromRunId: "run_171cccad-9fef-47cb-9cc1-c1ae4449fe4e",
-    },
-    stats: {
-      pendingCases: 1509969,
-      disposalRate: 97.4,
-      medianCaseAgeDays: 183,
-      flaggedDistricts: 3,
-      ...SYNTHETIC_STATE_PRESSURE_STATS,
-    },
+  return buildStateSnapshot({
+    stateCode: "HR",
+    stateName: "Haryana",
+    sourceSnapshotAt: "2026-04-16T00:00:00.000Z",
+    publishedAt: "2026-04-17T09:32:11.000Z",
+    publishedFromRunId: "run_171cccad-9fef-47cb-9cc1-c1ae4449fe4e",
+    pendingCases: 1509969,
+    disposalRate: 97.4,
+    medianCaseAgeDays: 183,
     districts: [
       {
         districtId: "faridabad",
@@ -568,37 +521,19 @@ export function buildHaryanaTestSnapshot(): PublishedSnapshot {
           "Karnal has 93,840 cases waiting. A typical pending case falls around 365 days old, and the district cleared 79.2% as many cases as it received last month. It stays on the list of districts to watch in this snapshot.",
       },
     ],
-    trends: [
-      {
-        snapshotDate: "2026-04-16T00:00:00.000Z",
-        pendingCases: 1509969,
-        disposalRate: 97.4,
-      },
-    ],
   });
 }
 
 export function buildAssamTestSnapshot(): PublishedSnapshot {
-  return PublishedSnapshotSchema.parse({
-    snapshot: {
-      stateCode: "AS",
-      stateName: "Assam",
-      sourceName: "NJDG Assam district dashboard",
-      sourceSnapshotAt: "2026-04-16T00:00:00.000Z",
-      publishedAt: "2026-04-17T14:12:03.000Z",
-      methodologyVersion: "2026.04-alpha",
-      qualityState: "complete",
-      freshnessDays: 0,
-      sourceAttribution: "National Judicial Data Grid public district dashboard for Assam",
-      publishedFromRunId: "run_32e2194a-027d-4ec2-8d50-b3c282446b90",
-    },
-    stats: {
-      pendingCases: 581244,
-      disposalRate: 104.0,
-      medianCaseAgeDays: 183,
-      flaggedDistricts: 3,
-      ...SYNTHETIC_STATE_PRESSURE_STATS,
-    },
+  return buildStateSnapshot({
+    stateCode: "AS",
+    stateName: "Assam",
+    sourceSnapshotAt: "2026-04-16T00:00:00.000Z",
+    publishedAt: "2026-04-17T14:12:03.000Z",
+    publishedFromRunId: "run_32e2194a-027d-4ec2-8d50-b3c282446b90",
+    pendingCases: 581244,
+    disposalRate: 104.0,
+    medianCaseAgeDays: 183,
     districts: [
       {
         districtId: "tinsukia",
@@ -640,37 +575,19 @@ export function buildAssamTestSnapshot(): PublishedSnapshot {
           "Lakhimpur has 21,897 cases waiting. A typical pending case falls around 365 days old, and the district cleared 76.3% as many cases as it received last month. It stays on the list of districts to watch in this snapshot.",
       },
     ],
-    trends: [
-      {
-        snapshotDate: "2026-04-16T00:00:00.000Z",
-        pendingCases: 581244,
-        disposalRate: 104.0,
-      },
-    ],
   });
 }
 
 export function buildTamilNaduTestSnapshot(): PublishedSnapshot {
-  return PublishedSnapshotSchema.parse({
-    snapshot: {
-      stateCode: "TN",
-      stateName: "Tamil Nadu",
-      sourceName: "NJDG Tamil Nadu district dashboard",
-      sourceSnapshotAt: "2026-04-16T00:00:00.000Z",
-      publishedAt: "2026-04-17T22:18:09.000Z",
-      methodologyVersion: "2026.04-alpha",
-      qualityState: "complete",
-      freshnessDays: 0,
-      sourceAttribution: "National Judicial Data Grid public district dashboard for Tamil Nadu",
-      publishedFromRunId: "run_329a8b74-2b9d-4c33-ba2f-46b19186935c",
-    },
-    stats: {
-      pendingCases: 1746162,
-      disposalRate: 101.6,
-      medianCaseAgeDays: 183,
-      flaggedDistricts: 3,
-      ...SYNTHETIC_STATE_PRESSURE_STATS,
-    },
+  return buildStateSnapshot({
+    stateCode: "TN",
+    stateName: "Tamil Nadu",
+    sourceSnapshotAt: "2026-04-16T00:00:00.000Z",
+    publishedAt: "2026-04-17T22:18:09.000Z",
+    publishedFromRunId: "run_329a8b74-2b9d-4c33-ba2f-46b19186935c",
+    pendingCases: 1746162,
+    disposalRate: 101.6,
+    medianCaseAgeDays: 183,
     districts: [
       {
         districtId: "chennai",
@@ -712,37 +629,19 @@ export function buildTamilNaduTestSnapshot(): PublishedSnapshot {
           "Madurai has 1,18,772 cases waiting. A typical pending case falls around 365 days old, and the district cleared 79.5% as many cases as it received last month. It stays on the list of districts to watch in this snapshot.",
       },
     ],
-    trends: [
-      {
-        snapshotDate: "2026-04-16T00:00:00.000Z",
-        pendingCases: 1746162,
-        disposalRate: 101.6,
-      },
-    ],
   });
 }
 
 export function buildKeralaTestSnapshot(): PublishedSnapshot {
-  return PublishedSnapshotSchema.parse({
-    snapshot: {
-      stateCode: "KL",
-      stateName: "Kerala",
-      sourceName: "NJDG Kerala district dashboard",
-      sourceSnapshotAt: "2026-04-16T00:00:00.000Z",
-      publishedAt: "2026-04-18T02:15:00.000Z",
-      methodologyVersion: "2026.04-alpha",
-      qualityState: "complete",
-      freshnessDays: 0,
-      sourceAttribution: "National Judicial Data Grid public district dashboard for Kerala",
-      publishedFromRunId: "run_60fc22fb-a2b2-41e5-9bf5-f01b6e7b39e3",
-    },
-    stats: {
-      pendingCases: 1801417,
-      disposalRate: 134.9,
-      medianCaseAgeDays: 365,
-      flaggedDistricts: 3,
-      ...SYNTHETIC_STATE_PRESSURE_STATS,
-    },
+  return buildStateSnapshot({
+    stateCode: "KL",
+    stateName: "Kerala",
+    sourceSnapshotAt: "2026-04-16T00:00:00.000Z",
+    publishedAt: "2026-04-18T02:15:00.000Z",
+    publishedFromRunId: "run_60fc22fb-a2b2-41e5-9bf5-f01b6e7b39e3",
+    pendingCases: 1801417,
+    disposalRate: 134.9,
+    medianCaseAgeDays: 365,
     districts: [
       {
         districtId: "ernakulam",
@@ -784,37 +683,19 @@ export function buildKeralaTestSnapshot(): PublishedSnapshot {
           "Kasaragod has 92,481 cases waiting. A typical pending case falls around 183 days old, and the district cleared 83.4% as many cases as it received last month. It stays on the list of districts to watch in this snapshot.",
       },
     ],
-    trends: [
-      {
-        snapshotDate: "2026-04-16T00:00:00.000Z",
-        pendingCases: 1801417,
-        disposalRate: 134.9,
-      },
-    ],
   });
 }
 
 export function buildMeghalayaTestSnapshot(): PublishedSnapshot {
-  return PublishedSnapshotSchema.parse({
-    snapshot: {
-      stateCode: "ML",
-      stateName: "Meghalaya",
-      sourceName: "NJDG Meghalaya district dashboard",
-      sourceSnapshotAt: "2026-04-16T00:00:00.000Z",
-      publishedAt: "2026-04-18T04:30:00.000Z",
-      methodologyVersion: "2026.04-alpha",
-      qualityState: "complete",
-      freshnessDays: 0,
-      sourceAttribution: "National Judicial Data Grid public district dashboard for Meghalaya",
-      publishedFromRunId: "run_3dd14fff-0791-45b4-9bd7-27ce798cc850",
-    },
-    stats: {
-      pendingCases: 18450,
-      disposalRate: 53.4,
-      medianCaseAgeDays: 183,
-      flaggedDistricts: 3,
-      ...SYNTHETIC_STATE_PRESSURE_STATS,
-    },
+  return buildStateSnapshot({
+    stateCode: "ML",
+    stateName: "Meghalaya",
+    sourceSnapshotAt: "2026-04-16T00:00:00.000Z",
+    publishedAt: "2026-04-18T04:30:00.000Z",
+    publishedFromRunId: "run_3dd14fff-0791-45b4-9bd7-27ce798cc850",
+    pendingCases: 18450,
+    disposalRate: 53.4,
+    medianCaseAgeDays: 183,
     districts: [
       {
         districtId: "east-khasi-hills",
@@ -856,37 +737,19 @@ export function buildMeghalayaTestSnapshot(): PublishedSnapshot {
           "West Jaintia Hills has 2,984 cases waiting. A typical pending case falls around 365 days old, and the district cleared 58.7% as many cases as it received last month. It stays on the list of districts to watch in this snapshot.",
       },
     ],
-    trends: [
-      {
-        snapshotDate: "2026-04-16T00:00:00.000Z",
-        pendingCases: 18450,
-        disposalRate: 53.4,
-      },
-    ],
   });
 }
 
 export function buildKarnatakaTestSnapshot(): PublishedSnapshot {
-  return PublishedSnapshotSchema.parse({
-    snapshot: {
-      stateCode: "KA",
-      stateName: "Karnataka",
-      sourceName: "NJDG Karnataka district dashboard",
-      sourceSnapshotAt: "2026-04-16T00:00:00.000Z",
-      publishedAt: "2026-04-18T05:10:00.000Z",
-      methodologyVersion: "2026.04-alpha",
-      qualityState: "complete",
-      freshnessDays: 0,
-      sourceAttribution: "National Judicial Data Grid public district dashboard for Karnataka",
-      publishedFromRunId: "run_c57e88aa-c6bf-40d8-a3fb-9343bd819174",
-    },
-    stats: {
-      pendingCases: 2230354,
-      disposalRate: 144.5,
-      medianCaseAgeDays: 365,
-      flaggedDistricts: 3,
-      ...SYNTHETIC_STATE_PRESSURE_STATS,
-    },
+  return buildStateSnapshot({
+    stateCode: "KA",
+    stateName: "Karnataka",
+    sourceSnapshotAt: "2026-04-16T00:00:00.000Z",
+    publishedAt: "2026-04-18T05:10:00.000Z",
+    publishedFromRunId: "run_c57e88aa-c6bf-40d8-a3fb-9343bd819174",
+    pendingCases: 2230354,
+    disposalRate: 144.5,
+    medianCaseAgeDays: 365,
     districts: [
       {
         districtId: "belagavi",
@@ -928,37 +791,19 @@ export function buildKarnatakaTestSnapshot(): PublishedSnapshot {
           "Vijayapura has 1,03,226 cases waiting. A typical pending case falls around 365 days old, and the district cleared 88.1% as many cases as it received last month. It stays on the list of districts to watch in this snapshot.",
       },
     ],
-    trends: [
-      {
-        snapshotDate: "2026-04-16T00:00:00.000Z",
-        pendingCases: 2230354,
-        disposalRate: 144.5,
-      },
-    ],
   });
 }
 
 export function buildTripuraTestSnapshot(): PublishedSnapshot {
-  return PublishedSnapshotSchema.parse({
-    snapshot: {
-      stateCode: "TR",
-      stateName: "Tripura",
-      sourceName: "NJDG Tripura district dashboard",
-      sourceSnapshotAt: "2026-04-16T00:00:00.000Z",
-      publishedAt: "2026-04-18T05:20:00.000Z",
-      methodologyVersion: "2026.04-alpha",
-      qualityState: "complete",
-      freshnessDays: 0,
-      sourceAttribution: "National Judicial Data Grid public district dashboard for Tripura",
-      publishedFromRunId: "run_6b5e6751-0835-42b1-a89a-f3da080f5287",
-    },
-    stats: {
-      pendingCases: 63981,
-      disposalRate: 146.9,
-      medianCaseAgeDays: 183,
-      flaggedDistricts: 3,
-      ...SYNTHETIC_STATE_PRESSURE_STATS,
-    },
+  return buildStateSnapshot({
+    stateCode: "TR",
+    stateName: "Tripura",
+    sourceSnapshotAt: "2026-04-16T00:00:00.000Z",
+    publishedAt: "2026-04-18T05:20:00.000Z",
+    publishedFromRunId: "run_6b5e6751-0835-42b1-a89a-f3da080f5287",
+    pendingCases: 63981,
+    disposalRate: 146.9,
+    medianCaseAgeDays: 183,
     districts: [
       {
         districtId: "west-tripura",
@@ -1000,37 +845,19 @@ export function buildTripuraTestSnapshot(): PublishedSnapshot {
           "South Tripura has 8,651 cases waiting. A typical pending case falls around 365 days old, and the district cleared 102.7% as many cases as it received last month. It stays on the list of districts to watch in this snapshot.",
       },
     ],
-    trends: [
-      {
-        snapshotDate: "2026-04-16T00:00:00.000Z",
-        pendingCases: 63981,
-        disposalRate: 146.9,
-      },
-    ],
   });
 }
 
 export function buildNagalandTestSnapshot(): PublishedSnapshot {
-  return PublishedSnapshotSchema.parse({
-    snapshot: {
-      stateCode: "NL",
-      stateName: "Nagaland",
-      sourceName: "NJDG Nagaland district dashboard",
-      sourceSnapshotAt: "2026-04-16T00:00:00.000Z",
-      publishedAt: "2026-04-18T05:30:00.000Z",
-      methodologyVersion: "2026.04-alpha",
-      qualityState: "complete",
-      freshnessDays: 0,
-      sourceAttribution: "National Judicial Data Grid public district dashboard for Nagaland",
-      publishedFromRunId: "run_8abb0436-80c5-4ce3-92c7-cf6049c55010",
-    },
-    stats: {
-      pendingCases: 3984,
-      disposalRate: 108.6,
-      medianCaseAgeDays: 183,
-      flaggedDistricts: 3,
-      ...SYNTHETIC_STATE_PRESSURE_STATS,
-    },
+  return buildStateSnapshot({
+    stateCode: "NL",
+    stateName: "Nagaland",
+    sourceSnapshotAt: "2026-04-16T00:00:00.000Z",
+    publishedAt: "2026-04-18T05:30:00.000Z",
+    publishedFromRunId: "run_8abb0436-80c5-4ce3-92c7-cf6049c55010",
+    pendingCases: 3984,
+    disposalRate: 108.6,
+    medianCaseAgeDays: 183,
     districts: [
       {
         districtId: "dimapur",
@@ -1070,13 +897,6 @@ export function buildNagalandTestSnapshot(): PublishedSnapshot {
           "New cases are coming in faster than this district is clearing them, and the queue is already under visible pressure in the statewide snapshot.",
         summary:
           "Mokokchung has 524 cases waiting. A typical pending case falls around 183 days old, and the district cleared 88.9% as many cases as it received last month. It stays on the list of districts to watch in this snapshot.",
-      },
-    ],
-    trends: [
-      {
-        snapshotDate: "2026-04-16T00:00:00.000Z",
-        pendingCases: 3984,
-        disposalRate: 108.6,
       },
     ],
   });

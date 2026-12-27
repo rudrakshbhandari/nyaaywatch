@@ -7,6 +7,7 @@ import { PublishedSnapshotSchema, type PublishedSnapshot } from "../src/domain/s
 import { verifyPublicRelease } from "../src/dev/release-verification.js";
 import type { SupportedStateCode } from "../src/geographies.js";
 import { createTestApp, createTestContext, insertPublishedSnapshot, seedTestSnapshot } from "./helpers.js";
+import { SYNTHETIC_STATE_PRESSURE_STATS } from "./fixtures/state.js";
 
 interface PublicPrepCase {
   stateCode: SupportedStateCode;
@@ -36,23 +37,6 @@ const REMAINING_PUBLIC_PREP_CASES: PublicPrepCase[] = [
   { stateCode: "SK", stateName: "Sikkim", stateSlug: "sikkim", districtId: "east-sikkim", districtName: "East Sikkim", pendingCases: 10444, disposalRate: 117.3, sourceSnapshotAt: "2026-04-18T00:00:00.000Z" },
   { stateCode: "MZ", stateName: "Mizoram", stateSlug: "mizoram", districtId: "aizawl", districtName: "Aizawl", pendingCases: 9122, disposalRate: 112.5, sourceSnapshotAt: "2026-04-18T00:00:00.000Z" },
 ];
-
-const SYNTHETIC_STATE_PRESSURE_STATS = {
-  filedLastMonthCases: 0,
-  clearedLastMonthCases: 0,
-  ageBuckets: {
-    lessThanOneYear: 0,
-    oneToThreeYears: 0,
-    threeToFiveYears: 0,
-    fiveToTenYears: 0,
-    aboveTenYears: 0,
-  },
-  oldCaseBurden: { state: "missing", reason: "source-not-published" },
-  backlogMovementShare: { state: "missing", reason: "source-not-published" },
-  breakEvenClearancesNeeded: { state: "missing", reason: "source-not-published" },
-  catchUpClearancesPerMonth: { state: "missing", reason: "source-not-published" },
-  backlogConcentration: { state: "missing", reason: "incomplete-breakdown" },
-} as const;
 
 function buildPublishedSnapshot(input: PublicPrepCase): PublishedSnapshot {
   const districtSlugTwo = `${input.districtId}-east`;
