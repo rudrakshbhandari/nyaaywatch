@@ -106,11 +106,7 @@ export function createApp(
     }
 
     const protocol = request.get("x-forwarded-proto") ?? request.protocol;
-    const queryIndex = request.originalUrl.indexOf("?");
-    const path = queryIndex >= 0 ? request.originalUrl.slice(0, queryIndex) : request.originalUrl;
-    const query = queryIndex >= 0 ? request.originalUrl.slice(queryIndex) : "";
-
-    response.redirect(301, `${protocol}://${config.CANONICAL_HOST}${path}${query}`);
+    response.redirect(301, `${protocol}://${config.CANONICAL_HOST}${request.originalUrl}`);
   });
 
   app.use((request, response, next) => {
@@ -835,57 +831,27 @@ export function createApp(
     response.send(renderLearnPage());
   });
 
-  app.get(
-    "/watch",
-    asyncRoute(async (_request, response) => {
-      const entries = await listWatchroomEntries(publicServices);
-      if (entries.length === 0) {
-        response.status(503).send(renderEmptyState("Watchrooms", "No lower-court public data is available yet."));
-        return;
-      }
+  const watchrooms = [
+    ["/watch", "Watchrooms", renderWatchIndexPage],
+    ["/watch/old-case-burden", "Old-Case Burden Watchroom", renderOldCaseWatchroomPage],
+    ["/watch/backlog-concentration", "Backlog Concentration Watchroom", renderBacklogConcentrationWatchroomPage],
+    ["/watch/persistent-pressure", "Persistent Pressure Watchroom", renderPersistentPressureWatchroomPage],
+  ] as const;
 
-      response.send(renderWatchIndexPage(entries));
-    }),
-  );
+  for (const [path, title, render] of watchrooms) {
+    app.get(
+      path,
+      asyncRoute(async (_request, response) => {
+        const entries = await listWatchroomEntries(publicServices);
+        if (entries.length === 0) {
+          response.status(503).send(renderEmptyState(title, "No lower-court public data is available yet."));
+          return;
+        }
 
-  app.get(
-    "/watch/old-case-burden",
-    asyncRoute(async (_request, response) => {
-      const entries = await listWatchroomEntries(publicServices);
-      if (entries.length === 0) {
-        response.status(503).send(renderEmptyState("Old-Case Burden Watchroom", "No lower-court public data is available yet."));
-        return;
-      }
-
-      response.send(renderOldCaseWatchroomPage(entries));
-    }),
-  );
-
-  app.get(
-    "/watch/backlog-concentration",
-    asyncRoute(async (_request, response) => {
-      const entries = await listWatchroomEntries(publicServices);
-      if (entries.length === 0) {
-        response.status(503).send(renderEmptyState("Backlog Concentration Watchroom", "No lower-court public data is available yet."));
-        return;
-      }
-
-      response.send(renderBacklogConcentrationWatchroomPage(entries));
-    }),
-  );
-
-  app.get(
-    "/watch/persistent-pressure",
-    asyncRoute(async (_request, response) => {
-      const entries = await listWatchroomEntries(publicServices);
-      if (entries.length === 0) {
-        response.status(503).send(renderEmptyState("Persistent Pressure Watchroom", "No lower-court public data is available yet."));
-        return;
-      }
-
-      response.send(renderPersistentPressureWatchroomPage(entries));
-    }),
-  );
+        response.send(render(entries));
+      }),
+    );
+  }
 
   app.get("/press/logo-light.svg", (_request, response) => {
     response.setHeader("Content-Type", "image/svg+xml");
@@ -1639,13 +1605,13 @@ export function createApp(
       "/operator/runs/:runId",
       operatorOnly(config),
       asyncRoute(async (request, response) => {
-        const inspection = await findRunInspectionAcrossServices(readRouteParam(request.params.runId), serviceMap);
-        if (!inspection) {
+        const resolved = await findRunServiceAcrossServices(readRouteParam(request.params.runId), serviceMap);
+        if (!resolved) {
           response.status(404).json({ error: "Run not found." });
           return;
         }
 
-        response.json(inspection);
+        response.json(resolved.inspection);
       }),
     );
 
@@ -2115,21 +2081,6 @@ function readOperatorRequestedProfile(request: Request) {
   }
 
   return selected;
-}
-
-async function findRunInspectionAcrossServices(runId: string, services: PublicServiceMap) {
-  for (const service of Object.values(services)) {
-    if (!service) {
-      continue;
-    }
-
-    const inspection = await service.inspectRun(runId);
-    if (inspection) {
-      return inspection;
-    }
-  }
-
-  return null;
 }
 
 async function findRunServiceAcrossServices(runId: string, services: PublicServiceMap) {
