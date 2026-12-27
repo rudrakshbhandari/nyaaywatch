@@ -274,7 +274,6 @@ export function renderHighCourtOverviewPage(
     title: `${profile.courtName} — NyaayWatch`,
     body,
     activeNav: "home",
-    brandHref: context.brandHref,
     brandTag: context.brandTag,
     navLinks: context.navLinks,
     stateLinks: context.highCourtLinks,
