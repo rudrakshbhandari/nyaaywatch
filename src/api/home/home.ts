@@ -26,7 +26,7 @@ import {
   formatClearancePer100,
   formatOldCaseBurdenValue,
   formatWatchlistPersistenceValue,
-  type MonthlyActivityInputs,
+  monthlyActivityInputs,
 } from "../pages/metric-insights.js";
 import { INVESTIGATION_WORKFLOW_CSS, renderInvestigationWorkflow } from "../pages/investigation-workflow.js";
 
@@ -34,7 +34,8 @@ export function renderHome(snapshot: PublishedSnapshot, context: PublicPageConte
   const model = buildViewModel(snapshot);
   const copy = buildCopy(model, context.publicScopeDescription, context.lowerCourtCopy);
   const n = copy.bigNumbers;
-  const stateMonthlyActivity = monthlyActivityInputs(snapshot.stats);
+  const stateMonthlyActivity = snapshot.stats;
+  const [digits, unit = ""] = model.pendingLakh.split(" ");
 
   const trendBars = renderTrendChart(model);
   const topDistrictPersistence = buildWatchlistPersistenceMetric(
@@ -84,7 +85,7 @@ export function renderHome(snapshot: PublishedSnapshot, context: PublicPageConte
     <section class="numbers" aria-label="Headline numbers">
       <div class="numbers__grid">
         <article class="numbers__cell" id="stat-pending">
-          <div class="numbers__value">${escapeHtml(extractLakhDigits(model.pendingLakh))}<span class="numbers__unit">${escapeHtml(extractLakhUnit(model.pendingLakh))}</span></div>
+          <div class="numbers__value">${escapeHtml(digits)}<span class="numbers__unit">${escapeHtml(unit)}</span></div>
           <div class="numbers__label"><a href="${context.routes.methodology}#metric-backlog">${escapeHtml(n.pending.label)}</a> ${infoIcon("backlog")}</div>
           <p class="numbers__caption">${escapeHtml(n.pending.caption)}</p>
         </article>
@@ -217,25 +218,17 @@ export function renderHome(snapshot: PublishedSnapshot, context: PublicPageConte
     </script>
 
     <section class="watchlist">
-      <header class="section-head">
-        <h2>${escapeHtml(copy.sectionWatchlist)}</h2>
-        <p class="section-head__lede">${escapeHtml(copy.sectionWatchlistLede)}</p>
-      </header>
+      ${renderSectionHead({ headline: copy.sectionWatchlist, lede: copy.sectionWatchlistLede })}
       <div class="watchlist__grid">${watchlistCards}</div>
     </section>
 
     <section class="trend">
-      <header class="section-head">
-        <h2>${escapeHtml(copy.sectionTrend)}</h2>
-        <p class="section-head__lede">${escapeHtml(copy.sectionTrendLede)}</p>
-      </header>
+      ${renderSectionHead({ headline: copy.sectionTrend, lede: copy.sectionTrendLede })}
       ${trendBars}
     </section>
 
     <section class="about">
-      <header class="section-head">
-        <h2>${escapeHtml(copy.sectionWhat)}</h2>
-      </header>
+      ${renderSectionHead({ headline: copy.sectionWhat })}
       <p class="about__body">${escapeHtml(copy.sectionWhatBody)}</p>
     </section>
   `;
@@ -266,31 +259,6 @@ export function renderHome(snapshot: PublishedSnapshot, context: PublicPageConte
       imageAlt: `NyaayWatch — ${copy.headline}`,
     },
   });
-}
-
-function extractLakhDigits(formatted: string): string {
-  const match = formatted.match(/^([\d.,]+)\s*(lakh|crore)?$/i);
-  if (match && match[1]) return match[1];
-  return formatted;
-}
-
-function extractLakhUnit(formatted: string): string {
-  const match = formatted.match(/^[\d.,]+\s*(lakh|crore)$/i);
-  if (match && match[1]) return match[1];
-  return "";
-}
-
-function monthlyActivityInputs(input: {
-  pendingCases?: number;
-  backlogCases?: number;
-  filedLastMonthCases: number;
-  clearedLastMonthCases: number;
-}): MonthlyActivityInputs {
-  return {
-    pendingCases: input.pendingCases ?? input.backlogCases ?? 0,
-    filedLastMonthCases: input.filedLastMonthCases,
-    clearedLastMonthCases: input.clearedLastMonthCases,
-  };
 }
 
 function renderTrendChart(model: HomeViewModel): string {
