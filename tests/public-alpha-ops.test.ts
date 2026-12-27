@@ -22,6 +22,14 @@ vi.mock("../src/dev/release-verification.js", () => ({
   verifyPublicRelease,
 }));
 
+function release(sourceSnapshotAt: string, publishedAt: string, currentFreshnessDays: number) {
+  return { snapshot: { sourceSnapshotAt, publishedAt, currentFreshnessDays, qualityState: "complete" } };
+}
+
+function completedRun(run: { id: string; stateCode: string; sourceSnapshotAt: string; completedAt: string }) {
+  return Response.json({ runs: [{ ...run, status: "completed" }] });
+}
+
 describe("public alpha ops verification", () => {
   global.fetch = fetchMock as typeof fetch;
 
@@ -45,7 +53,7 @@ describe("public alpha ops verification", () => {
     { status: "published", completedAt: "not-a-date" },
   ])("does not clear lag with $status and $completedAt", async (recent) => {
     listPublicStateProfiles.mockReturnValueOnce([{ stateCode: "HP", stateName: "Himachal Pradesh", stateSlug: "himachal-pradesh" }]);
-    verifyPublicRelease.mockResolvedValueOnce({ snapshot: { qualityState: "complete", currentFreshnessDays: 0 } });
+    verifyPublicRelease.mockResolvedValueOnce(release("2026-04-18T00:00:00.000Z", "2026-04-18T08:00:00.000Z", 0));
     const older = {
       id: "older", stateCode: "HP", sourceSnapshotAt: "2026-04-13T00:00:00.000Z",
       status: "published", completedAt: "2026-04-13T08:00:00.000Z",
@@ -66,98 +74,24 @@ describe("public alpha ops verification", () => {
       { stateCode: "PB", stateName: "Punjab", stateSlug: "punjab" },
     ]);
     verifyPublicRelease
-      .mockResolvedValueOnce({
-        baseUrl: "https://nyaaywatch.in",
-        checkedAt: "2026-04-18T12:00:00.000Z",
-        target: {
-          stateCode: "HP",
-          stateName: "Himachal Pradesh",
-          stateSlug: "himachal-pradesh",
-          statsPath: "/v1/stats/himachal",
-          districtsPath: "/v1/districts",
-          trendsPath: "/v1/trends",
-          dataPagePath: "/data",
-          districtsCsvPath: "/data/districts.csv",
-        },
-        snapshot: {
-          sourceSnapshotAt: "2026-04-18T00:00:00.000Z",
-          publishedAt: "2026-04-18T08:00:00.000Z",
-          freshnessDaysAtPublish: 0,
-          currentFreshnessDays: 0,
-          methodologyVersion: "2026.04-alpha",
-          qualityState: "complete",
-          publishedFromRunId: "run_hp",
-          replayedFromRunId: null,
-        },
-        health: { region: "centralindia", stateCode: "HP" },
-        districtCount: 12,
-        trendCount: 2,
-        csvMetadataParity: true,
-        publicDataCacheProtected: true,
-        operatorAuthProtected: true,
-      })
-      .mockResolvedValueOnce({
-        baseUrl: "https://nyaaywatch.in",
-        checkedAt: "2026-04-18T12:00:00.000Z",
-        target: {
-          stateCode: "PB",
-          stateName: "Punjab",
-          stateSlug: "punjab",
-          statsPath: "/v1/states/punjab/stats",
-          districtsPath: "/v1/states/punjab/districts",
-          trendsPath: "/v1/states/punjab/trends",
-          dataPagePath: "/states/punjab/data",
-          districtsCsvPath: "/states/punjab/data/districts.csv",
-        },
-        snapshot: {
-          sourceSnapshotAt: "2026-04-17T00:00:00.000Z",
-          publishedAt: "2026-04-18T08:05:00.000Z",
-          freshnessDaysAtPublish: 1,
-          currentFreshnessDays: 1,
-          methodologyVersion: "2026.04-alpha",
-          qualityState: "complete",
-          publishedFromRunId: "run_pb",
-          replayedFromRunId: null,
-        },
-        health: { region: "centralindia", stateCode: "HP" },
-        districtCount: 22,
-        trendCount: 1,
-        csvMetadataParity: true,
-        publicDataCacheProtected: true,
-        operatorAuthProtected: true,
-      });
+      .mockResolvedValueOnce(release("2026-04-18T00:00:00.000Z", "2026-04-18T08:00:00.000Z", 0))
+      .mockResolvedValueOnce(release("2026-04-17T00:00:00.000Z", "2026-04-18T08:05:00.000Z", 1));
     fetchMock
       .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            runs: [
-              {
-                id: "run_hp_latest",
-                stateCode: "HP",
-                sourceSnapshotAt: "2026-04-18T00:00:00.000Z",
-                status: "completed",
-                completedAt: "2026-04-18T08:10:00.000Z",
-              },
-            ],
-          }),
-          { status: 200, headers: { "content-type": "application/json" } },
-        ),
+        completedRun({
+          id: "run_hp_latest",
+          stateCode: "HP",
+          sourceSnapshotAt: "2026-04-18T00:00:00.000Z",
+          completedAt: "2026-04-18T08:10:00.000Z",
+        }),
       )
       .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            runs: [
-              {
-                id: "run_pb_latest",
-                stateCode: "PB",
-                sourceSnapshotAt: "2026-04-14T00:00:00.000Z",
-                status: "completed",
-                completedAt: "2026-04-18T08:12:00.000Z",
-              },
-            ],
-          }),
-          { status: 200, headers: { "content-type": "application/json" } },
-        ),
+        completedRun({
+          id: "run_pb_latest",
+          stateCode: "PB",
+          sourceSnapshotAt: "2026-04-14T00:00:00.000Z",
+          completedAt: "2026-04-18T08:12:00.000Z",
+        }),
       );
 
     const { assertPublicAlphaOperationsHealthy, verifyPublicAlphaOperations } = await import(
@@ -180,53 +114,16 @@ describe("public alpha ops verification", () => {
 
   it("retries transient operator run-history fetch failures before marking a target unhealthy", async () => {
     listPublicStateProfiles.mockReturnValueOnce([{ stateCode: "HP", stateName: "Himachal Pradesh", stateSlug: "himachal-pradesh" }]);
-    verifyPublicRelease.mockResolvedValueOnce({
-      baseUrl: "https://nyaaywatch.in",
-      checkedAt: "2026-06-01T05:30:00.000Z",
-      target: {
-        stateCode: "HP",
-        stateName: "Himachal Pradesh",
-        stateSlug: "himachal-pradesh",
-        statsPath: "/v1/stats/himachal",
-        districtsPath: "/v1/districts",
-        trendsPath: "/v1/trends",
-        dataPagePath: "/data",
-        districtsCsvPath: "/data/districts.csv",
-      },
-      snapshot: {
-        sourceSnapshotAt: "2026-06-01T00:00:00.000Z",
-        publishedAt: "2026-06-01T03:00:00.000Z",
-        freshnessDaysAtPublish: 0,
-        currentFreshnessDays: 0,
-        methodologyVersion: "2026.04-alpha",
-        qualityState: "complete",
-        publishedFromRunId: "run_hp",
-        replayedFromRunId: null,
-      },
-      health: { region: "centralindia", stateCode: "HP" },
-      districtCount: 12,
-      trendCount: 5,
-      csvMetadataParity: true,
-      publicDataCacheProtected: true,
-      operatorAuthProtected: true,
-    });
+    verifyPublicRelease.mockResolvedValueOnce(release("2026-06-01T00:00:00.000Z", "2026-06-01T03:00:00.000Z", 0));
     fetchMock
       .mockRejectedValueOnce(new Error("The operation was aborted due to timeout"))
       .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            runs: [
-              {
-                id: "run_hp_latest",
-                stateCode: "HP",
-                sourceSnapshotAt: "2026-06-01T00:00:00.000Z",
-                status: "completed",
-                completedAt: "2026-06-01T03:01:00.000Z",
-              },
-            ],
-          }),
-          { status: 200, headers: { "content-type": "application/json" } },
-        ),
+        completedRun({
+          id: "run_hp_latest",
+          stateCode: "HP",
+          sourceSnapshotAt: "2026-06-01T00:00:00.000Z",
+          completedAt: "2026-06-01T03:01:00.000Z",
+        }),
       );
 
     const { assertPublicAlphaOperationsHealthy, verifyPublicAlphaOperations } = await import(
@@ -259,106 +156,24 @@ describe("public alpha ops verification", () => {
       publicBeta: true,
     });
     verifyPublicRelease
-      .mockResolvedValueOnce({
-        baseUrl: "https://nyaaywatch.in",
-        checkedAt: "2026-04-18T12:00:00.000Z",
-        target: {
-          tier: "high_court",
-          identifier: "HPHC",
-          label: "High Court of Himachal Pradesh",
-          courtCode: "HPHC",
-          courtName: "High Court of Himachal Pradesh",
-          courtSlug: "himachal",
-          statsPath: "/v1/high-courts/himachal/stats",
-          trendsPath: "/v1/high-courts/himachal/trends",
-          dataPagePath: "/high-courts/himachal/data",
-          operatorAuthPath: "/operator/high-courts/himachal/publications",
-        },
-        snapshot: {
-          sourceSnapshotAt: "2026-04-18T00:00:00.000Z",
-          referenceDateAt: "2026-04-18T00:00:00.000Z",
-          referenceDateKind: "source_snapshot_at",
-          publishedAt: "2026-04-18T08:00:00.000Z",
-          freshnessDaysAtPublish: 0,
-          currentFreshnessDays: 0,
-          methodologyVersion: "2026.04-alpha",
-          qualityState: "complete",
-          publishedFromRunId: "run_hphc",
-          replayedFromRunId: null,
-        },
-        health: { region: "centralindia", stateCode: "HP" },
-        districtCount: null,
-        trendCount: 1,
-        csvMetadataParity: null,
-        publicDataCacheProtected: true,
-        operatorAuthProtected: true,
-      })
-      .mockResolvedValueOnce({
-        baseUrl: "https://nyaaywatch.in",
-        checkedAt: "2026-04-18T12:00:00.000Z",
-        target: {
-          tier: "supreme_court",
-          identifier: "SCI",
-          label: "Supreme Court of India",
-          courtCode: "SCI",
-          courtName: "Supreme Court of India",
-          courtSlug: "supreme-court",
-          statsPath: "/v1/supreme-court/stats",
-          trendsPath: "/v1/supreme-court/trends",
-          dataPagePath: "/supreme-court/data",
-          operatorAuthPath: "/operator/supreme-court/publications",
-        },
-        snapshot: {
-          sourceSnapshotAt: "2026-04-18T00:00:00.000Z",
-          referenceDateAt: "2026-04-18T00:00:00.000Z",
-          referenceDateKind: "source_snapshot_at",
-          publishedAt: "2026-04-18T08:05:00.000Z",
-          freshnessDaysAtPublish: 0,
-          currentFreshnessDays: 0,
-          methodologyVersion: "2026.04-alpha",
-          qualityState: "complete",
-          publishedFromRunId: "run_sci",
-          replayedFromRunId: null,
-        },
-        health: { region: "centralindia", stateCode: "HP" },
-        districtCount: null,
-        trendCount: 1,
-        csvMetadataParity: null,
-        publicDataCacheProtected: true,
-        operatorAuthProtected: true,
-      });
+      .mockResolvedValueOnce(release("2026-04-18T00:00:00.000Z", "2026-04-18T08:00:00.000Z", 0))
+      .mockResolvedValueOnce(release("2026-04-18T00:00:00.000Z", "2026-04-18T08:05:00.000Z", 0));
     fetchMock
       .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            runs: [
-              {
-                id: "run_hphc",
-                stateCode: "HPHC",
-                sourceSnapshotAt: "2026-04-18T00:00:00.000Z",
-                status: "completed",
-                completedAt: "2026-04-18T08:10:00.000Z",
-              },
-            ],
-          }),
-          { status: 200, headers: { "content-type": "application/json" } },
-        ),
+        completedRun({
+          id: "run_hphc",
+          stateCode: "HPHC",
+          sourceSnapshotAt: "2026-04-18T00:00:00.000Z",
+          completedAt: "2026-04-18T08:10:00.000Z",
+        }),
       )
       .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            runs: [
-              {
-                id: "run_sci",
-                stateCode: "SCI",
-                sourceSnapshotAt: "2026-04-18T00:00:00.000Z",
-                status: "completed",
-                completedAt: "2026-04-18T08:12:00.000Z",
-              },
-            ],
-          }),
-          { status: 200, headers: { "content-type": "application/json" } },
-        ),
+        completedRun({
+          id: "run_sci",
+          stateCode: "SCI",
+          sourceSnapshotAt: "2026-04-18T00:00:00.000Z",
+          completedAt: "2026-04-18T08:12:00.000Z",
+        }),
       );
 
     const { assertPublicAlphaOperationsHealthy, verifyPublicAlphaOperations } = await import(
@@ -419,44 +234,14 @@ describe("public alpha ops verification", () => {
       ["run_hphc", "HPHC"],
       ["run_sci", "SCI"],
     ]) {
-      verifyPublicRelease.mockResolvedValueOnce({
-        baseUrl: "https://nyaaywatch.in",
-        checkedAt: "2026-06-24T12:00:00.000Z",
-        target: {},
-        snapshot: {
-          sourceSnapshotAt: "2026-06-24T00:00:00.000Z",
-          referenceDateAt: "2026-06-24T00:00:00.000Z",
-          referenceDateKind: "captured_at",
-          publishedAt: "2026-06-24T03:00:00.000Z",
-          freshnessDaysAtPublish: 0,
-          currentFreshnessDays: 0,
-          methodologyVersion: "2026.04-alpha",
-          qualityState: "complete",
-          publishedFromRunId: runId,
-          replayedFromRunId: null,
-        },
-        health: { region: "centralindia", stateCode: "HP" },
-        districtCount: stateCode.endsWith("HC") || stateCode === "SCI" ? null : 1,
-        trendCount: 1,
-        csvMetadataParity: stateCode.endsWith("HC") || stateCode === "SCI" ? null : true,
-        publicDataCacheProtected: true,
-        operatorAuthProtected: true,
-      });
+      verifyPublicRelease.mockResolvedValueOnce(release("2026-06-24T00:00:00.000Z", "2026-06-24T03:00:00.000Z", 0));
       fetchMock.mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            runs: [
-              {
-                id: runId,
-                stateCode,
-                sourceSnapshotAt: "2026-06-24T00:00:00.000Z",
-                status: "completed",
-                completedAt: "2026-06-24T03:00:00.000Z",
-              },
-            ],
-          }),
-          { status: 200, headers: { "content-type": "application/json" } },
-        ),
+        completedRun({
+          id: runId,
+          stateCode,
+          sourceSnapshotAt: "2026-06-24T00:00:00.000Z",
+          completedAt: "2026-06-24T03:00:00.000Z",
+        }),
       );
     }
 
@@ -495,99 +280,25 @@ describe("public alpha ops verification", () => {
       { stateCode: "HR", stateName: "Haryana", stateSlug: "haryana" },
     ]);
     verifyPublicRelease
-      .mockResolvedValueOnce({
-        baseUrl: "https://nyaaywatch.in",
-        checkedAt: "2026-04-18T12:00:00.000Z",
-        target: {
-          stateCode: "HP",
-          stateName: "Himachal Pradesh",
-          stateSlug: "himachal-pradesh",
-          statsPath: "/v1/stats/himachal",
-          districtsPath: "/v1/districts",
-          trendsPath: "/v1/trends",
-          dataPagePath: "/data",
-          districtsCsvPath: "/data/districts.csv",
-        },
-        snapshot: {
-          sourceSnapshotAt: "2026-04-18T00:00:00.000Z",
-          publishedAt: "2026-04-18T08:00:00.000Z",
-          freshnessDaysAtPublish: 0,
-          currentFreshnessDays: 0,
-          methodologyVersion: "2026.04-alpha",
-          qualityState: "complete",
-          publishedFromRunId: "run_hp",
-          replayedFromRunId: null,
-        },
-        health: { region: "centralindia", stateCode: "HP" },
-        districtCount: 12,
-        trendCount: 2,
-        csvMetadataParity: true,
-        publicDataCacheProtected: true,
-        operatorAuthProtected: true,
-      })
-      .mockResolvedValueOnce({
-        baseUrl: "https://nyaaywatch.in",
-        checkedAt: "2026-04-18T12:00:00.000Z",
-        target: {
-          stateCode: "PB",
-          stateName: "Punjab",
-          stateSlug: "punjab",
-          statsPath: "/v1/states/punjab/stats",
-          districtsPath: "/v1/states/punjab/districts",
-          trendsPath: "/v1/states/punjab/trends",
-          dataPagePath: "/states/punjab/data",
-          districtsCsvPath: "/states/punjab/data/districts.csv",
-        },
-        snapshot: {
-          sourceSnapshotAt: "2026-04-15T00:00:00.000Z",
-          publishedAt: "2026-04-15T08:00:00.000Z",
-          freshnessDaysAtPublish: 0,
-          currentFreshnessDays: 3,
-          methodologyVersion: "2026.04-alpha",
-          qualityState: "complete",
-          publishedFromRunId: "run_pb",
-          replayedFromRunId: null,
-        },
-        health: { region: "centralindia", stateCode: "HP" },
-        districtCount: 22,
-        trendCount: 1,
-        csvMetadataParity: true,
-        publicDataCacheProtected: true,
-        operatorAuthProtected: true,
-      })
+      .mockResolvedValueOnce(release("2026-04-18T00:00:00.000Z", "2026-04-18T08:00:00.000Z", 0))
+      .mockResolvedValueOnce(release("2026-04-15T00:00:00.000Z", "2026-04-15T08:00:00.000Z", 3))
       .mockRejectedValueOnce(new Error("Expected https://nyaaywatch.in/v1/states/haryana/stats to return 200, received 500"));
     fetchMock
       .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            runs: [
-              {
-                id: "run_hp_latest",
-                stateCode: "HP",
-                sourceSnapshotAt: "2026-04-18T00:00:00.000Z",
-                status: "completed",
-                completedAt: "2026-04-18T08:10:00.000Z",
-              },
-            ],
-          }),
-          { status: 200, headers: { "content-type": "application/json" } },
-        ),
+        completedRun({
+          id: "run_hp_latest",
+          stateCode: "HP",
+          sourceSnapshotAt: "2026-04-18T00:00:00.000Z",
+          completedAt: "2026-04-18T08:10:00.000Z",
+        }),
       )
       .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            runs: [
-              {
-                id: "run_pb_latest",
-                stateCode: "PB",
-                sourceSnapshotAt: "2026-04-15T00:00:00.000Z",
-                status: "completed",
-                completedAt: "2026-04-15T08:10:00.000Z",
-              },
-            ],
-          }),
-          { status: 200, headers: { "content-type": "application/json" } },
-        ),
+        completedRun({
+          id: "run_pb_latest",
+          stateCode: "PB",
+          sourceSnapshotAt: "2026-04-15T00:00:00.000Z",
+          completedAt: "2026-04-15T08:10:00.000Z",
+        }),
       );
 
     const { assertPublicAlphaOperationsHealthy, verifyPublicAlphaOperations } = await import(
@@ -608,58 +319,26 @@ describe("public alpha ops verification", () => {
 
   it("does not treat an older run source snapshot date as fetch lag when the successful run finished recently", async () => {
     listPublicStateProfiles.mockReturnValueOnce([{ stateCode: "HP", stateName: "Himachal Pradesh", stateSlug: "himachal-pradesh" }]);
-    verifyPublicRelease.mockResolvedValueOnce({
-      baseUrl: "https://nyaaywatch.in",
-      checkedAt: "2026-04-18T12:00:00.000Z",
-      target: {
-        stateCode: "HP",
-        stateName: "Himachal Pradesh",
-        stateSlug: "himachal-pradesh",
-        statsPath: "/v1/stats/himachal",
-        districtsPath: "/v1/districts",
-        trendsPath: "/v1/trends",
-        dataPagePath: "/data",
-        districtsCsvPath: "/data/districts.csv",
-      },
-      snapshot: {
-        sourceSnapshotAt: "2026-04-10T00:00:00.000Z",
-        publishedAt: "2026-04-15T08:00:00.000Z",
-        freshnessDaysAtPublish: 5,
-        currentFreshnessDays: 8,
-        methodologyVersion: "2026.04-alpha",
-        qualityState: "complete",
-        publishedFromRunId: "run_hp_published",
-        replayedFromRunId: null,
-      },
-      health: { region: "centralindia", stateCode: "HP" },
-      districtCount: 12,
-      trendCount: 3,
-      csvMetadataParity: true,
-      publicDataCacheProtected: true,
-      operatorAuthProtected: true,
-    });
+    verifyPublicRelease.mockResolvedValueOnce(release("2026-04-10T00:00:00.000Z", "2026-04-15T08:00:00.000Z", 8));
     fetchMock.mockResolvedValueOnce(
-      new Response(
-        JSON.stringify({
-          runs: [
-            {
-              id: "run_hp_latest",
-              stateCode: "HP",
-              sourceSnapshotAt: "2026-04-14T00:00:00.000Z",
-              status: "completed",
-              completedAt: "2026-04-17T20:10:06.000Z",
-            },
-            {
-              id: "run_hp_published",
-              stateCode: "HP",
-              sourceSnapshotAt: "2026-04-10T00:00:00.000Z",
-              status: "published",
-              completedAt: "2026-04-15T04:44:05.000Z",
-            },
-          ],
-        }),
-        { status: 200, headers: { "content-type": "application/json" } },
-      ),
+      Response.json({
+        runs: [
+          {
+            id: "run_hp_latest",
+            stateCode: "HP",
+            sourceSnapshotAt: "2026-04-14T00:00:00.000Z",
+            status: "completed",
+            completedAt: "2026-04-17T20:10:06.000Z",
+          },
+          {
+            id: "run_hp_published",
+            stateCode: "HP",
+            sourceSnapshotAt: "2026-04-10T00:00:00.000Z",
+            status: "published",
+            completedAt: "2026-04-15T04:44:05.000Z",
+          },
+        ],
+      }),
     );
 
     const { verifyPublicAlphaOperations } = await import("../src/dev/public-alpha-ops.js");
