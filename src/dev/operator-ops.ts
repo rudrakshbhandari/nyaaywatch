@@ -102,60 +102,29 @@ export async function runOperatorInvocation(
   try {
     const store = PgWarehouseStore.fromPool(pool);
     const artifactStore = createArtifactStore(config);
+    let service: PublishedSnapshotService | PublishedHighCourtSnapshotService | PublishedSupremeCourtSnapshotService;
     if (invocation.supremeCourt) {
-      const supremeCourtService = new PublishedSupremeCourtSnapshotService(
+      service = new PublishedSupremeCourtSnapshotService(
         config,
         getSupremeCourtProfile(),
         store,
         artifactStore,
         createSupremeCourtSourceClient(),
       );
-
-      switch (invocation.command) {
-        case "fetch":
-          return await supremeCourtService.captureRun(invocation.note);
-        case "publications":
-          return await supremeCourtService.listPublicationHistory();
-        case "inspect":
-          return await supremeCourtService.inspectRun(invocation.targetId!);
-        case "publish":
-          return await supremeCourtService.publishRun(invocation.targetId!, invocation.note);
-        case "replay":
-          return await supremeCourtService.replayRun(invocation.targetId!, invocation.note);
-        case "rollback":
-          return await supremeCourtService.rollbackPublication(invocation.targetId!, invocation.note);
-      }
-    }
-
-    if (invocation.highCourtCode) {
+    } else if (invocation.highCourtCode) {
       const highCourtProfile = getRequiredHighCourtProfile(invocation.highCourtCode);
-      const highCourtService = new PublishedHighCourtSnapshotService(
+      service = new PublishedHighCourtSnapshotService(
         config,
         highCourtProfile,
         store,
         artifactStore,
         createHighCourtSourceClient(highCourtProfile.courtCode),
       );
-
-      switch (invocation.command) {
-        case "fetch":
-          return await highCourtService.captureRun(invocation.note);
-        case "publications":
-          return await highCourtService.listPublicationHistory();
-        case "inspect":
-          return await highCourtService.inspectRun(invocation.targetId!);
-        case "publish":
-          return await highCourtService.publishRun(invocation.targetId!, invocation.note);
-        case "replay":
-          return await highCourtService.replayRun(invocation.targetId!, invocation.note);
-        case "rollback":
-          return await highCourtService.rollbackPublication(invocation.targetId!, invocation.note);
-      }
+    } else {
+      const sourceClient = new NjdgStateSourceClient(profile);
+      const newsletter = invocation.command === "publish" ? new NewsletterService(pool, config) : undefined;
+      service = new PublishedSnapshotService(config, profile, store, artifactStore, sourceClient, newsletter);
     }
-
-    const sourceClient = new NjdgStateSourceClient(profile);
-    const newsletter = invocation.command === "publish" ? new NewsletterService(pool, config) : undefined;
-    const service = new PublishedSnapshotService(config, profile, store, artifactStore, sourceClient, newsletter);
 
     switch (invocation.command) {
       case "fetch":
