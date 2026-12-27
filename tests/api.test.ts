@@ -158,7 +158,10 @@ describe("HTTP routes", () => {
     expect(secondArchivePage.body.snapshots[0].snapshot.referenceDateAt).toBe("2026-04-10T00:00:00.000Z");
     expect((await request(app).get("/v1/archive?limit=101")).status).toBe(400);
 
+    const readDefaultSnapshot = vi.spyOn(context.service, "getPublishedSnapshot");
     const homepage = await request(app).get("/");
+    expect(readDefaultSnapshot).toHaveBeenCalledTimes(1);
+    readDefaultSnapshot.mockRestore();
     expect(homepage.status).toBe(200);
     expect(homepage.text).toContain('rel="icon"');
     expect(homepage.text).toContain("data:image/svg+xml,");

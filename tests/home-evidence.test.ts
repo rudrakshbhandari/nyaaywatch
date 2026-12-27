@@ -44,7 +44,6 @@ describe("lower-court homepage evidence", () => {
       highCourtEntries: [],
       lowerCourtSnapshot: snapshot,
       lowerCourtContext: buildPublicPageContext(punjab, profiles),
-      availableStateProfiles: profiles,
       stateMapEntries: profiles.map((profile, index) => ({
         profile,
         stats: { ...snapshot.stats, pendingCases: index === 0 ? snapshot.stats.pendingCases : 38720 },
