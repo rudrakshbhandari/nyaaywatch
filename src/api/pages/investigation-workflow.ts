@@ -1,7 +1,6 @@
 import { escapeHtml } from "../../lib/html.js";
 
 export interface InvestigationStep {
-  eyebrow: string;
   title: string;
   body: string;
   href: string;
@@ -29,10 +28,10 @@ export function renderInvestigationWorkflow(options: InvestigationWorkflowOption
   `;
 }
 
-function renderInvestigationStep(step: InvestigationStep): string {
+function renderInvestigationStep(step: InvestigationStep, index: number): string {
   return `
     <article class="investigation-step">
-      <p class="investigation-step__eyebrow">${escapeHtml(step.eyebrow)}</p>
+      <p class="investigation-step__eyebrow">${String(index + 1).padStart(2, "0")}</p>
       <h3>${escapeHtml(step.title)}</h3>
       <p>${escapeHtml(step.body)}</p>
       <a href="${escapeHtml(step.href)}">${escapeHtml(step.cta)}</a>

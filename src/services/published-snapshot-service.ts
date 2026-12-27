@@ -27,6 +27,7 @@ import { sha256 } from "../lib/hash.js";
 import type { NjdgStateProfile } from "../geographies.js";
 import type { NewsletterService } from "./newsletter-service.js";
 import { PublicCacheInvalidationService } from "./public-cache-invalidation.js";
+import { assertPublishableRun, requireArtifact } from "./publication-checks.js";
 
 const RAW_CAPTURE_ARTIFACT_TYPE = "raw-njdg-html-bundle";
 const SNAPSHOT_CANDIDATE_ARTIFACT_TYPE = "snapshot-candidate-json";
@@ -374,7 +375,11 @@ export class PublishedSnapshotService {
       throw new Error(`Run ${runId} was not found.`);
     }
 
-    assertPublishableRun(inspection);
+    assertPublishableRun(inspection, RAW_CAPTURE_ARTIFACT_TYPE, SNAPSHOT_CANDIDATE_ARTIFACT_TYPE);
+    if (!inspection.candidate) {
+      throw new Error(`Run ${inspection.run.id} does not have a valid snapshot candidate.`);
+    }
+
     const payload = materializePayload(
       inspection.candidate,
       new Date().toISOString(),
@@ -790,32 +795,6 @@ function materializePayload(
   });
 
   return nextPayload;
-}
-
-function assertPublishableRun(inspection: RunInspection): asserts inspection is RunInspection & { candidate: SnapshotCandidate } {
-  if (inspection.run.status !== "completed") {
-    throw new Error(`Run ${inspection.run.id} is not ready to publish. Current status: ${inspection.run.status}.`);
-  }
-
-  if (inspection.run.qualityState === "partial") {
-    throw new Error(`Run ${inspection.run.id} is incomplete and cannot be published.`);
-  }
-
-  requireArtifact(inspection.artifacts, RAW_CAPTURE_ARTIFACT_TYPE);
-  requireArtifact(inspection.artifacts, SNAPSHOT_CANDIDATE_ARTIFACT_TYPE);
-
-  if (!inspection.candidate) {
-    throw new Error(`Run ${inspection.run.id} does not have a valid snapshot candidate.`);
-  }
-}
-
-function requireArtifact(artifacts: ArtifactRecord[], artifactType: string): ArtifactRecord {
-  const artifact = artifacts.find((item) => item.artifactType === artifactType);
-  if (!artifact) {
-    throw new Error(`Run is missing required artifact: ${artifactType}.`);
-  }
-
-  return artifact;
 }
 
 function buildRawArtifactKey(deployEnv: AppConfig["DEPLOY_ENV"], stateCode: string, runId: string, referenceDateAt: string): string {

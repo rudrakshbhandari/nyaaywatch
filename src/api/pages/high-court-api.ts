@@ -106,7 +106,6 @@ export function renderHighCourtApiPage(context: PublicHighCourtPageContext): str
     title: "High Court API — NyaayWatch",
     body,
     activeNav: "api",
-    brandHref: context.brandHref,
     brandTag: context.brandTag,
     navLinks: context.navLinks,
     stateLinks: context.highCourtLinks,

@@ -103,7 +103,7 @@ export function buildNationalHomeViewModel(input: {
     supremeCourt: {
       snapshot: input.supremeCourtSnapshot,
       referenceLabel: input.supremeCourtSnapshot
-        ? describeSupremeCourtReference(input.supremeCourtSnapshot.snapshot)
+        ? describeReferenceDate(input.supremeCourtSnapshot.snapshot)
         : null,
       pendingTotalDisplay: input.supremeCourtSnapshot
         ? input.supremeCourtSnapshot.stats.pendingTotalCases.toLocaleString("en-IN")
@@ -130,10 +130,7 @@ export function buildNationalHomeViewModel(input: {
         .sort(compareHighCourtPressure)
         .map(({ profile, snapshot }) => ({
         profile,
-        referenceLabel:
-          snapshot.snapshot.referenceDateKind === "captured_at"
-            ? `Captured ${formatDate(snapshot.snapshot.referenceDateAt)}`
-            : `Source snapshot ${formatDate(snapshot.snapshot.referenceDateAt)}`,
+        referenceLabel: describeReferenceDate(snapshot.snapshot),
         pendingDisplay: formatLakh(snapshot.stats.pendingTotalCases),
         clearanceRateDisplay: formatClearanceRateDisplay(
           snapshot.stats.disposedLastMonthTotalCases,
@@ -222,7 +219,9 @@ export function describePileTrend(institutedCases: number, disposedCases: number
   return { tone: "neutral", label: "Steady" };
 }
 
-function describeSupremeCourtReference(snapshot: SupremeCourtPublishedSnapshot["snapshot"]) {
+export function describeReferenceDate(
+  snapshot: HighCourtPublishedSnapshot["snapshot"] | SupremeCourtPublishedSnapshot["snapshot"],
+) {
   return snapshot.referenceDateKind === "captured_at"
     ? `Captured ${formatDate(snapshot.referenceDateAt)}`
     : `Source snapshot ${formatDate(snapshot.referenceDateAt)}`;

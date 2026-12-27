@@ -3,8 +3,13 @@ import type { SupremeCourtProfile } from "../../supreme-court.js";
 import { renderPageShell } from "../design/shell.js";
 import { renderBadge, renderSectionHead, renderStatTile } from "../design/ui.js";
 import type { PublicSupremeCourtPageContext } from "../public-supreme-court.js";
-import { describeClearanceTrend, describePileChange, describePileTrend } from "../home/national-view-model.js";
-import { formatDate } from "../home/view-model.js";
+import {
+  describeClearanceTrend,
+  describePileChange,
+  describePileTrend,
+  describeReferenceDate,
+  formatClearanceRateDisplay,
+} from "../home/national-view-model.js";
 import {
   calculateBacklogMovementShare,
   calculateBreakEvenClearancesNeeded,
@@ -96,28 +101,24 @@ export function renderSupremeCourtOverviewPage(
         "Supreme Court totals are separate from High Court and district figures, which use different measures.",
       steps: [
         {
-          eyebrow: "01",
           title: "Read the aggregate",
           body: "Start with Supreme Court backlog pressure, clearance pace, and registered or unregistered pending totals.",
           href: context.routes.methodology,
           cta: "Read methodology",
         },
         {
-          eyebrow: "02",
           title: "Move to High Courts",
           body: "Open the High Court index for court-by-court pages with their own source boundaries and coverage labels.",
           href: "/high-courts",
           cta: "Browse High Courts",
         },
         {
-          eyebrow: "03",
           title: "Open lower courts",
           body: "Use the national map to reach state and district pages, movers, comparisons, and district evidence.",
           href: "/#map",
           cta: "Open map",
         },
         {
-          eyebrow: "04",
           title: "Data and citations",
           body: "Use the data, API, and press pages to cite these figures.",
           href: context.routes.data,
@@ -243,7 +244,6 @@ export function renderSupremeCourtOverviewPage(
     title: "Supreme Court — NyaayWatch",
     body,
     activeNav: "home",
-    brandHref: context.brandHref,
     brandTag: context.brandTag,
     navLinks: context.navLinks,
     ticker: `SUPREME COURT · ${referenceLabel.toUpperCase()} · ${snapshot.snapshot.methodologyVersion}`,
@@ -255,20 +255,6 @@ export function renderSupremeCourtOverviewPage(
       sourceAttribution: snapshot.snapshot.sourceAttribution,
     },
   });
-}
-
-function formatClearanceRateDisplay(disposedCases: number, institutedCases: number) {
-  if (institutedCases <= 0) {
-    return "—";
-  }
-
-  return ((disposedCases / institutedCases) * 100).toFixed(1);
-}
-
-function describeReferenceDate(snapshot: SupremeCourtPublishedSnapshot["snapshot"]) {
-  return snapshot.referenceDateKind === "captured_at"
-    ? `Captured ${formatDate(snapshot.referenceDateAt)}`
-    : `Source snapshot ${formatDate(snapshot.referenceDateAt)}`;
 }
 
 const SUPREME_COURT_OVERVIEW_CSS = `

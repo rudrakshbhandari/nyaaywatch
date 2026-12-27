@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Fixture-based regression tests for Codex review-loop terminal actions."""
 
-from datetime import datetime, timezone
 import importlib.util
 from pathlib import Path
 import sys
@@ -19,7 +18,6 @@ SPEC.loader.exec_module(review_status)
 
 HEAD = "a" * 40
 REQUESTED_AT = "2026-08-01T12:00:00Z"
-NOW = datetime(2026, 8, 1, 12, 5, tzinfo=timezone.utc)
 
 
 def fixture(**overrides):
@@ -59,7 +57,7 @@ class ReviewLoopClassifierTest(unittest.TestCase):
             )
 
         self.assertEqual(checks[0]["bucket"], "pending")
-        verdict = review_status.classify(fixture(request=None, checks=checks), NOW)
+        verdict = review_status.classify(fixture(request=None, checks=checks))
         self.assertEqual(verdict["action"], "request_review")
         self.assertFalse(verdict["terminal"])
 
@@ -108,8 +106,6 @@ class ReviewLoopClassifierTest(unittest.TestCase):
                     self.assertTrue(threads_fetched)
                     return {"headRefOid": HEAD}
                 return {"state": "OPEN", "baseRefName": "main", "headRefOid": HEAD, "url": "https://example.test/pr/428"}
-            if args[:3] == ("pr", "checks", "428"):
-                return []
             if args[:2] == ("api", "repos/rudrakshbhandari/nyaaywatch/branches/main/protection/required_status_checks"):
                 return {"contexts": []}
             self.fail(f"unexpected gh call: {args}")
@@ -144,46 +140,31 @@ class ReviewLoopClassifierTest(unittest.TestCase):
 
     def test_clean_review_with_passing_checks_is_ready_and_never_polls_again(self):
         review = {"user": {"login": "openai-codex"}, "commit_id": HEAD, "submitted_at": REQUESTED_AT, "state": "APPROVED", "body": ""}
-        verdict = review_status.classify(fixture(reviews=[review]), NOW)
+        verdict = review_status.classify(fixture(reviews=[review]))
         self.assertEqual(verdict["action"], "ready")
         self.assertTrue(verdict["terminal"])
 
     def test_empty_commented_review_with_no_threads_is_a_terminal_clean_verdict(self):
         review = {"user": {"login": "openai-codex"}, "commit_id": HEAD, "submitted_at": REQUESTED_AT, "state": "COMMENTED", "body": ""}
-        verdict = review_status.classify(fixture(reviews=[review]), NOW)
+        verdict = review_status.classify(fixture(reviews=[review]))
         self.assertEqual(verdict["action"], "ready")
         self.assertTrue(verdict["terminal"])
 
     def test_boilerplate_commented_review_with_no_threads_is_a_terminal_clean_verdict(self):
         review = {"user": {"login": "openai-codex"}, "commit_id": HEAD, "submitted_at": REQUESTED_AT, "state": "COMMENTED", "body": "### 💡 Codex Review\n**Reviewed commit:** `abc`\nAbout Codex in GitHub"}
-        verdict = review_status.classify(fixture(reviews=[review]), NOW)
+        verdict = review_status.classify(fixture(reviews=[review]))
         self.assertEqual(verdict["action"], "ready")
         self.assertTrue(verdict["terminal"])
 
     def test_clean_review_waits_only_for_pending_required_checks(self):
         review = {"user": {"login": "openai-codex"}, "commit_id": HEAD, "submitted_at": REQUESTED_AT, "state": "APPROVED", "body": ""}
-        verdict = review_status.classify(fixture(reviews=[review], checks=[{"name": "CI", "bucket": "pending"}]), NOW)
+        verdict = review_status.classify(fixture(reviews=[review], checks=[{"name": "CI", "bucket": "pending"}]))
         self.assertEqual(verdict["action"], "wait")
         self.assertFalse(verdict["terminal"])
-
-    def test_codex_clear_waits_for_required_checks_without_timing_out(self):
-        review = {"user": {"login": "openai-codex"}, "commit_id": HEAD, "submitted_at": REQUESTED_AT, "state": "APPROVED", "body": ""}
-        verdict = review_status.classify(
-            fixture(reviews=[review], checks=[{"name": "CI", "bucket": "pending"}]),
-            datetime(2026, 8, 1, 12, 45, tzinfo=timezone.utc),
-        )
-        self.assertEqual(verdict["action"], "wait")
-        self.assertFalse(verdict["terminal"])
-
-    def test_completed_review_is_ready_regardless_of_elapsed_time(self):
-        review = {"user": {"login": "openai-codex"}, "commit_id": HEAD, "submitted_at": REQUESTED_AT, "state": "APPROVED", "body": ""}
-        verdict = review_status.classify(fixture(reviews=[review]), datetime(2026, 8, 1, 12, 16, tzinfo=timezone.utc))
-        self.assertEqual(verdict["action"], "ready")
-        self.assertTrue(verdict["terminal"])
 
     def test_codex_thumbs_up_is_a_clean_review(self):
         reaction = {"content": "+1", "created_at": REQUESTED_AT, "user": {"login": "openai-codex"}}
-        verdict = review_status.classify(fixture(reactions=[reaction]), NOW)
+        verdict = review_status.classify(fixture(reactions=[reaction]))
         self.assertEqual(verdict["action"], "ready")
         self.assertTrue(verdict["terminal"])
 
@@ -193,7 +174,7 @@ class ReviewLoopClassifierTest(unittest.TestCase):
             "created_at": "2026-08-01T12:01:00Z",
             "body": "No issues found on bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
         }
-        verdict = review_status.classify(fixture(comments=[stale_comment]), NOW)
+        verdict = review_status.classify(fixture(comments=[stale_comment]))
         self.assertEqual(verdict["action"], "wait")
         self.assertFalse(verdict["terminal"])
 
@@ -203,7 +184,7 @@ class ReviewLoopClassifierTest(unittest.TestCase):
             "created_at": REQUESTED_AT,
             "body": "👍 100",
         }
-        verdict = review_status.classify(fixture(comments=[comment]), NOW)
+        verdict = review_status.classify(fixture(comments=[comment]))
         self.assertEqual(verdict["action"], "ready")
 
     def test_exact_head_clean_comment_receipt_is_accepted(self):
@@ -222,28 +203,28 @@ class ReviewLoopClassifierTest(unittest.TestCase):
     def test_boilerplate_review_does_not_mask_a_clean_reaction(self):
         review = {"user": {"login": "openai-codex"}, "commit_id": HEAD, "submitted_at": REQUESTED_AT, "state": "COMMENTED", "body": "### 💡 Codex Review\n**Reviewed commit:** `abc`\nAbout Codex in GitHub"}
         reaction = {"content": "+1", "created_at": REQUESTED_AT, "user": {"login": "openai-codex"}}
-        verdict = review_status.classify(fixture(reviews=[review], reactions=[reaction]), NOW)
+        verdict = review_status.classify(fixture(reviews=[review], reactions=[reaction]))
         self.assertEqual(verdict["action"], "ready")
         self.assertTrue(verdict["terminal"])
 
     def test_codex_change_request_requires_remediation(self):
         review = {"user": {"login": "openai-codex"}, "commit_id": HEAD, "submitted_at": REQUESTED_AT, "state": "CHANGES_REQUESTED", "body": "Fix this"}
-        verdict = review_status.classify(fixture(reviews=[review]), NOW)
+        verdict = review_status.classify(fixture(reviews=[review]))
         self.assertEqual(verdict["action"], "fix_feedback")
         self.assertFalse(verdict["terminal"])
 
     def test_failed_required_check_requires_remediation(self):
-        verdict = review_status.classify(fixture(checks=[{"name": "CI", "bucket": "fail"}]), NOW)
+        verdict = review_status.classify(fixture(checks=[{"name": "CI", "bucket": "fail"}]))
         self.assertEqual(verdict["action"], "fix_ci")
         self.assertFalse(verdict["terminal"])
 
     def test_no_verdict_keeps_waiting_without_a_timeout(self):
-        verdict = review_status.classify(fixture(), datetime(2026, 8, 1, 13, 0, tzinfo=timezone.utc))
+        verdict = review_status.classify(fixture())
         self.assertEqual(verdict["action"], "wait")
         self.assertFalse(verdict["terminal"])
 
     def test_new_head_without_a_marker_requests_one_new_review(self):
-        verdict = review_status.classify(fixture(request=None), NOW)
+        verdict = review_status.classify(fixture(request=None))
         self.assertEqual(verdict["action"], "request_review")
         self.assertFalse(verdict["terminal"])
         self.assertIn(HEAD, verdict["request_command"])
@@ -251,13 +232,12 @@ class ReviewLoopClassifierTest(unittest.TestCase):
     def test_failed_required_check_does_not_suppress_a_missing_review_request(self):
         verdict = review_status.classify(
             fixture(request=None, checks=[{"name": "CI", "bucket": "fail"}]),
-            NOW,
         )
         self.assertEqual(verdict["action"], "request_review")
         self.assertFalse(verdict["terminal"])
 
     def test_closed_pr_pauses_without_another_poll(self):
-        verdict = review_status.classify(fixture(state="MERGED"), NOW)
+        verdict = review_status.classify(fixture(state="MERGED"))
         self.assertEqual(verdict["action"], "paused")
         self.assertTrue(verdict["terminal"])
 

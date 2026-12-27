@@ -189,17 +189,12 @@ export const TrendPointSchema = z.object({
   disposalRate: z.number().nonnegative(),
 });
 
-const PublishedSnapshotCanonicalSchema = z.object({
+export const PublishedSnapshotSchema = z.object({
   snapshot: SnapshotMetadataSchema,
   stats: StateStatsSchema,
   districts: z.array(DistrictSnapshotSchema).min(1),
   trends: z.array(TrendPointSchema).min(1),
 });
-
-export const PublishedSnapshotSchema = z.preprocess(
-  normalizePublishedSnapshotInput,
-  PublishedSnapshotCanonicalSchema,
-);
 
 export type QualityState = z.infer<typeof QualityStateSchema>;
 export type AgeBuckets = z.infer<typeof AgeBucketsSchema>;
@@ -224,17 +219,5 @@ export function normalizeSnapshotMetadataInput(value: unknown): unknown {
       record.referenceDateKind === "captured_at" || record.referenceDateKind === "source_snapshot_at"
         ? record.referenceDateKind
         : "source_snapshot_at",
-  };
-}
-
-function normalizePublishedSnapshotInput(value: unknown): unknown {
-  if (!value || typeof value !== "object") {
-    return value;
-  }
-
-  const record = value as Record<string, unknown>;
-  return {
-    ...record,
-    snapshot: normalizeSnapshotMetadataInput(record.snapshot),
   };
 }

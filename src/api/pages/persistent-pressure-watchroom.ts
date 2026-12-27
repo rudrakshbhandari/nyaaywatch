@@ -5,10 +5,9 @@ import { renderPageShell } from "../design/shell.js";
 import { renderStatTile } from "../design/ui.js";
 import { buildPublicStateRoutes } from "../public-state.js";
 import { SITE_ORIGIN } from "../share/site-origin.js";
-import { formatDate } from "../home/view-model.js";
 import { EVIDENCE_ENTRY_POINTS_CSS, EVIDENCE_ENTRY_POINTS_SCRIPT, renderEvidenceEntryPoints } from "./evidence-entry-points.js";
 import { INVESTIGATION_WORKFLOW_CSS, renderInvestigationWorkflow } from "./investigation-workflow.js";
-import { renderWatchroomSiblingNav, WATCHROOM_PAGE_CSS } from "./watchroom-shared.js";
+import { watchroomShell, WATCHROOM_PAGE_CSS, renderWatchroomSiblingNav, renderWatchroomTable } from "./watchroom-shared.js";
 
 export interface PersistentPressureWatchroomEntry {
   profile: NjdgStateProfile;
@@ -38,7 +37,7 @@ export function rankRepeatDistricts(entries: PersistentPressureWatchroomEntry[])
         .filter(hasRepeatSignal)
         .map((district) => ({ entry, district })),
     )
-    .sort(comparePersistentDistricts);
+    .sort((a, b) => compareDistrictsByPersistence(a.district, b.district));
 }
 
 export function renderPersistentPressureWatchroomPage(entries: PersistentPressureWatchroomEntry[]): string {
@@ -62,11 +61,6 @@ export function renderPersistentPressureWatchroomPage(entries: PersistentPressur
 
   const topDistrict = rankedDistricts[0] ?? null;
   const topGeography = rankedGeographies[0] ?? null;
-  const latestReferenceDate = entries
-    .map((entry) => entry.snapshot.snapshot.referenceDateAt)
-    .sort()
-    .at(-1);
-  const sourceDateLabel = latestReferenceDate ? formatDate(latestReferenceDate) : null;
   const topDistrictRoutes = topDistrict ? buildPublicStateRoutes(topDistrict.entry.profile) : null;
   const citation = `NyaayWatch. "Persistent Pressure Watchroom." Lower-court public data currently on NyaayWatch. ${SITE_ORIGIN}/watch/persistent-pressure`;
 
@@ -105,28 +99,24 @@ export function renderPersistentPressureWatchroomPage(entries: PersistentPressur
         "The count shows how often a district met the pressure criteria. Check the pending case count and caveats; the flag does not explain the cause.",
       steps: [
         {
-          eyebrow: "01",
           title: "Start with persistence",
           body: "Read the count as 3 of 6: the second number shows how many snapshots were available.",
           href: "#district-table",
           cta: "See districts",
         },
         {
-          eyebrow: "02",
           title: "Check pending load",
           body: "Read the pending case count beside the flag count to see the size of the caseload.",
           href: "#district-table",
           cta: "Check scale",
         },
         {
-          eyebrow: "03",
           title: "Open the district",
           body: "The district page shows its rank, changes, age profile, and caveats.",
           href: topDistrictRoutes && topDistrict ? topDistrictRoutes.district(topDistrict.district.districtId) : "/districts",
           cta: "Open top district",
         },
         {
-          eyebrow: "04",
           title: "Cite evidence",
           body: "Check the source date, method, and caveats in the evidence pack.",
           href: "#evidence",
@@ -146,7 +136,6 @@ export function renderPersistentPressureWatchroomPage(entries: PersistentPressur
           body: "Use this for the persistent-pressure page itself.",
           href: "/watch/persistent-pressure",
           cta: "Open watchroom",
-          codeLabel: "/watch/persistent-pressure",
           citationText: citation,
         },
         {
@@ -156,7 +145,6 @@ export function renderPersistentPressureWatchroomPage(entries: PersistentPressur
             : "No district evidence pack is available.",
           href: topDistrict && topDistrictRoutes ? topDistrictRoutes.districtEvidencePack(topDistrict.district.districtId) : "/districts",
           cta: topDistrict ? "Download district JSON" : "Open districts",
-          codeLabel: topDistrict && topDistrictRoutes ? topDistrictRoutes.districtEvidencePack(topDistrict.district.districtId) : "/districts",
         },
         {
           title: "Top geography pack",
@@ -165,7 +153,6 @@ export function renderPersistentPressureWatchroomPage(entries: PersistentPressur
             : "No state evidence pack is available.",
           href: topGeography ? buildPublicStateRoutes(topGeography.entry.profile).stateEvidencePack : "/data",
           cta: topGeography ? "Download state JSON" : "Open data",
-          codeLabel: topGeography ? buildPublicStateRoutes(topGeography.entry.profile).stateEvidencePack : "/data",
         },
       ],
     })}
@@ -216,21 +203,8 @@ export function renderPersistentPressureWatchroomPage(entries: PersistentPressur
   return renderPageShell({
     title: "Persistent Pressure Watchroom — NyaayWatch",
     body,
-    activeNav: "watch",
-    navLinks: [
-      { id: "districts", href: "/districts", label: "Districts" },
-      { id: "watch", href: "/watch", label: "Watch" },
-      { id: "data", href: "/data", label: "Data" },
-      { id: "methodology", href: "/methodology", label: "Method" },
-      { id: "api", href: "/api", label: "API" },
-      { id: "learn", href: "/learn", label: "Learn" },
-    ],
+    ...watchroomShell(entries),
     ticker: `PERSISTENT PRESSURE · LOWER COURTS · ${rankedDistricts.length.toLocaleString("en-IN")} DISTRICT SIGNALS`,
-    footer: {
-      sourceDateLabel,
-      methodologyVersion: entries[0]?.snapshot.snapshot.methodologyVersion ?? null,
-      sourceAttribution: "National Judicial Data Grid public district dashboards",
-    },
     pageCss: WATCHROOM_PAGE_CSS + INVESTIGATION_WORKFLOW_CSS + EVIDENCE_ENTRY_POINTS_CSS,
     og: {
       title: "Persistent Pressure Watchroom — NyaayWatch",
@@ -260,24 +234,10 @@ function renderDistrictTable(entries: RankedDistrictEntry[]): string {
     })
     .join("");
 
-  return `
-    <div class="watchroom-table-wrap">
-      <table class="data-table watchroom-table">
-        <thead>
-          <tr>
-            <th>District</th>
-            <th>Geography</th>
-            <th>Flagged window</th>
-            <th>Window share (%)</th>
-            <th>Cases waiting</th>
-            <th>Rank</th>
-            <th>Use</th>
-          </tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>
-    </div>
-  `;
+  return renderWatchroomTable(
+    ["District", "Geography", "Flagged window", "Window share (%)", "Cases waiting", "Rank", "Use"],
+    rows,
+  );
 }
 
 function renderGeographyTable(entries: RankedGeographyEntry[]): string {
@@ -297,27 +257,10 @@ function renderGeographyTable(entries: RankedGeographyEntry[]): string {
     </tr>`;
   }).join("");
 
-  return `
-    <div class="watchroom-table-wrap">
-      <table class="data-table watchroom-table">
-        <thead>
-          <tr>
-            <th>Geography</th>
-            <th>Repeat-signal districts</th>
-            <th>Most persistent district</th>
-            <th>Flagged window</th>
-            <th>District cases waiting</th>
-            <th>Use</th>
-          </tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>
-    </div>
-  `;
-}
-
-function comparePersistentDistricts(a: RankedDistrictEntry, b: RankedDistrictEntry): number {
-  return compareDistrictsByPersistence(a.district, b.district);
+  return renderWatchroomTable(
+    ["Geography", "Repeat-signal districts", "Most persistent district", "Flagged window", "District cases waiting", "Use"],
+    rows,
+  );
 }
 
 function compareDistrictsByPersistence(a: DistrictSnapshot, b: DistrictSnapshot): number {

@@ -16,7 +16,6 @@ const context = await browser.newContext({
 });
 const page = await context.newPage();
 
-const PAGE_WIDTH = VIEWPORT_WIDTH;
 const TOP_PADDING = 24;
 const BOTTOM_PADDING = 48;
 
@@ -67,15 +66,12 @@ async function maybePageYForText(selector, text, offset = 0) {
 async function nextHeadingY(afterY, fallbackHeight) {
   return page.evaluate(
     ({ afterY, fallbackHeight }) => {
-      const headings = [...document.querySelectorAll("h1,h2")].map((node) => ({
-        text: node.textContent ?? "",
-        y: node.getBoundingClientRect().top + window.scrollY,
-      }));
-      const next = headings
-        .filter((heading) => heading.y > afterY + 220)
-        .sort((a, b) => a.y - b.y)[0];
+      const next = [...document.querySelectorAll("h1,h2")]
+        .map((node) => node.getBoundingClientRect().top + window.scrollY)
+        .filter((y) => y > afterY + 220)
+        .sort((a, b) => a - b)[0];
       const pageHeight = document.documentElement.scrollHeight;
-      return Math.min(next ? next.y : afterY + fallbackHeight, pageHeight);
+      return Math.min(next ?? afterY + fallbackHeight, pageHeight);
     },
     { afterY, fallbackHeight },
   );
@@ -86,7 +82,7 @@ async function shootBetween(name, startY, endY, { bottomPadding = BOTTOM_PADDING
   await shoot(name, {
     x: 0,
     y,
-    width: PAGE_WIDTH,
+    width: VIEWPORT_WIDTH,
     height: Math.max(1, endY - y + bottomPadding),
   });
 }
@@ -111,19 +107,16 @@ async function shootBetweenText(
 async function heroBottomY(fallbackHeight) {
   return page.evaluate((fallbackHeight) => {
     const firstDivider = [...document.querySelectorAll("main *")]
-      .map((node) => ({
-        node,
-        rect: node.getBoundingClientRect(),
-      }))
-      .filter(({ rect }) => rect.width > 1000 && rect.height <= 8 && rect.top + window.scrollY > 300)
-      .map(({ rect }) => rect.top + window.scrollY)
+      .map((node) => node.getBoundingClientRect())
+      .filter((rect) => rect.width > 1000 && rect.height <= 8 && rect.top + window.scrollY > 300)
+      .map((rect) => rect.top + window.scrollY)
       .sort((a, b) => a - b)[0];
     return Math.min(firstDivider ? firstDivider + 24 : fallbackHeight, document.documentElement.scrollHeight);
   }, fallbackHeight);
 }
 
 await go("https://nyaaywatch.in/");
-await shoot("01-homepage-hero", { x: 0, y: 0, width: PAGE_WIDTH, height: await heroBottomY(820) });
+await shoot("01-homepage-hero", { x: 0, y: 0, width: VIEWPORT_WIDTH, height: await heroBottomY(820) });
 
 await shootBetweenText("02-high-courts-grid", "High Courts across India", "Lower courts show", {
   startOffset: -40,
@@ -138,10 +131,10 @@ await shootBetweenText("03-pressure-map", "Where is delay piling up", "Methodolo
 });
 
 await go("https://nyaaywatch.in/supreme-court");
-await shoot("04-supreme-court", { x: 0, y: 0, width: PAGE_WIDTH, height: await heroBottomY(780) });
+await shoot("04-supreme-court", { x: 0, y: 0, width: VIEWPORT_WIDTH, height: await heroBottomY(780) });
 
 await go("https://nyaaywatch.in/high-courts/bombay");
-await shoot("05-bombay-high-court", { x: 0, y: 0, width: PAGE_WIDTH, height: await heroBottomY(820) });
+await shoot("05-bombay-high-court", { x: 0, y: 0, width: VIEWPORT_WIDTH, height: await heroBottomY(820) });
 
 await go("https://nyaaywatch.in/states/maharashtra");
 try {

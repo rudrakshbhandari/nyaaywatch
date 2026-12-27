@@ -14,6 +14,16 @@ export interface MonthlyActivityInputs {
   clearedLastMonthCases: number;
 }
 
+export function monthlyActivityInputs(
+  district: Pick<DistrictSnapshot, "backlogCases" | "filedLastMonthCases" | "clearedLastMonthCases">,
+): MonthlyActivityInputs {
+  return {
+    pendingCases: district.backlogCases,
+    filedLastMonthCases: district.filedLastMonthCases,
+    clearedLastMonthCases: district.clearedLastMonthCases,
+  };
+}
+
 export function sourceReportsMissingMonthlyActivity(input: MonthlyActivityInputs): boolean {
   return input.pendingCases > 0 && input.filedLastMonthCases === 0 && input.clearedLastMonthCases === 0;
 }
