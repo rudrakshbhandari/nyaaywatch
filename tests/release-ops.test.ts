@@ -1,48 +1,25 @@
 import { mkdtemp, readdir, readFile } from "node:fs/promises";
-import { createServer, type Server } from "node:http";
+import { createServer } from "node:http";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { buildPunjabTestSnapshot, createTestApp, createTestContext, insertPublishedSnapshot, seedTestSnapshot } from "./helpers.js";
+import { createVerificationContext, listen } from "./fixtures/verification.js";
+import { buildPunjabTestSnapshot, createTestApp, insertPublishedSnapshot, seedTestSnapshot } from "./helpers.js";
 import { buildPostpublishSummary, buildPrepublishSummary, recordReleaseHistory } from "../src/dev/release-ops.js";
 
 describe("release ops helpers", () => {
-  const pools: Array<{ end: () => Promise<void> }> = [];
-  const servers: Server[] = [];
-
-  afterEach(async () => {
-    while (servers.length > 0) {
-      await new Promise<void>((resolve, reject) => {
-        const server = servers.pop();
-        server?.close((error) => (error ? reject(error) : resolve()));
-      });
-    }
-
-    while (pools.length > 0) {
-      await pools.pop()?.end();
-    }
-  });
-
   it("builds a prepublish summary with the current rollback target", async () => {
-    const context = await createTestContext();
-    pools.push(context.pool);
+    const context = await createVerificationContext();
     const initial = await seedTestSnapshot(context.service);
     const captured = await context.service.captureRun("Second run for prepublish review.");
     const app = createTestApp(context.config, context.service);
-    const server = createServer(app);
-    servers.push(server);
-
-    await new Promise<void>((resolve) => server.listen(0, resolve));
-    const address = server.address();
-    if (!address || typeof address === "string") {
-      throw new Error("Expected an ephemeral TCP port.");
-    }
+    const baseUrl = await listen(createServer(app));
 
     const summary = await buildPrepublishSummary(
       context.service,
-      `http://127.0.0.1:${address.port}`,
+      baseUrl,
       captured.run.id,
     );
 
@@ -53,8 +30,7 @@ describe("release ops helpers", () => {
   });
 
   it.each(["publishedFromRunId", "publishedAt"] as const)("rejects consistent public responses for a different %s before writing evidence", async (field) => {
-    const context = await createTestContext();
-    pools.push(context.pool);
+    const context = await createVerificationContext();
     const published = await seedTestSnapshot(context.service);
     const history = await context.service.listPublicationHistory();
     const active = history[0]!;
@@ -66,39 +42,27 @@ describe("release ops helpers", () => {
     }
     vi.spyOn(context.service, "listPublicationHistory").mockResolvedValueOnce(history);
 
-    const server = createServer(createTestApp(context.config, context.service));
-    servers.push(server);
-    await new Promise<void>((resolve) => server.listen(0, resolve));
-    const address = server.address();
-    if (!address || typeof address === "string") throw new Error("Expected an ephemeral TCP port.");
+    const baseUrl = await listen(createServer(createTestApp(context.config, context.service)));
     const outputDir = await mkdtemp(join(tmpdir(), "nyaaywatch-release-mismatch-"));
     await expect(buildPostpublishSummary(
-      context.service, `http://127.0.0.1:${address.port}`, published.publication.id, join(outputDir, "evidence.md"),
+      context.service, baseUrl, published.publication.id, join(outputDir, "evidence.md"),
     )).rejects.toThrow("Public snapshot does not match active publication");
     expect(await readdir(outputDir)).toEqual([]);
   });
 
   it("writes a postpublish evidence file for the active publication", async () => {
-    const context = await createTestContext();
-    pools.push(context.pool);
+    const context = await createVerificationContext();
     await seedTestSnapshot(context.service);
     const captured = await context.service.captureRun("Second run for publish.");
     const published = await context.service.publishRun(captured.run.id, "Publish second run.");
     const app = createTestApp(context.config, context.service);
-    const server = createServer(app);
-    servers.push(server);
-
-    await new Promise<void>((resolve) => server.listen(0, resolve));
-    const address = server.address();
-    if (!address || typeof address === "string") {
-      throw new Error("Expected an ephemeral TCP port.");
-    }
+    const baseUrl = await listen(createServer(app));
 
     const outputDir = await mkdtemp(join(tmpdir(), "nyaaywatch-release-evidence-"));
     const outputPath = join(outputDir, `${published.publication.id}.md`);
     const summary = await buildPostpublishSummary(
       context.service,
-      `http://127.0.0.1:${address.port}`,
+      baseUrl,
       published.publication.id,
       outputPath,
     );
@@ -122,25 +86,17 @@ describe("release ops helpers", () => {
   });
 
   it("records a tracked release-history entry for the active publication", async () => {
-    const context = await createTestContext();
-    pools.push(context.pool);
+    const context = await createVerificationContext();
     await seedTestSnapshot(context.service);
     const captured = await context.service.captureRun("Second run for tracked history.");
     const published = await context.service.publishRun(captured.run.id, "Publish tracked history run.");
     const app = createTestApp(context.config, context.service);
-    const server = createServer(app);
-    servers.push(server);
-
-    await new Promise<void>((resolve) => server.listen(0, resolve));
-    const address = server.address();
-    if (!address || typeof address === "string") {
-      throw new Error("Expected an ephemeral TCP port.");
-    }
+    const baseUrl = await listen(createServer(app));
 
     const outputDir = await mkdtemp(join(tmpdir(), "nyaaywatch-release-record-"));
     const historyPath = join(outputDir, "RELEASE_HISTORY.md");
     const result = await recordReleaseHistory(context.service, {
-      baseUrl: `http://127.0.0.1:${address.port}`,
+      baseUrl,
       publicationId: published.publication.id,
       reviewer: "codex",
       note: "Tracked publish",
@@ -157,8 +113,7 @@ describe("release ops helpers", () => {
   });
 
   it("records the state-scoped public URL for Punjab release history", async () => {
-    const context = await createTestContext();
-    pools.push(context.pool);
+    const context = await createVerificationContext();
     await seedTestSnapshot(context.service);
     const payload = buildPunjabTestSnapshot();
     await insertPublishedSnapshot(context.pool, {
@@ -169,19 +124,12 @@ describe("release ops helpers", () => {
       payload,
     });
     const app = createTestApp(context.config, context.service, context.publicServices);
-    const server = createServer(app);
-    servers.push(server);
-
-    await new Promise<void>((resolve) => server.listen(0, resolve));
-    const address = server.address();
-    if (!address || typeof address === "string") {
-      throw new Error("Expected an ephemeral TCP port.");
-    }
+    const baseUrl = await listen(createServer(app));
 
     const outputDir = await mkdtemp(join(tmpdir(), "nyaaywatch-release-record-pb-"));
     const historyPath = join(outputDir, "RELEASE_HISTORY.md");
     const result = await recordReleaseHistory(context.publicServices.PB!, {
-      baseUrl: `http://127.0.0.1:${address.port}`,
+      baseUrl,
       publicationId: "publication_pb_release_record",
       reviewer: "codex",
       historyPath,
@@ -190,6 +138,6 @@ describe("release ops helpers", () => {
     const historyContents = await readFile(historyPath, "utf8");
 
     expect(result.currentPublicRelease.target.stateCode).toBe("PB");
-    expect(historyContents).toContain(`Public URL: \`http://127.0.0.1:${address.port}/states/punjab\``);
+    expect(historyContents).toContain(`Public URL: \`${baseUrl}/states/punjab\``);
   });
 });
