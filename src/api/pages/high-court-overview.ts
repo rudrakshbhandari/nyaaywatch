@@ -4,8 +4,13 @@ import { escapeHtml } from "../../lib/html.js";
 import { renderPageShell } from "../design/shell.js";
 import { renderBadge, renderSectionHead, renderStatTile } from "../design/ui.js";
 import type { PublicHighCourtPageContext } from "../public-high-court.js";
-import { describeClearanceTrend, describePileTrend } from "../home/national-view-model.js";
-import { formatDate } from "../home/view-model.js";
+import {
+  describeClearanceTrend,
+  describePileChange,
+  describePileTrend,
+  describeReferenceDate,
+  formatClearanceRateDisplay,
+} from "../home/national-view-model.js";
 import {
   calculateBacklogMovementShare,
   calculateBreakEvenClearancesNeeded,
@@ -288,12 +293,6 @@ export function renderHighCourtOverviewPage(
   });
 }
 
-function describeReferenceDate(snapshot: HighCourtPublishedSnapshot["snapshot"]) {
-  return snapshot.referenceDateKind === "captured_at"
-    ? `Captured ${formatDate(snapshot.referenceDateAt)}`
-    : `Source snapshot ${formatDate(snapshot.referenceDateAt)}`;
-}
-
 function renderAgeBucket(
   label: string,
   value: number,
@@ -314,36 +313,6 @@ function calculateFivePlusShare(ageBuckets: HighCourtPublishedSnapshot["ageBucke
     return 0;
   }
   return ((ageBuckets.fiveToTenYears + ageBuckets.aboveTenYears) / total) * 100;
-}
-
-function formatClearanceRateDisplay(disposedCases: number, institutedCases: number) {
-  if (institutedCases <= 0) {
-    return "—";
-  }
-
-  return ((disposedCases / institutedCases) * 100).toFixed(1);
-}
-
-function describePileChange(institutedCases: number, disposedCases: number) {
-  const difference = institutedCases - disposedCases;
-  if (difference === 0) {
-    return {
-      display: "0",
-      note: "Filings and clearances matched last month.",
-    };
-  }
-
-  if (difference > 0) {
-    return {
-      display: `+${difference.toLocaleString("en-IN")}`,
-      note: "More cases were filed than cleared last month.",
-    };
-  }
-
-  return {
-    display: `−${Math.abs(difference).toLocaleString("en-IN")}`,
-    note: "More cases were cleared than filed last month.",
-  };
 }
 
 const HIGH_COURT_OVERVIEW_CSS = `
