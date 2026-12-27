@@ -80,7 +80,7 @@ const HighCourtPublishedSnapshotCanonicalSchema = z.object({
 });
 
 export const HighCourtPublishedSnapshotSchema = z.preprocess(
-  normalizeHighCourtPublishedSnapshotInput,
+  normalizeHighCourtSnapshotInput,
   HighCourtPublishedSnapshotCanonicalSchema,
 );
 
@@ -115,7 +115,7 @@ export function normalizeHighCourtSnapshotMetadataInput(value: unknown): unknown
   };
 }
 
-function normalizeHighCourtPublishedSnapshotInput(value: unknown): unknown {
+export function normalizeHighCourtSnapshotInput(value: unknown): unknown {
   if (!value || typeof value !== "object") {
     return value;
   }

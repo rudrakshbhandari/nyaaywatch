@@ -6,7 +6,7 @@ import {
   HighCourtSnapshotMetadataSchema,
   HighCourtStatsSchema,
   HighCourtTrendPointSchema,
-  normalizeHighCourtSnapshotMetadataInput,
+  normalizeHighCourtSnapshotInput,
 } from "./high-court-snapshot-schema.js";
 
 export const HighCourtSnapshotCandidateMetadataSchema = HighCourtSnapshotMetadataSchema.omit({
@@ -25,16 +25,9 @@ const HighCourtSnapshotCandidateCanonicalSchema = z.object({
   historicalPendingTotals: z.array(z.number().int().nonnegative()).optional(),
 });
 
-export const HighCourtSnapshotCandidateSchema = z.preprocess((value) => {
-  if (!value || typeof value !== "object") {
-    return value;
-  }
-
-  const record = value as Record<string, unknown>;
-  return {
-    ...record,
-    snapshot: normalizeHighCourtSnapshotMetadataInput(record.snapshot),
-  };
-}, HighCourtSnapshotCandidateCanonicalSchema);
+export const HighCourtSnapshotCandidateSchema = z.preprocess(
+  normalizeHighCourtSnapshotInput,
+  HighCourtSnapshotCandidateCanonicalSchema,
+);
 
 export type HighCourtSnapshotCandidate = z.infer<typeof HighCourtSnapshotCandidateSchema>;
