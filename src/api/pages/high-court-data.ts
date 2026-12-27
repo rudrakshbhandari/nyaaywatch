@@ -1,19 +1,16 @@
 import type { HighCourtPublishedSnapshot } from "../../domain/high-court-snapshot-schema.js";
 import type { HighCourtProfile } from "../../high-courts.js";
-import { renderPageShell } from "../design/shell.js";
+import { renderPageShell, snapshotFooter } from "../design/shell.js";
 import { renderSectionHead, renderStatTile } from "../design/ui.js";
 import type { PublicHighCourtPageContext } from "../public-high-court.js";
-import { formatDate } from "../home/view-model.js";
+import { describeReferenceDate } from "../home/view-model.js";
 
 export function renderHighCourtDataPage(
   profile: HighCourtProfile,
   snapshot: HighCourtPublishedSnapshot,
   context: PublicHighCourtPageContext,
 ): string {
-  const referenceLabel =
-    snapshot.snapshot.referenceDateKind === "captured_at"
-      ? `Captured ${formatDate(snapshot.snapshot.referenceDateAt)}`
-      : `Source snapshot ${formatDate(snapshot.snapshot.referenceDateAt)}`;
+  const referenceLabel = describeReferenceDate(snapshot.snapshot);
 
   const body = `
     ${renderSectionHead({
@@ -97,12 +94,7 @@ export function renderHighCourtDataPage(
     stateLinks: context.highCourtLinks,
     ticker: `${profile.courtName.toUpperCase()} · ${referenceLabel.toUpperCase()} · ${snapshot.snapshot.methodologyVersion}`,
     pageCss: HIGH_COURT_DATA_CSS,
-    footer: {
-      publishedAt: snapshot.snapshot.publishedAt,
-      sourceDateLabel: referenceLabel,
-      methodologyVersion: snapshot.snapshot.methodologyVersion,
-      sourceAttribution: snapshot.snapshot.sourceAttribution,
-    },
+    footer: snapshotFooter(snapshot.snapshot, referenceLabel),
   });
 }
 

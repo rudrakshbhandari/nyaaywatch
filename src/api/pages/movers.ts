@@ -1,6 +1,6 @@
 import type { DistrictMover, DistrictMoversResult } from "../../services/published-snapshot-service.js";
 import { escapeHtml } from "../../lib/html.js";
-import { renderPageShell } from "../design/shell.js";
+import { renderPageShell, snapshotFooter } from "../design/shell.js";
 import type { PublicPageContext } from "../public-state.js";
 import { renderSectionHead } from "../design/ui.js";
 import { formatDate } from "../home/view-model.js";
@@ -147,12 +147,7 @@ export function renderMoversPage(result: DistrictMoversResult, context: PublicPa
     navLinks: context.navLinks,
     stateLinks: context.stateLinks,
     ticker: `${escapeHtml(result.currentSnapshot.stateName.toUpperCase())} · MOVERS · ${escapeHtml(currentDate)} vs ${escapeHtml(previousDate)}`,
-    footer: {
-      publishedAt: result.currentSnapshot.publishedAt,
-      sourceDateLabel: currentDate,
-      methodologyVersion: result.currentSnapshot.methodologyVersion,
-      sourceAttribution: result.currentSnapshot.sourceAttribution,
-    },
+    footer: snapshotFooter(result.currentSnapshot, currentDate),
     pageCss: MOVERS_PAGE_CSS + INVESTIGATION_WORKFLOW_CSS + EVIDENCE_ENTRY_POINTS_CSS,
     og: {
       title: `Snapshot Movers — ${result.currentSnapshot.stateName} — NyaayWatch`,

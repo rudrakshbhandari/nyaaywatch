@@ -1,6 +1,6 @@
 import type { DistrictSnapshot, PublishedSnapshot } from "../../domain/snapshot-schema.js";
 import { escapeHtml } from "../../lib/html.js";
-import { renderPageShell } from "../design/shell.js";
+import { renderPageShell, snapshotFooter } from "../design/shell.js";
 import type { PublicPageContext } from "../public-state.js";
 import { renderStatTile } from "../design/ui.js";
 import { formatDate } from "../home/view-model.js";
@@ -168,12 +168,7 @@ export function renderComparePage(
     brandTag: context.brandTag,
     navLinks: context.navLinks,
     stateLinks: context.stateLinks,
-    footer: {
-      publishedAt: snapshot.snapshot.publishedAt,
-      sourceDateLabel: snapshotDate,
-      methodologyVersion: snapshot.snapshot.methodologyVersion,
-      sourceAttribution: snapshot.snapshot.sourceAttribution,
-    },
+    footer: snapshotFooter(snapshot.snapshot, snapshotDate),
     pageCss: COMPARE_PAGE_CSS + INVESTIGATION_WORKFLOW_CSS + EVIDENCE_ENTRY_POINTS_CSS,
     og: {
       title: ogTitle,

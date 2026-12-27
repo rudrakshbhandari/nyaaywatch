@@ -1,7 +1,7 @@
 import type { DistrictSnapshot, PublishedSnapshot } from "../../domain/snapshot-schema.js";
 import type { DistrictHistoryPoint } from "../../services/published-snapshot-service.js";
 import { escapeHtml, safeJsonForHtmlScript } from "../../lib/html.js";
-import { renderPageShell } from "../design/shell.js";
+import { renderPageShell, snapshotFooter } from "../design/shell.js";
 import type { PublicPageContext } from "../public-state.js";
 import { infoIcon, renderBadge, renderSectionHead, renderStatTile } from "../design/ui.js";
 import { describeLowerCourtReferenceDate, formatDate } from "../home/view-model.js";
@@ -352,12 +352,7 @@ export function renderDistrictPage(
     stateLinks: context.stateLinks,
     ticker: `${escapeHtml(snapshot.stateName.toUpperCase())} · SNAPSHOT ${escapeHtml(formatDate(snapshot.referenceDateAt))} · ${escapeHtml(snapshot.methodologyVersion)}`,
     pageCss: DISTRICT_PAGE_CSS + INVESTIGATION_WORKFLOW_CSS + EVIDENCE_ENTRY_POINTS_CSS,
-    footer: {
-      publishedAt: snapshot.publishedAt,
-      sourceDateLabel: formatDate(snapshot.referenceDateAt),
-      methodologyVersion: snapshot.methodologyVersion,
-      sourceAttribution: snapshot.sourceAttribution,
-    },
+    footer: snapshotFooter(snapshot, formatDate(snapshot.referenceDateAt)),
     og: {
       title: `${district.districtName} — District Evidence`,
       description: ogDescription,
