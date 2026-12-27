@@ -14,7 +14,7 @@
  * combination within a single process lifetime.
  */
 
-import { Router } from "express";
+import { Router, type Response } from "express";
 import type { SupportedStateCode } from "../../geographies.js";
 import type { SupportedHighCourtCode } from "../../high-courts.js";
 import { getPublicStateProfileBySlug } from "../../geographies.js";
@@ -43,6 +43,10 @@ type HighCourtServiceMap = Partial<Record<SupportedHighCourtCode, PublishedHighC
 
 const DEFAULT_STATE_CODE: SupportedStateCode = "HP";
 
+function sendCard(res: Response, png: Buffer) {
+  res.type("png").set("Cache-Control", "public, max-age=3600, stale-while-revalidate=86400").send(png);
+}
+
 function logOgRouteError(route: string, err: unknown) {
   logError("og_image_render_failed", {
     route,
@@ -61,10 +65,13 @@ export function registerOgRoutes(
   for (const square of [true, false]) {
     const suffix = square ? "-square.png" : ".png";
     const statePath = "/state/:stateSlug" + suffix;
-    router.get<{ stateSlug: string }>(statePath, async (req, res) => {
+    const paths = square ? [statePath] : [statePath, "/home.png"];
+    router.get<{ stateSlug?: string }>(paths, async (req, res) => {
+      const { stateSlug } = req.params;
+      const home = stateSlug === undefined;
       try {
-        const profile = getPublicStateProfileBySlug(req.params.stateSlug);
-        const service = profile && publicServices[profile.stateCode];
+        const code = home ? DEFAULT_STATE_CODE : getPublicStateProfileBySlug(stateSlug)?.stateCode;
+        const service = code && publicServices[code];
         if (!service) { res.status(404).end(); return; }
         const record = await service.getPublishedSnapshot();
         if (!record) { res.status(404).end(); return; }
@@ -79,12 +86,12 @@ export function registerOgRoutes(
           flaggedCount: model.flaggedCount,
           sourceDateLabel: model.sourceDateLabel,
         };
-        const cacheKey = `${square ? "state-sq" : "state"}:${profile.stateCode}:${record.payload.snapshot.publishedAt}`;
+        const tag = home ? "home" : square ? "state-sq" : "state";
+        const cacheKey = `${tag}:${code}:${record.payload.snapshot.publishedAt}`;
         const render = square ? renderSquareStateCard : renderStateOgCard;
-        res.type("png").set("Cache-Control", "public, max-age=3600, stale-while-revalidate=86400");
-        res.send(await render(data, cacheKey));
+        sendCard(res, await render(data, cacheKey));
       } catch (err) {
-        logOgRouteError("/og" + statePath, err);
+        logOgRouteError(home ? "/og/home.png" : "/og" + statePath, err);
         res.status(500).end();
       }
     });
@@ -105,7 +112,6 @@ export function registerOgRoutes(
           stateName: snapshot.stateName,
           districtName: district.districtName,
           rank: district.rank,
-          totalDistricts: 0,
           summary: district.summary,
           backlogCases: district.backlogCases,
           typicalWaitMonths: Math.round(district.medianAgeDays / 30),
@@ -114,45 +120,13 @@ export function registerOgRoutes(
         };
         const cacheKey = `${square ? "district-sq" : "district"}:${code}:${districtId}:${snapshot.publishedAt}`;
         const render = square ? renderSquareDistrictCard : renderDistrictOgCard;
-        res.type("png").set("Cache-Control", "public, max-age=3600, stale-while-revalidate=86400");
-        res.send(await render(data, cacheKey));
+        sendCard(res, await render(data, cacheKey));
       } catch (err) {
         logOgRouteError("/og" + (stateSlug ? scopedPath : districtPath), err);
         res.status(500).end();
       }
     });
   }
-
-  // ── Default state OG card (HP) ─────────────────────────────────────────────
-  router.get("/home.png", async (_req, res) => {
-    try {
-      const service = publicServices[DEFAULT_STATE_CODE];
-      if (!service) { res.status(404).end(); return; }
-
-      const record = await service.getPublishedSnapshot();
-      if (!record) { res.status(404).end(); return; }
-
-      const model = buildViewModel(record.payload);
-      const data: StateOgCardData = {
-        stateName: record.payload.snapshot.stateName,
-        headline: `How long is the wait for justice in ${record.payload.snapshot.stateName}?`,
-        pendingLakh: model.pendingLakh,
-        typicalWaitMonths: model.typicalWaitMonths,
-        clearanceRate: model.clearancePaceAvailable ? model.clearanceRate : null,
-        flaggedCount: model.flaggedCount,
-        sourceDateLabel: model.sourceDateLabel,
-      };
-      const cacheKey = `home:HP:${record.payload.snapshot.publishedAt}`;
-      const png = await renderStateOgCard(data, cacheKey);
-
-      res.setHeader("Content-Type", "image/png");
-      res.setHeader("Cache-Control", "public, max-age=3600, stale-while-revalidate=86400");
-      res.send(png);
-    } catch (err) {
-      logOgRouteError("/og/home.png", err);
-      res.status(500).end();
-    }
-  });
 
   // ── National OG card ─────────────────────────────────────────────────────
   router.get("/national.png", async (_req, res) => {
@@ -200,10 +174,7 @@ export function registerOgRoutes(
           ],
         };
         const cacheKey = `national:sc:${supremeCourtRecord.payload.snapshot.publishedAt}`;
-        const png = await renderNationalOgCard(data, cacheKey);
-        res.setHeader("Content-Type", "image/png");
-        res.setHeader("Cache-Control", "public, max-age=3600, stale-while-revalidate=86400");
-        res.send(png);
+        sendCard(res, await renderNationalOgCard(data, cacheKey));
         return;
       }
 
@@ -246,11 +217,7 @@ export function registerOgRoutes(
         ],
       };
       const cacheKey = `national:lc:${publishedRecords.length}:${totalPendingCases}:${latestPublishedAt ?? "none"}`;
-      const png = await renderNationalOgCard(data, cacheKey);
-
-      res.setHeader("Content-Type", "image/png");
-      res.setHeader("Cache-Control", "public, max-age=3600, stale-while-revalidate=86400");
-      res.send(png);
+      sendCard(res, await renderNationalOgCard(data, cacheKey));
     } catch (err) {
       logOgRouteError("/og/national.png", err);
       res.status(500).end();
@@ -277,18 +244,13 @@ export function registerOgRoutes(
 
       const data: HighCourtOgCardData = {
         courtTier: "HIGH COURT",
-        courtName: record.payload.snapshot.courtName,
         headline: `How long is the wait at ${record.payload.snapshot.courtName}?`,
         pendingLakh: formatLakh(pending),
         clearanceRate,
         sourceDateLabel: formatDate(record.payload.snapshot.referenceDateAt),
       };
       const cacheKey = `hc:${profile.courtCode}:${record.payload.snapshot.publishedAt}`;
-      const png = await renderHighCourtOgCard(data, cacheKey);
-
-      res.setHeader("Content-Type", "image/png");
-      res.setHeader("Cache-Control", "public, max-age=3600, stale-while-revalidate=86400");
-      res.send(png);
+      sendCard(res, await renderHighCourtOgCard(data, cacheKey));
     } catch (err) {
       logOgRouteError("/og/high-court/:courtSlug.png", err);
       res.status(500).end();
@@ -311,18 +273,13 @@ export function registerOgRoutes(
 
       const data: HighCourtOgCardData = {
         courtTier: "SUPREME COURT",
-        courtName: "Supreme Court of India",
         headline: "How long is the wait at the Supreme Court of India?",
         pendingLakh: formatLakh(pending),
         clearanceRate,
         sourceDateLabel: formatDate(record.payload.snapshot.referenceDateAt),
       };
       const cacheKey = `sc:${record.payload.snapshot.publishedAt}`;
-      const png = await renderHighCourtOgCard(data, cacheKey);
-
-      res.setHeader("Content-Type", "image/png");
-      res.setHeader("Cache-Control", "public, max-age=3600, stale-while-revalidate=86400");
-      res.send(png);
+      sendCard(res, await renderHighCourtOgCard(data, cacheKey));
     } catch (err) {
       logOgRouteError("/og/supreme-court.png", err);
       res.status(500).end();

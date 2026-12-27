@@ -6,7 +6,6 @@
  * (headings), IBM Plex Mono (labels), warm paper palette (#f4efe3), ink/accent
  * color tokens.
  *
- * Fonts are fetched from Google Fonts on first render and cached in-process.
  * Rendered PNGs are cached keyed by (type + id + snapshotPublishedAt) so a
  * re-fetch is never triggered within the same deployment lifecycle unless the
  * snapshot data changes.
@@ -97,7 +96,6 @@ export type DistrictOgCardData = {
   stateName: string;
   districtName: string;
   rank: number;
-  totalDistricts: number;
   summary: string;
   backlogCases: number;
   typicalWaitMonths: number;
@@ -122,7 +120,6 @@ export type NationalOgCardData = {
 
 export type HighCourtOgCardData = {
   courtTier: "HIGH COURT" | "SUPREME COURT";
-  courtName: string;
   headline: string;
   pendingLakh: string;
   clearanceRate: number | null;
@@ -152,11 +149,11 @@ async function generateCard(
   return png;
 }
 
-function topBar(leftLabel: string, rightLabel: string): object {
-  return row({ justifyContent: "space-between", alignItems: "center" }, [
+function topBar(rightLabel: string, square = false): object {
+  return row({ justifyContent: "space-between", alignItems: "center", marginBottom: square ? 32 : 0 }, [
     text(
-      { fontFamily: "Inter Tight", fontWeight: 800, fontSize: 20, color: INK, letterSpacing: "-0.03em" },
-      leftLabel,
+      { fontFamily: "Inter Tight", fontWeight: 800, fontSize: square ? 22 : 20, color: INK, letterSpacing: "-0.03em" },
+      "NyaayWatch",
     ),
     text(
       {
@@ -182,14 +179,10 @@ function divider(): object {
 export async function renderStateOgCard(data: StateOgCardData, cacheKey: string): Promise<Buffer> {
   const rightLabel = `${data.stateName.toUpperCase()} · ${data.sourceDateLabel.toUpperCase()}`;
 
-  const pending = data.pendingLakh;
-  const pendingNum = pending.replace(/\s*(lakh|crore).*/i, "").trim();
-  const pendingUnit = pending.match(/(lakh|crore)/i)?.[1]?.toLowerCase() ?? "";
-
   const vnode = col(
     { background: PAPER, padding: "52px 64px", width: "100%", height: "100%", gap: 0 },
     [
-      topBar("NyaayWatch", rightLabel),
+      topBar(rightLabel),
       divider(),
 
       // Eyebrow
@@ -221,25 +214,12 @@ export async function renderStateOgCard(data: StateOgCardData, cacheKey: string)
         data.headline,
       ),
 
-      // Numbers row
-      {
-        type: "div",
-        props: {
-          style: {
-            display: "flex",
-            flexDirection: "row",
-            borderTop: `2px solid ${INK}`,
-            paddingTop: 24,
-            gap: 0,
-          },
-          children: [
-            numberCell(pendingNum, pendingUnit, "PENDING CASES"),
-            numberCell(`~${data.typicalWaitMonths}`, "mo", "TYPICAL WAIT"),
-            numberCell(data.clearanceRate?.toFixed(0) ?? "N/A", data.clearanceRate === null ? "" : "/ 100", "CLEARED PER 100"),
-            numberCell(data.flaggedCount.toLocaleString("en-IN"), "", "DISTRICTS FLAGGED"),
-          ],
-        },
-      },
+      numberRow([
+        pendingStat(data.pendingLakh, "PENDING CASES"),
+        { value: `~${data.typicalWaitMonths}`, unit: "mo", label: "TYPICAL WAIT" },
+        clearanceStat(data.clearanceRate),
+        { value: data.flaggedCount.toLocaleString("en-IN"), unit: "", label: "DISTRICTS FLAGGED" },
+      ]),
     ],
   );
 
@@ -254,7 +234,7 @@ export async function renderDistrictOgCard(data: DistrictOgCardData, cacheKey: s
   const vnode = col(
     { background: PAPER, padding: "52px 64px", width: "100%", height: "100%", gap: 0 },
     [
-      topBar("NyaayWatch", rightLabel),
+      topBar(rightLabel),
       divider(),
 
       // Eyebrow
@@ -298,24 +278,11 @@ export async function renderDistrictOgCard(data: DistrictOgCardData, cacheKey: s
         summary,
       ),
 
-      // Three-stat row
-      {
-        type: "div",
-        props: {
-          style: {
-            display: "flex",
-            flexDirection: "row",
-            borderTop: `2px solid ${INK}`,
-            paddingTop: 24,
-            gap: 0,
-          },
-          children: [
-            numberCell(data.backlogCases.toLocaleString("en-IN"), "", "BACKLOG"),
-            numberCell(`~${data.typicalWaitMonths}`, "mo", "TYPICAL WAIT"),
-            numberCell(data.clearanceRate?.toFixed(0) ?? "N/A", data.clearanceRate === null ? "" : "/ 100", "CLEARED PER 100"),
-          ],
-        },
-      },
+      numberRow([
+        { value: data.backlogCases.toLocaleString("en-IN"), unit: "", label: "BACKLOG" },
+        { value: `~${data.typicalWaitMonths}`, unit: "mo", label: "TYPICAL WAIT" },
+        clearanceStat(data.clearanceRate),
+      ]),
     ],
   );
 
@@ -326,7 +293,7 @@ export async function renderNationalOgCard(data: NationalOgCardData, cacheKey: s
   const vnode = col(
     { background: PAPER, padding: "52px 64px", width: "100%", height: "100%", gap: 0 },
     [
-      topBar("NyaayWatch", `INDIA · ${data.sourceDateLabel.toUpperCase()}`),
+      topBar(`INDIA · ${data.sourceDateLabel.toUpperCase()}`),
       divider(),
 
       text(
@@ -383,19 +350,7 @@ export async function renderNationalOgCard(data: NationalOgCardData, cacheKey: s
         data.accountability,
       ),
 
-      {
-        type: "div",
-        props: {
-          style: {
-            display: "flex",
-            flexDirection: "row",
-            borderTop: `2px solid ${INK}`,
-            paddingTop: 24,
-            gap: 0,
-          },
-          children: data.stats.map((stat) => numberCell(stat.value, stat.unit, stat.label)),
-        },
-      },
+      numberRow(data.stats),
     ],
   );
 
@@ -403,13 +358,10 @@ export async function renderNationalOgCard(data: NationalOgCardData, cacheKey: s
 }
 
 export async function renderHighCourtOgCard(data: HighCourtOgCardData, cacheKey: string): Promise<Buffer> {
-  const pendingNum = data.pendingLakh.replace(/\s*(lakh|crore).*/i, "").trim();
-  const pendingUnit = data.pendingLakh.match(/(lakh|crore)/i)?.[1]?.toLowerCase() ?? "";
-
   const vnode = col(
     { background: PAPER, padding: "52px 64px", width: "100%", height: "100%", gap: 0 },
     [
-      topBar("NyaayWatch", data.sourceDateLabel.toUpperCase()),
+      topBar(data.sourceDateLabel.toUpperCase()),
       divider(),
 
       text(
@@ -438,22 +390,10 @@ export async function renderHighCourtOgCard(data: HighCourtOgCardData, cacheKey:
         data.headline,
       ),
 
-      {
-        type: "div",
-        props: {
-          style: {
-            display: "flex",
-            flexDirection: "row",
-            borderTop: `2px solid ${INK}`,
-            paddingTop: 24,
-            gap: 0,
-          },
-          children: [
-            numberCell(pendingNum, pendingUnit, "PENDING CASES"),
-            numberCell(data.clearanceRate?.toFixed(0) ?? "N/A", data.clearanceRate === null ? "" : "/ 100", "CLEARED PER 100"),
-          ],
-        },
-      },
+      numberRow([
+        pendingStat(data.pendingLakh, "PENDING CASES"),
+        clearanceStat(data.clearanceRate),
+      ]),
     ],
   );
 
@@ -469,24 +409,7 @@ export async function renderSquareDistrictCard(data: DistrictOgCardData, cacheKe
   const vnode = col(
     { background: PAPER, padding: "72px 72px 60px", width: "100%", height: "100%", gap: 0 },
     [
-      // Header
-      row({ justifyContent: "space-between", alignItems: "center", marginBottom: 32 }, [
-        text(
-          { fontFamily: "Inter Tight", fontWeight: 800, fontSize: 22, color: INK, letterSpacing: "-0.03em" },
-          "NyaayWatch",
-        ),
-        text(
-          {
-            fontFamily: "IBM Plex Mono",
-            fontWeight: 500,
-            fontSize: 11,
-            color: INK_MUTED,
-            textTransform: "uppercase",
-            letterSpacing: "0.12em",
-          },
-          data.sourceDateLabel.toUpperCase(),
-        ),
-      ]),
+      topBar(data.sourceDateLabel.toUpperCase(), true),
 
       // 2px divider
       { type: "div", props: { style: { display: "flex", height: 2, background: INK, marginBottom: 32 } } },
@@ -532,38 +455,13 @@ export async function renderSquareDistrictCard(data: DistrictOgCardData, cacheKe
         summary,
       ),
 
-      // Two key stats row
-      {
-        type: "div",
-        props: {
-          style: {
-            display: "flex",
-            flexDirection: "row",
-            borderTop: `2px solid ${INK}`,
-            paddingTop: 28,
-            gap: 0,
-          },
-          children: [
-            squareNumberCell(data.backlogCases.toLocaleString("en-IN"), "", "BACKLOG"),
-            squareNumberCell(`~${data.typicalWaitMonths}`, "mo", "TYPICAL WAIT"),
-            squareNumberCell(data.clearanceRate?.toFixed(0) ?? "N/A", data.clearanceRate === null ? "" : "/ 100", "CLEARED PER 100"),
-          ],
-        },
-      },
+      numberRow([
+        { value: data.backlogCases.toLocaleString("en-IN"), unit: "", label: "BACKLOG" },
+        { value: `~${data.typicalWaitMonths}`, unit: "mo", label: "TYPICAL WAIT" },
+        clearanceStat(data.clearanceRate),
+      ], "square"),
 
-      // Footer URL
-      text(
-        {
-          fontFamily: "IBM Plex Mono",
-          fontWeight: 500,
-          fontSize: 12,
-          color: INK_MUTED,
-          textTransform: "uppercase",
-          letterSpacing: "0.14em",
-          marginTop: 20,
-        },
-        "nyaaywatch.in",
-      ),
+      squareFooter(),
     ],
   );
 
@@ -571,29 +469,10 @@ export async function renderSquareDistrictCard(data: DistrictOgCardData, cacheKe
 }
 
 export async function renderSquareStateCard(data: StateOgCardData, cacheKey: string): Promise<Buffer> {
-  const pendingNum = data.pendingLakh.replace(/\s*(lakh|crore).*/i, "").trim();
-  const pendingUnit = data.pendingLakh.match(/(lakh|crore)/i)?.[1]?.toLowerCase() ?? "";
-
   const vnode = col(
     { background: PAPER, padding: "72px 72px 60px", width: "100%", height: "100%", gap: 0 },
     [
-      row({ justifyContent: "space-between", alignItems: "center", marginBottom: 32 }, [
-        text(
-          { fontFamily: "Inter Tight", fontWeight: 800, fontSize: 22, color: INK, letterSpacing: "-0.03em" },
-          "NyaayWatch",
-        ),
-        text(
-          {
-            fontFamily: "IBM Plex Mono",
-            fontWeight: 500,
-            fontSize: 11,
-            color: INK_MUTED,
-            textTransform: "uppercase",
-            letterSpacing: "0.12em",
-          },
-          data.stateName.toUpperCase(),
-        ),
-      ]),
+      topBar(data.stateName.toUpperCase(), true),
 
       { type: "div", props: { style: { display: "flex", height: 2, background: INK, marginBottom: 28 } } },
 
@@ -623,89 +502,62 @@ export async function renderSquareStateCard(data: StateOgCardData, cacheKey: str
         data.headline,
       ),
 
-      {
-        type: "div",
-        props: {
-          style: {
-            display: "flex",
-            flexDirection: "row",
-            borderTop: `2px solid ${INK}`,
-            paddingTop: 28,
-            gap: 0,
-          },
-          children: [
-            squareNumberCell(pendingNum, pendingUnit, "PENDING"),
-            squareNumberCell(`~${data.typicalWaitMonths}`, "mo", "TYPICAL WAIT"),
-            squareNumberCell(data.flaggedCount.toLocaleString("en-IN"), "", "FLAGGED"),
-          ],
-        },
-      },
+      numberRow([
+        pendingStat(data.pendingLakh, "PENDING"),
+        { value: `~${data.typicalWaitMonths}`, unit: "mo", label: "TYPICAL WAIT" },
+        { value: data.flaggedCount.toLocaleString("en-IN"), unit: "", label: "FLAGGED" },
+      ], "square"),
 
-      text(
-        {
-          fontFamily: "IBM Plex Mono",
-          fontWeight: 500,
-          fontSize: 12,
-          color: INK_MUTED,
-          textTransform: "uppercase",
-          letterSpacing: "0.14em",
-          marginTop: 20,
-        },
-        "nyaaywatch.in",
-      ),
+      squareFooter(),
     ],
   );
 
   return generateCard(cacheKey, vnode, 1080, 1080);
 }
 
-function squareNumberCell(value: string, unit: string, label: string): object {
-  return col({ flex: 1, paddingRight: 12, gap: 0 }, [
-    row({ alignItems: "baseline", gap: 6 }, [
-      text(
-        {
-          fontFamily: "Inter Tight",
-          fontWeight: 800,
-          fontSize: 68,
-          color: INK,
-          letterSpacing: "-0.045em",
-          fontVariantNumeric: "tabular-nums",
-          lineHeight: 1,
-        },
-        value,
-      ),
-      unit
-        ? text(
-            { fontFamily: "Inter Tight", fontWeight: 700, fontSize: 20, color: INK_MUTED, letterSpacing: "-0.01em" },
-            unit,
-          )
-        : { type: "div", props: { style: { display: "flex" }, children: "" } },
-    ]),
-    text(
-      {
-        fontFamily: "IBM Plex Mono",
-        fontWeight: 500,
-        fontSize: 10,
-        color: INK_MUTED,
-        textTransform: "uppercase",
-        letterSpacing: "0.12em",
-        marginTop: 8,
-        borderTop: `1px solid ${RULE}`,
-        paddingTop: 8,
-      },
-      label,
-    ),
-  ]);
+function pendingStat(pending: string, label: string): NationalOgCardStat {
+  return {
+    value: pending.replace(/\s*(lakh|crore).*/i, "").trim(),
+    unit: pending.match(/(lakh|crore)/i)?.[1]?.toLowerCase() ?? "",
+    label,
+  };
 }
 
-function numberCell(value: string, unit: string, label: string): object {
-  return col({ flex: 1, paddingRight: 16, gap: 0 }, [
+function clearanceStat(rate: number | null): NationalOgCardStat {
+  return { value: rate?.toFixed(0) ?? "N/A", unit: rate === null ? "" : "/ 100", label: "CLEARED PER 100" };
+}
+
+function numberRow(stats: NationalOgCardStat[], shape: "landscape" | "square" = "landscape"): object {
+  const square = shape === "square";
+  return row(
+    { borderTop: `2px solid ${INK}`, paddingTop: square ? 28 : 24, gap: 0 },
+    stats.map((stat) => numberCell(stat, square)),
+  );
+}
+
+function squareFooter(): object {
+  return text(
+    {
+      fontFamily: "IBM Plex Mono",
+      fontWeight: 500,
+      fontSize: 12,
+      color: INK_MUTED,
+      textTransform: "uppercase",
+      letterSpacing: "0.14em",
+      marginTop: 20,
+    },
+    "nyaaywatch.in",
+  );
+}
+
+function numberCell({ value, unit, label }: NationalOgCardStat, square: boolean): object {
+  return col({ flex: 1, paddingRight: square ? 12 : 16, gap: 0 }, [
     row({ alignItems: "baseline", gap: 6 }, [
       text(
         {
           fontFamily: "Inter Tight",
           fontWeight: 800,
-          fontSize: 60,
+          fontSize: square ? 68 : 60,
           color: INK,
           letterSpacing: "-0.045em",
           fontVariantNumeric: "tabular-nums",
@@ -715,13 +567,7 @@ function numberCell(value: string, unit: string, label: string): object {
       ),
       unit
         ? text(
-            {
-              fontFamily: "Inter Tight",
-              fontWeight: 700,
-              fontSize: 18,
-              color: INK_MUTED,
-              letterSpacing: "-0.01em",
-            },
+            { fontFamily: "Inter Tight", fontWeight: 700, fontSize: square ? 20 : 18, color: INK_MUTED, letterSpacing: "-0.01em" },
             unit,
           )
         : { type: "div", props: { style: { display: "flex" }, children: "" } },

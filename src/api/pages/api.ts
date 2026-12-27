@@ -282,7 +282,6 @@ export function renderApiPage(context: PublicPageContext, scope: "national" | "s
     title: "API — NyaayWatch",
     body,
     activeNav: "api",
-    brandHref: scope === "national" ? "/" : context.brandHref,
     brandTag: scope === "national" ? "Judicial observability across tiers" : context.brandTag,
     navLinks: shellNavLinks,
     stateLinks: scope === "national" ? [] : context.stateLinks,
