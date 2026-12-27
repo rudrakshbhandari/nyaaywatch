@@ -1,32 +1,19 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { loadConfig } from "../src/config/env.js";
+import { getHighCourtProfile } from "../src/high-courts.js";
 import { PublicCacheInvalidationService } from "../src/services/public-cache-invalidation.js";
 
 describe("PublicCacheInvalidationService", () => {
-  const originalFetch = global.fetch;
-
   afterEach(() => {
-    global.fetch = originalFetch;
     vi.restoreAllMocks();
   });
 
-  it("purges the public data URLs for a published public state", async () => {
-    const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
-      const url = String(input);
-      if (url.includes("/zones?name=")) {
-        return new Response(JSON.stringify({ success: true, result: [{ id: "zone_123" }] }), {
-          status: 200,
-          headers: { "content-type": "application/json" },
-        });
-      }
-
-      return new Response(JSON.stringify({ success: true, result: { id: "purge_123" } }), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      });
+  function setup({ configured = true } = {}) {
+    const fetchMock = vi.spyOn(global, "fetch").mockImplementation(async (input) => {
+      const result = String(input).includes("/zones?name=") ? [{ id: "zone_123" }] : { id: "purge_123" };
+      return Response.json({ success: true, result });
     });
-    global.fetch = fetchMock as typeof fetch;
 
     const service = new PublicCacheInvalidationService(
       loadConfig({
@@ -40,9 +27,15 @@ describe("PublicCacheInvalidationService", () => {
         STATE_CODE: "HP",
         CANONICAL_HOST: "nyaaywatch.in",
         LEGACY_HOSTS: "nyaaywatch.com,www.nyaaywatch.com",
-        CLOUDFLARE_API_TOKEN: "cf-test-token",
+        CLOUDFLARE_API_TOKEN: configured ? "cf-test-token" : undefined,
       }),
     );
+
+    return { fetchMock, service };
+  }
+
+  it("purges the public data URLs for a published public state", async () => {
+    const { fetchMock, service } = setup();
 
     await service.invalidatePublishedData("PB", ["ludhiana", "amritsar"]);
 
@@ -72,37 +65,7 @@ describe("PublicCacheInvalidationService", () => {
   });
 
   it("splits large public state purges into Cloudflare-sized batches", async () => {
-    const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
-      const url = String(input);
-      if (url.includes("/zones?name=")) {
-        return new Response(JSON.stringify({ success: true, result: [{ id: "zone_123" }] }), {
-          status: 200,
-          headers: { "content-type": "application/json" },
-        });
-      }
-
-      return new Response(JSON.stringify({ success: true, result: { id: "purge_123" } }), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      });
-    });
-    global.fetch = fetchMock as typeof fetch;
-
-    const service = new PublicCacheInvalidationService(
-      loadConfig({
-        NODE_ENV: "test",
-        PORT: "3000",
-        DATABASE_URL: "postgres://postgres:postgres@localhost:5432/nyaaywatch",
-        AZURE_STORAGE_ACCOUNT_URL: "https://nyaaywatchtest.blob.core.windows.net",
-        AZURE_STORAGE_CONTAINER: "artifacts",
-        DEPLOY_ENV: "dev",
-        OPERATOR_API_TOKEN: "operator-test-token",
-        STATE_CODE: "HP",
-        CANONICAL_HOST: "nyaaywatch.in",
-        LEGACY_HOSTS: "nyaaywatch.com,www.nyaaywatch.com",
-        CLOUDFLARE_API_TOKEN: "cf-test-token",
-      }),
-    );
+    const { fetchMock, service } = setup();
 
     const districtIds = Array.from({ length: 51 }, (_, index) => `district-${index + 1}`);
     await service.invalidatePublishedData("MP", districtIds);
@@ -112,62 +75,12 @@ describe("PublicCacheInvalidationService", () => {
     expect(purgeBodies).toHaveLength(2);
     expect(purgeBodies[0]?.files).toHaveLength(100);
     expect(purgeBodies[1]?.files).toHaveLength(5);
-    expect(purgeBodies.every((body) => body.files.length <= 100)).toBe(true);
   });
 
   it("purges the public High Court route family", async () => {
-    const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
-      const url = String(input);
-      if (url.includes("/zones?name=")) {
-        return new Response(JSON.stringify({ success: true, result: [{ id: "zone_123" }] }), {
-          status: 200,
-          headers: { "content-type": "application/json" },
-        });
-      }
+    const { fetchMock, service } = setup();
 
-      return new Response(JSON.stringify({ success: true, result: { id: "purge_123" } }), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      });
-    });
-    global.fetch = fetchMock as typeof fetch;
-
-    const service = new PublicCacheInvalidationService(
-      loadConfig({
-        NODE_ENV: "test",
-        PORT: "3000",
-        DATABASE_URL: "postgres://postgres:postgres@localhost:5432/nyaaywatch",
-        AZURE_STORAGE_ACCOUNT_URL: "https://nyaaywatchtest.blob.core.windows.net",
-        AZURE_STORAGE_CONTAINER: "artifacts",
-        DEPLOY_ENV: "dev",
-        OPERATOR_API_TOKEN: "operator-test-token",
-        STATE_CODE: "HP",
-        CANONICAL_HOST: "nyaaywatch.in",
-        LEGACY_HOSTS: "nyaaywatch.com,www.nyaaywatch.com",
-        CLOUDFLARE_API_TOKEN: "cf-test-token",
-      }),
-    );
-
-    await service.invalidateHighCourtRoutes({
-      courtCode: "UPHC",
-      courtSlug: "uttar-pradesh",
-      courtName: "Allahabad High Court",
-      hcNjdgStateValue: "9~13",
-      coveredGeographies: [
-        {
-          geographyCode: "UP",
-          geographyName: "Uttar Pradesh",
-          geographyType: "state",
-          lowerCourtStateCode: "UP",
-        },
-      ],
-      publicBeta: true,
-      sourceReviewStatus: "reviewed",
-      sourceUrls: {
-        hcNjdg: "https://njdg.ecourts.gov.in/hcnjdg_v2/",
-        hcServices: "https://hcservices.ecourts.gov.in/hcservices/main.php",
-      },
-    });
+    await service.invalidateHighCourtRoutes(getHighCourtProfile("UPHC"));
 
     const purgeCall = fetchMock.mock.calls[1];
     expect(JSON.parse(String(purgeCall?.[1]?.body))).toEqual({
@@ -184,37 +97,7 @@ describe("PublicCacheInvalidationService", () => {
   });
 
   it("purges the public Supreme Court route family", async () => {
-    const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
-      const url = String(input);
-      if (url.includes("/zones?name=")) {
-        return new Response(JSON.stringify({ success: true, result: [{ id: "zone_123" }] }), {
-          status: 200,
-          headers: { "content-type": "application/json" },
-        });
-      }
-
-      return new Response(JSON.stringify({ success: true, result: { id: "purge_123" } }), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      });
-    });
-    global.fetch = fetchMock as typeof fetch;
-
-    const service = new PublicCacheInvalidationService(
-      loadConfig({
-        NODE_ENV: "test",
-        PORT: "3000",
-        DATABASE_URL: "postgres://postgres:postgres@localhost:5432/nyaaywatch",
-        AZURE_STORAGE_ACCOUNT_URL: "https://nyaaywatchtest.blob.core.windows.net",
-        AZURE_STORAGE_CONTAINER: "artifacts",
-        DEPLOY_ENV: "dev",
-        OPERATOR_API_TOKEN: "operator-test-token",
-        STATE_CODE: "HP",
-        CANONICAL_HOST: "nyaaywatch.in",
-        LEGACY_HOSTS: "nyaaywatch.com,www.nyaaywatch.com",
-        CLOUDFLARE_API_TOKEN: "cf-test-token",
-      }),
-    );
+    const { fetchMock, service } = setup();
 
     await service.invalidateSupremeCourtRoutes();
 
@@ -232,23 +115,7 @@ describe("PublicCacheInvalidationService", () => {
   });
 
   it("skips invalidation when Cloudflare is not configured", async () => {
-    const fetchMock = vi.fn();
-    global.fetch = fetchMock as typeof fetch;
-
-    const service = new PublicCacheInvalidationService(
-      loadConfig({
-        NODE_ENV: "test",
-        PORT: "3000",
-        DATABASE_URL: "postgres://postgres:postgres@localhost:5432/nyaaywatch",
-        AZURE_STORAGE_ACCOUNT_URL: "https://nyaaywatchtest.blob.core.windows.net",
-        AZURE_STORAGE_CONTAINER: "artifacts",
-        DEPLOY_ENV: "dev",
-        OPERATOR_API_TOKEN: "operator-test-token",
-        STATE_CODE: "HP",
-        CANONICAL_HOST: "nyaaywatch.in",
-        LEGACY_HOSTS: "nyaaywatch.com,www.nyaaywatch.com",
-      }),
-    );
+    const { fetchMock, service } = setup({ configured: false });
 
     await service.invalidatePublishedData("HP", ["kangra"]);
 
@@ -256,42 +123,9 @@ describe("PublicCacheInvalidationService", () => {
   });
 
   it("retries a transient Cloudflare zone lookup failure before purging", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ success: false, errors: [{ message: "An unknown API error occurred." }] }), {
-          status: 200,
-          headers: { "content-type": "application/json" },
-        }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ success: true, result: [{ id: "zone_123" }] }), {
-          status: 200,
-          headers: { "content-type": "application/json" },
-        }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ success: true, result: { id: "purge_123" } }), {
-          status: 200,
-          headers: { "content-type": "application/json" },
-        }),
-      );
-    global.fetch = fetchMock as typeof fetch;
-
-    const service = new PublicCacheInvalidationService(
-      loadConfig({
-        NODE_ENV: "test",
-        PORT: "3000",
-        DATABASE_URL: "postgres://postgres:postgres@localhost:5432/nyaaywatch",
-        AZURE_STORAGE_ACCOUNT_URL: "https://nyaaywatchtest.blob.core.windows.net",
-        AZURE_STORAGE_CONTAINER: "artifacts",
-        DEPLOY_ENV: "dev",
-        OPERATOR_API_TOKEN: "operator-test-token",
-        STATE_CODE: "HP",
-        CANONICAL_HOST: "nyaaywatch.in",
-        LEGACY_HOSTS: "nyaaywatch.com,www.nyaaywatch.com",
-        CLOUDFLARE_API_TOKEN: "cf-test-token",
-      }),
+    const { fetchMock, service } = setup();
+    fetchMock.mockResolvedValueOnce(
+      Response.json({ success: false, errors: [{ message: "An unknown API error occurred." }] }),
     );
 
     await service.invalidateSupremeCourtRoutes();
