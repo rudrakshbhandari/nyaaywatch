@@ -1,4 +1,5 @@
 import type { HighCourtProfile } from "../high-courts.js";
+import { extractRunId } from "./scheduled-fetch-job.js";
 import { runOperatorInvocation } from "./operator-ops.js";
 import { listReviewedHighCourtProfilesForScheduledFetch } from "./scheduled-fetch-targets.js";
 
@@ -95,20 +96,4 @@ export function assertScheduledHighCourtFetchSucceeded(summary: ScheduledHighCou
   throw new Error(
     `Scheduled internal High Court fetch failed for ${summary.failedCourtSlugs.length} court(s): ${summary.failedCourtSlugs.join(", ")}`,
   );
-}
-
-function extractRunId(result: unknown) {
-  if (!result || typeof result !== "object") {
-    return undefined;
-  }
-
-  if ("run" in result && result.run && typeof result.run === "object" && "id" in result.run && typeof result.run.id === "string") {
-    return result.run.id;
-  }
-
-  if ("id" in result && typeof result.id === "string") {
-    return result.id;
-  }
-
-  return undefined;
 }

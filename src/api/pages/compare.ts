@@ -172,7 +172,6 @@ export function renderComparePage(
     title: ogTitle,
     body,
     activeNav: "districts",
-    brandHref: context.brandHref,
     brandTag: context.brandTag,
     navLinks: context.navLinks,
     stateLinks: context.stateLinks,
@@ -242,7 +241,6 @@ export function renderCompareNotFound(context: PublicPageContext): string {
   return renderPageShell({
     title: "District Not Found — NyaayWatch",
     body: `<section style="padding:60px 0"><h1>District not found</h1><p>One or both districts are not in the current district list.</p><p><a href="${context.routes.districts}">← Back to all districts</a></p></section>`,
-    brandHref: context.brandHref,
     brandTag: context.brandTag,
     navLinks: context.navLinks,
     stateLinks: context.stateLinks,

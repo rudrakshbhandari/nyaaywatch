@@ -205,7 +205,6 @@ export function renderDistrictsPage(
     title: "Districts — NyaayWatch",
     body,
     activeNav: "districts",
-    brandHref: context.brandHref,
     brandTag: context.brandTag,
     navLinks: context.navLinks,
     stateLinks: context.stateLinks,

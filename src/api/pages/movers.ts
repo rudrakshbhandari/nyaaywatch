@@ -150,7 +150,6 @@ export function renderMoversPage(result: DistrictMoversResult, context: PublicPa
     title: `Snapshot Movers — NyaayWatch`,
     body,
     activeNav: "districts",
-    brandHref: context.brandHref,
     brandTag: context.brandTag,
     navLinks: context.navLinks,
     stateLinks: context.stateLinks,
@@ -253,7 +252,6 @@ export function renderMoversUnavailable(context: PublicPageContext): string {
   return renderPageShell({
     title: "Movers — NyaayWatch",
     body: `<section style="padding:60px 0"><h1>Movers not available yet</h1><p>There is not enough history to compare districts yet. The comparison needs two readings.</p><p><a href="${context.routes.districts}">← All districts</a></p></section>`,
-    brandHref: context.brandHref,
     brandTag: context.brandTag,
     navLinks: context.navLinks,
     stateLinks: context.stateLinks,

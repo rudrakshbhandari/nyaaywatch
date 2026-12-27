@@ -76,6 +76,7 @@ type HighCourtSnapshotMetadata = z.infer<typeof HighCourtSnapshotMetadataSchema>
 type SupremeCourtSnapshotMetadata = z.infer<typeof SupremeCourtSnapshotMetadataSchema>;
 type CourtSnapshotMetadata = HighCourtSnapshotMetadata | SupremeCourtSnapshotMetadata;
 type ReleaseTarget = ReturnType<typeof resolveReleaseTarget>;
+type CourtTarget = Exclude<ReleaseTarget, { tier: "lower_court_state" }>;
 
 export interface ReleaseVerificationSummary {
   baseUrl: string;
@@ -137,11 +138,8 @@ export async function verifyPublicRelease(
   const checkedAt = options.now ?? new Date();
   const retryDelayMs = options.csvParityRetryDelayMs ?? CSV_PARITY_RETRY_DELAY_MS;
   const expectedRegion = options.expectedRegion ?? process.env.RUNTIME_REGION?.trim() ?? "centralindia";
-  if (target.tier === "high_court") {
-    return verifyHighCourtRelease(normalizedBaseUrl, target, checkedAt, expectedRegion);
-  }
-  if (target.tier === "supreme_court") {
-    return verifySupremeCourtRelease(normalizedBaseUrl, target, checkedAt, expectedRegion);
+  if (target.tier !== "lower_court_state") {
+    return verifyCourtRelease(normalizedBaseUrl, target, checkedAt, expectedRegion);
   }
 
   return verifyLowerCourtRelease(normalizedBaseUrl, target, checkedAt, retryDelayMs, expectedRegion);
@@ -154,7 +152,7 @@ async function verifyLowerCourtRelease(
   retryDelayMs: number,
   expectedRegion: string,
 ): Promise<ReleaseVerificationSummary> {
-  const [health, statsPayload, districtsPayload, trendsPayload, operatorAuthResult, dataPage, districtsCsv] =
+  const [health, statsPayload, districtsPayload, trendsPayload, , dataPage, districtsCsv] =
     await Promise.all([
       fetchJson(`${normalizedBaseUrl}/health`, HealthResponseSchema),
       fetchJson(`${normalizedBaseUrl}${target.statsPath}`, StatsResponseSchema),
@@ -193,18 +191,7 @@ async function verifyLowerCourtRelease(
     baseUrl: normalizedBaseUrl,
     checkedAt: checkedAt.toISOString(),
     target,
-    snapshot: {
-      sourceSnapshotAt: statsPayload.snapshot.sourceSnapshotAt,
-      referenceDateAt: statsPayload.snapshot.referenceDateAt,
-      referenceDateKind: statsPayload.snapshot.referenceDateKind,
-      publishedAt: statsPayload.snapshot.publishedAt,
-      freshnessDaysAtPublish: statsPayload.snapshot.freshnessDays,
-      currentFreshnessDays,
-      methodologyVersion: statsPayload.snapshot.methodologyVersion,
-      qualityState: statsPayload.snapshot.qualityState,
-      publishedFromRunId: statsPayload.snapshot.publishedFromRunId ?? null,
-      replayedFromRunId: statsPayload.snapshot.replayedFromRunId ?? null,
-    },
+    snapshot: buildSnapshotSummary(statsPayload.snapshot, currentFreshnessDays),
     health: {
       region: health.region,
       stateCode: health.stateCode,
@@ -217,68 +204,34 @@ async function verifyLowerCourtRelease(
   };
 }
 
-async function verifyHighCourtRelease(
+async function verifyCourtRelease(
   normalizedBaseUrl: string,
-  target: Extract<ReleaseTarget, { tier: "high_court" }>,
+  target: CourtTarget,
   checkedAt: Date,
   expectedRegion: string,
 ): Promise<ReleaseVerificationSummary> {
-  const [health, statsPayload, trendsPayload, operatorAuthResult, dataPage] = await Promise.all([
+  const highCourt = target.tier === "high_court";
+  const statsSchema = highCourt ? HighCourtStatsResponseSchema : SupremeCourtStatsResponseSchema;
+  const trendsSchema = highCourt ? HighCourtTrendsResponseSchema : SupremeCourtTrendsResponseSchema;
+  const [health, statsPayload, trendsPayload, , dataPage] = await Promise.all([
     fetchJson(`${normalizedBaseUrl}/health`, HealthResponseSchema),
-    fetchJson(`${normalizedBaseUrl}${target.statsPath}`, HighCourtStatsResponseSchema),
-    fetchJson(`${normalizedBaseUrl}${target.trendsPath}`, HighCourtTrendsResponseSchema),
+    fetchJson(`${normalizedBaseUrl}${target.statsPath}`, statsSchema),
+    fetchJson(`${normalizedBaseUrl}${target.trendsPath}`, trendsSchema),
     fetchJson(`${normalizedBaseUrl}${target.operatorAuthPath}`, OperatorUnauthorizedSchema, 401),
     fetchTextResponse(`${normalizedBaseUrl}${target.dataPagePath}`),
   ]);
 
   assertExpectedRegion(health.region, expectedRegion);
-  assertHighCourtSnapshot(statsPayload.snapshot, target);
-  assertMatchingSnapshotJson("high court trends", trendsPayload.snapshot, statsPayload.snapshot);
-  assertCacheProtection(`${target.label} data page`, dataPage.response);
+  assertCourtSnapshot(statsPayload.snapshot, target);
+  assertMatchingSnapshot(highCourt ? "high court trends" : "supreme court trends", trendsPayload.snapshot, statsPayload.snapshot);
+  assertCacheProtection(highCourt ? `${target.label} data page` : "Supreme Court data page", dataPage.response);
   const currentFreshnessDays = freshnessDays(statsPayload.snapshot.referenceDateAt, checkedAt);
 
   return {
     baseUrl: normalizedBaseUrl,
     checkedAt: checkedAt.toISOString(),
     target,
-    snapshot: buildCourtSnapshotSummary(statsPayload.snapshot, currentFreshnessDays),
-    health: {
-      region: health.region,
-      stateCode: health.stateCode,
-    },
-    districtCount: null,
-    trendCount: trendsPayload.trends.length,
-    csvMetadataParity: null,
-    publicDataCacheProtected: true,
-    operatorAuthProtected: true,
-  };
-}
-
-async function verifySupremeCourtRelease(
-  normalizedBaseUrl: string,
-  target: Extract<ReleaseTarget, { tier: "supreme_court" }>,
-  checkedAt: Date,
-  expectedRegion: string,
-): Promise<ReleaseVerificationSummary> {
-  const [health, statsPayload, trendsPayload, operatorAuthResult, dataPage] = await Promise.all([
-    fetchJson(`${normalizedBaseUrl}/health`, HealthResponseSchema),
-    fetchJson(`${normalizedBaseUrl}${target.statsPath}`, SupremeCourtStatsResponseSchema),
-    fetchJson(`${normalizedBaseUrl}${target.trendsPath}`, SupremeCourtTrendsResponseSchema),
-    fetchJson(`${normalizedBaseUrl}${target.operatorAuthPath}`, OperatorUnauthorizedSchema, 401),
-    fetchTextResponse(`${normalizedBaseUrl}${target.dataPagePath}`),
-  ]);
-
-  assertExpectedRegion(health.region, expectedRegion);
-  assertSupremeCourtSnapshot(statsPayload.snapshot, target);
-  assertMatchingSnapshotJson("supreme court trends", trendsPayload.snapshot, statsPayload.snapshot);
-  assertCacheProtection("Supreme Court data page", dataPage.response);
-  const currentFreshnessDays = freshnessDays(statsPayload.snapshot.referenceDateAt, checkedAt);
-
-  return {
-    baseUrl: normalizedBaseUrl,
-    checkedAt: checkedAt.toISOString(),
-    target,
-    snapshot: buildCourtSnapshotSummary(statsPayload.snapshot, currentFreshnessDays),
+    snapshot: buildSnapshotSummary(statsPayload.snapshot, currentFreshnessDays),
     health: {
       region: health.region,
       stateCode: health.stateCode,
@@ -423,14 +376,12 @@ function sleep(delayMs: number) {
   return new Promise((resolve) => setTimeout(resolve, delayMs));
 }
 
-function assertMatchingSnapshot(label: string, actual: SnapshotMetadata, expected: SnapshotMetadata) {
-  if (!snapshotsMatch(actual, expected)) {
-    throw new Error(`Snapshot metadata mismatch for ${label}.`);
-  }
-}
-
-function assertMatchingSnapshotJson(label: string, actual: CourtSnapshotMetadata, expected: CourtSnapshotMetadata) {
-  if (!snapshotsMatch(actual, expected)) {
+function assertMatchingSnapshot(
+  label: string,
+  actual: SnapshotMetadata | CourtSnapshotMetadata,
+  expected: SnapshotMetadata | CourtSnapshotMetadata,
+) {
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
     throw new Error(`Snapshot metadata mismatch for ${label}.`);
   }
 }
@@ -443,41 +394,20 @@ function assertSnapshotState(snapshot: SnapshotMetadata, expectedStateCode: stri
   }
 }
 
-function assertHighCourtSnapshot(
-  snapshot: HighCourtSnapshotMetadata,
-  target: Extract<ReleaseTarget, { tier: "high_court" }>,
-) {
+function assertCourtSnapshot(snapshot: CourtSnapshotMetadata, target: CourtTarget) {
   if (
     snapshot.courtCode !== target.courtCode ||
     snapshot.courtSlug !== target.courtSlug ||
     snapshot.courtName !== target.courtName
   ) {
+    const court = target.tier === "high_court" ? "High Court" : "Supreme Court";
     throw new Error(
-      `High Court snapshot mismatch. Expected ${target.courtCode}/${target.courtSlug}, received ${snapshot.courtCode}/${snapshot.courtSlug}.`,
+      `${court} snapshot mismatch. Expected ${target.courtCode}/${target.courtSlug}, received ${snapshot.courtCode}/${snapshot.courtSlug}.`,
     );
   }
 }
 
-function assertSupremeCourtSnapshot(
-  snapshot: SupremeCourtSnapshotMetadata,
-  target: Extract<ReleaseTarget, { tier: "supreme_court" }>,
-) {
-  if (
-    snapshot.courtCode !== target.courtCode ||
-    snapshot.courtSlug !== target.courtSlug ||
-    snapshot.courtName !== target.courtName
-  ) {
-    throw new Error(
-      `Supreme Court snapshot mismatch. Expected ${target.courtCode}/${target.courtSlug}, received ${snapshot.courtCode}/${snapshot.courtSlug}.`,
-    );
-  }
-}
-
-function snapshotsMatch(actual: unknown, expected: unknown) {
-  return JSON.stringify(actual) === JSON.stringify(expected);
-}
-
-function buildCourtSnapshotSummary(snapshot: CourtSnapshotMetadata, currentFreshnessDays: number) {
+function buildSnapshotSummary(snapshot: SnapshotMetadata | CourtSnapshotMetadata, currentFreshnessDays: number) {
   return {
     sourceSnapshotAt: snapshot.sourceSnapshotAt,
     referenceDateAt: snapshot.referenceDateAt,

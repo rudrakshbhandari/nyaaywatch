@@ -222,7 +222,6 @@ export function renderPressPage(): string {
   return renderPageShell({
     title: "Press & Embed Kit — NyaayWatch",
     body,
-    brandHref: "/",
     brandTag: "Judicial observability across tiers",
     navLinks: [
       { id: "home", href: "/", label: "Home" },

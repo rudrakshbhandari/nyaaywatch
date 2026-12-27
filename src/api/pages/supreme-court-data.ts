@@ -90,7 +90,6 @@ export function renderSupremeCourtDataPage(
     title: "Supreme Court Data — NyaayWatch",
     body,
     activeNav: "data",
-    brandHref: context.brandHref,
     brandTag: context.brandTag,
     navLinks: context.navLinks,
     ticker: `SUPREME COURT · ${referenceLabel.toUpperCase()} · ${snapshot.snapshot.methodologyVersion}`,

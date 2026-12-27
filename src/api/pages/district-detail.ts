@@ -353,7 +353,6 @@ export function renderDistrictPage(
     title: `${district.districtName} — NyaayWatch`,
     body,
     activeNav: "districts",
-    brandHref: context.brandHref,
     brandTag: context.brandTag,
     navLinks: context.navLinks,
     stateLinks: context.stateLinks,

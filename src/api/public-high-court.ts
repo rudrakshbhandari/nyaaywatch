@@ -26,7 +26,6 @@ export interface PublicHighCourtPageContext {
     label: string;
   }>;
   highCourtLinks: PublicHighCourtLink[];
-  brandHref: string;
   brandTag: string;
   coverageLabel: string;
   coverageSentence: string;
@@ -69,7 +68,6 @@ export function buildPublicHighCourtPageContext(
       href: buildPublicHighCourtRoutes(profile).home,
       active: profile.courtCode === currentProfile.courtCode,
     })),
-    brandHref: routes.home,
     brandTag: `${currentProfile.courtName} observability`,
     coverageLabel: formatHighCourtCoverageLabel(currentProfile),
     coverageSentence: buildHighCourtCoverageSentence(currentProfile),
