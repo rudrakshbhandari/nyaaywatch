@@ -2,7 +2,7 @@ import type { HighCourtPublishedSnapshot } from "../../domain/high-court-snapsho
 import type { HighCourtProfile } from "../../high-courts.js";
 import type { HighCourtPublicationHistoryEntry } from "../../services/published-high-court-snapshot-service.js";
 import { escapeHtml } from "../../lib/html.js";
-import { renderPageShell } from "../design/shell.js";
+import { renderPageShell, snapshotFooter } from "../design/shell.js";
 import { renderAnchorLink, renderSectionHead } from "../design/ui.js";
 import type { PublicHighCourtPageContext } from "../public-high-court.js";
 import { describeReferenceDate, METHODOLOGY_PAGE_CSS, renderCourtHistoryTable } from "./methodology-shared.js";
@@ -148,11 +148,6 @@ export function renderHighCourtMethodologyPage(
     stateLinks: context.highCourtLinks,
     ticker: snapshot ? `${profile.courtName.toUpperCase()} · ${snapshot.methodologyVersion}` : `${profile.courtName.toUpperCase()} · METHOD`,
     pageCss: METHODOLOGY_PAGE_CSS,
-    footer: {
-      publishedAt: snapshot?.publishedAt,
-      sourceDateLabel: snapshot ? describeReferenceDate(snapshot) : null,
-      methodologyVersion: snapshot?.methodologyVersion ?? null,
-      sourceAttribution: snapshot?.sourceAttribution ?? null,
-    },
+    footer: snapshotFooter(snapshot, snapshot ? describeReferenceDate(snapshot) : null),
   });
 }

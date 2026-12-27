@@ -1,6 +1,6 @@
 import type { DistrictSnapshot, PublishedSnapshot } from "../../domain/snapshot-schema.js";
 import { escapeHtml, safeJsonForHtmlScript } from "../../lib/html.js";
-import { renderPageShell } from "../design/shell.js";
+import { renderPageShell, snapshotFooter } from "../design/shell.js";
 import type { PublicPageContext } from "../public-state.js";
 import { infoIcon, renderBadge, renderSectionHead, renderStatTile } from "../design/ui.js";
 import { formatDate } from "../home/view-model.js";
@@ -205,12 +205,7 @@ export function renderDistrictsPage(
     stateLinks: context.stateLinks,
     ticker: `${escapeHtml(snapshot.snapshot.stateName.toUpperCase())} · UPDATED ${escapeHtml(formatDate(snapshot.snapshot.referenceDateAt))} · ${escapeHtml(snapshot.snapshot.methodologyVersion)}`,
     pageCss: DISTRICTS_PAGE_CSS + INVESTIGATION_WORKFLOW_CSS,
-    footer: {
-      publishedAt: snapshot.snapshot.publishedAt,
-      sourceDateLabel: formatDate(snapshot.snapshot.referenceDateAt),
-      methodologyVersion: snapshot.snapshot.methodologyVersion,
-      sourceAttribution: snapshot.snapshot.sourceAttribution,
-    },
+    footer: snapshotFooter(snapshot.snapshot, formatDate(snapshot.snapshot.referenceDateAt)),
   });
 }
 

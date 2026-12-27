@@ -1,7 +1,7 @@
 import type { PublishedSnapshot } from "../../domain/snapshot-schema.js";
 import type { PublicationHistoryEntry } from "../../services/published-snapshot-service.js";
 import { escapeHtml } from "../../lib/html.js";
-import { renderPageShell } from "../design/shell.js";
+import { renderPageShell, snapshotFooter } from "../design/shell.js";
 import type { PublicPageContext } from "../public-state.js";
 import { renderAnchorLink, renderSectionHead } from "../design/ui.js";
 import { formatDate } from "../home/view-model.js";
@@ -170,12 +170,7 @@ export function renderMethodologyPage(
     stateLinks: context.stateLinks,
     ticker,
     pageCss: METHODOLOGY_PAGE_CSS,
-    footer: {
-      publishedAt: snapshot?.publishedAt,
-      sourceDateLabel: snapshot ? formatDate(snapshot.referenceDateAt) : null,
-      methodologyVersion: snapshot?.methodologyVersion ?? null,
-      sourceAttribution: snapshot?.sourceAttribution ?? null,
-    },
+    footer: snapshotFooter(snapshot, snapshot ? formatDate(snapshot.referenceDateAt) : null),
   });
 }
 
