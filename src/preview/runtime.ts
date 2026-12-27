@@ -1,17 +1,13 @@
-import { DataType, newDb } from "pg-mem";
-import type { Pool } from "pg";
 import { randomUUID } from "node:crypto";
 
 import { createApp } from "../api/app.js";
 import { loadConfig, type AppConfig } from "../config/env.js";
-import { runMigrations } from "../db/migrate.js";
+import { createMemoryPool } from "../db/memory-pool.js";
 import { createFixtureSourceClient } from "../dev/fixtures.js";
 import { buildPreviewSupremeCourtCaptureBundle } from "../dev/supreme-court-fixture.js";
 import { getStateProfile, listStateProfiles, type SupportedStateCode } from "../geographies.js";
 import { listHighCourtProfiles, type SupportedHighCourtCode } from "../high-courts.js";
 import { createHighCourtSourceClient } from "../ingest/high-court-source-client.js";
-import type { SupremeCourtCaptureBundle } from "../domain/supreme-court-capture-schema.js";
-import type { SupremeCourtSourceClient } from "../ingest/supreme-court-source-client.js";
 import { PublishedHighCourtSnapshotService } from "../services/published-high-court-snapshot-service.js";
 import { PublishedSupremeCourtSnapshotService } from "../services/published-supreme-court-snapshot-service.js";
 import { PublishedSnapshotService } from "../services/published-snapshot-service.js";
@@ -26,38 +22,7 @@ export interface AppRuntime {
 }
 
 export async function createPreviewRuntime(rawEnv: NodeJS.ProcessEnv = process.env): Promise<AppRuntime> {
-  const db = newDb({ autoCreateForeignKeyIndices: true, noAstCoverageCheck: true });
-  // pg-mem has no advisory locks; these isolated databases have one migrator.
-  db.public.registerFunction({
-    name: "pg_advisory_xact_lock",
-    args: [DataType.integer],
-    returns: DataType.integer,
-    implementation: () => 0,
-  });
-  db.public.registerFunction({
-    name: "version",
-    returns: DataType.text,
-    implementation: () => "pg-mem",
-  });
-
-  db.public.registerFunction({
-    name: "pg_advisory_xact_lock",
-    args: [DataType.integer, DataType.integer],
-    returns: DataType.integer,
-    implementation: () => 0,
-    impure: true,
-  });
-  db.public.registerFunction({
-    name: "clock_timestamp",
-    returns: DataType.timestamptz,
-    implementation: () => new Date(),
-    impure: true,
-  });
-
-  const adapter = db.adapters.createPg();
-  const pool = new adapter.Pool() as Pool;
-  await runMigrations(pool);
-
+  const pool = await createMemoryPool();
   const config = loadConfig({
     ...rawEnv,
     NODE_ENV: rawEnv.NODE_ENV ?? "production",
@@ -107,34 +72,18 @@ export async function createPreviewRuntime(rawEnv: NodeJS.ProcessEnv = process.e
     getSupremeCourtProfile(),
     store,
     artifactStore,
-    createPreviewSupremeCourtSourceClient(),
+    { captureLatest: async () => buildPreviewSupremeCourtCaptureBundle() },
   );
-  const existing = await service.getPublishedSnapshot();
-  const existingSupremeCourt = await supremeCourtService.getPublishedSnapshot();
-
-  if (!existing) {
-    const captured = await service.captureRun("Preview fixture capture.");
-    await service.publishRun(captured.run.id, "Preview published snapshot.");
-  }
-
-  if (!existingSupremeCourt) {
-    const captured = await supremeCourtService.captureRun("Preview Supreme Court fixture capture.");
-    await supremeCourtService.publishRun(captured.run.id, "Preview Supreme Court published snapshot.");
-  }
+  const stateCapture = await service.captureRun("Preview fixture capture.");
+  await service.publishRun(stateCapture.run.id, "Preview published snapshot.");
+  const supremeCourtCapture = await supremeCourtService.captureRun("Preview Supreme Court fixture capture.");
+  await supremeCourtService.publishRun(supremeCourtCapture.run.id, "Preview Supreme Court published snapshot.");
 
   return {
     app: createApp(config, service, publicServices, highCourtServices, supremeCourtService, pool),
     config,
     async close() {
       await pool.end();
-    },
-  };
-}
-
-function createPreviewSupremeCourtSourceClient(): SupremeCourtSourceClient {
-  return {
-    async captureLatest(): Promise<SupremeCourtCaptureBundle> {
-      return buildPreviewSupremeCourtCaptureBundle();
     },
   };
 }
