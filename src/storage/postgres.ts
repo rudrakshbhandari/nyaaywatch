@@ -44,41 +44,21 @@ export interface ArtifactRecord {
   createdAt: string;
 }
 
-export interface PublishedSnapshotRecord {
+interface SnapshotRecord<Payload> {
   id: string;
   runId: string;
   scopeType: ScopeType;
   scopeCode: string;
   stateCode: string;
   payloadVersion: number;
-  payload: PublishedSnapshot;
+  payload: Payload;
   checksumSha256: string;
   createdAt: string;
 }
 
-export interface HighCourtPublishedSnapshotRecord {
-  id: string;
-  runId: string;
-  scopeType: ScopeType;
-  scopeCode: string;
-  stateCode: string;
-  payloadVersion: number;
-  payload: HighCourtPublishedSnapshot;
-  checksumSha256: string;
-  createdAt: string;
-}
-
-export interface SupremeCourtPublishedSnapshotRecord {
-  id: string;
-  runId: string;
-  scopeType: ScopeType;
-  scopeCode: string;
-  stateCode: string;
-  payloadVersion: number;
-  payload: SupremeCourtPublishedSnapshot;
-  checksumSha256: string;
-  createdAt: string;
-}
+export type PublishedSnapshotRecord = SnapshotRecord<PublishedSnapshot>;
+export type HighCourtPublishedSnapshotRecord = SnapshotRecord<HighCourtPublishedSnapshot>;
+export type SupremeCourtPublishedSnapshotRecord = SnapshotRecord<SupremeCourtPublishedSnapshot>;
 
 export interface PublicationRecord {
   id: string;
@@ -124,36 +104,14 @@ interface ArtifactInsert {
   metadata?: Record<string, unknown>;
 }
 
-interface PublishedSnapshotInsert {
+interface SnapshotInsert<Payload> {
   id: string;
   runId: string;
   stateCode: string;
   scopeType?: ScopeType;
   scopeCode?: string;
   payloadVersion: number;
-  payload: PublishedSnapshot;
-  checksumSha256: string;
-}
-
-interface HighCourtPublishedSnapshotInsert {
-  id: string;
-  runId: string;
-  stateCode: string;
-  scopeType?: ScopeType;
-  scopeCode?: string;
-  payloadVersion: number;
-  payload: HighCourtPublishedSnapshot;
-  checksumSha256: string;
-}
-
-interface SupremeCourtPublishedSnapshotInsert {
-  id: string;
-  runId: string;
-  stateCode: string;
-  scopeType?: ScopeType;
-  scopeCode?: string;
-  payloadVersion: number;
-  payload: SupremeCourtPublishedSnapshot;
+  payload: Payload;
   checksumSha256: string;
 }
 
@@ -297,7 +255,7 @@ export class PgWarehouseStore {
     return mapArtifact(result.rows[0]);
   }
 
-  async insertPublishedSnapshot(input: PublishedSnapshotInsert): Promise<PublishedSnapshotRecord> {
+  async insertPublishedSnapshot(input: SnapshotInsert<PublishedSnapshot>): Promise<PublishedSnapshotRecord> {
     const identity = resolveScopeIdentity(input.stateCode, input.scopeType, input.scopeCode);
     const result = await this.db.query(
       `INSERT INTO published_snapshots (
@@ -319,7 +277,7 @@ export class PgWarehouseStore {
     return mapPublishedSnapshot(result.rows[0]);
   }
 
-  async insertHighCourtPublishedSnapshot(input: HighCourtPublishedSnapshotInsert): Promise<HighCourtPublishedSnapshotRecord> {
+  async insertHighCourtPublishedSnapshot(input: SnapshotInsert<HighCourtPublishedSnapshot>): Promise<HighCourtPublishedSnapshotRecord> {
     const identity = resolveScopeIdentity(input.stateCode, input.scopeType, input.scopeCode);
     const result = await this.db.query(
       `INSERT INTO published_snapshots (
@@ -341,7 +299,7 @@ export class PgWarehouseStore {
     return mapHighCourtPublishedSnapshot(result.rows[0]);
   }
 
-  async insertSupremeCourtPublishedSnapshot(input: SupremeCourtPublishedSnapshotInsert): Promise<SupremeCourtPublishedSnapshotRecord> {
+  async insertSupremeCourtPublishedSnapshot(input: SnapshotInsert<SupremeCourtPublishedSnapshot>): Promise<SupremeCourtPublishedSnapshotRecord> {
     const identity = resolveScopeIdentity(input.stateCode, input.scopeType, input.scopeCode);
     const result = await this.db.query(
       `INSERT INTO published_snapshots (
