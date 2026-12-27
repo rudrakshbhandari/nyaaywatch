@@ -1,7 +1,7 @@
 import type { NjdgStateProfile } from "../../geographies.js";
 import { buildPublicHighCourtRoutes, formatHighCourtCoverageLabel } from "../public-high-court.js";
 import { buildPublicSupremeCourtRoutes } from "../public-supreme-court.js";
-import { buildPublicStateRoutes, type PublicPageContext } from "../public-state.js";
+import type { PublicPageContext } from "../public-state.js";
 import { renderPageShell } from "../design/shell.js";
 import { renderSectionHead, renderStatTile } from "../design/ui.js";
 import { escapeHtml, formatDate } from "./view-model.js";
@@ -70,19 +70,6 @@ export function renderNationalHome(input: {
           <p>The homepage keeps this tier in the structure even when a local test runtime has not seeded any public High Court pages yet.</p>
         </article>`;
 
-  const stateDirectory = [...input.availableStateProfiles]
-    .sort((left, right) => left.stateName.localeCompare(right.stateName, "en"))
-    .map(
-      (profile) => `<li><a href="${buildPublicStateRoutes(profile).home}">${escapeHtml(profile.stateName)}</a></li>`,
-    )
-    .join("");
-
-  // Single-line provenance strip. Earlier version had four separate pills
-  // (captured, freshness, method, source) which wrapped to 3+ lines on the
-  // narrow hero copy column. The freshness pill ("Same-day source window")
-  // is dropped because the capture date already tells the reader how fresh
-  // the snapshot is; method + source live in the colophon anyway, so here
-  // we keep just what the reader needs at hero glance.
   const accountabilityLine = model.supremeCourt.snapshot
     ? `<p class="national-hero__accountability">
         <span>${escapeHtml(model.supremeCourt.referenceLabel ?? "")}</span>
@@ -690,26 +677,6 @@ const NATIONAL_HOME_CSS = `
     margin: 0 0 18px;
     color: var(--ink-soft);
   }
-  .state-directory {
-    border-top: 1px solid var(--rule);
-    padding-top: 18px;
-  }
-  .state-directory__summary {
-    margin: 0 0 18px;
-    color: var(--ink-soft);
-    font-weight: 500;
-  }
-  .state-directory__list {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-    columns: 3;
-    column-gap: 28px;
-  }
-  .state-directory__list li {
-    break-inside: avoid;
-    margin: 0 0 10px;
-  }
   .national-section--accountability .card p + p {
     margin-top: 8px;
   }
@@ -757,9 +724,6 @@ const NATIONAL_HOME_CSS = `
     }
     .national-hero__stats {
       grid-template-columns: 1fr;
-    }
-    .state-directory__list {
-      columns: 1;
     }
   }
 `;

@@ -361,13 +361,11 @@ const INDIA_MAP_CSS = `<style>
   list-style: none;
   padding: 0;
   margin: 0 0 24px;
-  counter-reset: pressure-rank;
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 .india-choropleth__callouts-list li {
-  counter-increment: pressure-rank;
   border-top: 1px solid var(--rule);
 }
 .india-choropleth__callouts-list li:last-child { border-bottom: 1px solid var(--rule); }
