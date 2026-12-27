@@ -4,6 +4,7 @@ import { renderPageShell } from "../design/shell.js";
 import type { PublicPageContext } from "../public-state.js";
 import { renderStatTile } from "../design/ui.js";
 import { formatDate } from "../home/view-model.js";
+import { buildDistrictCitation } from "./district-citation.js";
 import { SITE_ORIGIN } from "../share/site-origin.js";
 import { EVIDENCE_ENTRY_POINTS_CSS, EVIDENCE_ENTRY_POINTS_SCRIPT, renderEvidenceEntryPoints } from "./evidence-entry-points.js";
 import { INVESTIGATION_WORKFLOW_CSS, renderInvestigationWorkflow } from "./investigation-workflow.js";
@@ -189,10 +190,6 @@ export function renderComparePage(
       url: compareUrl,
     },
   });
-}
-
-function buildDistrictCitation(districtName: string, snapshotDate: string, sourceAttribution: string, url: string): string {
-  return `NyaayWatch. "${districtName} District Court Backlog." ${snapshotDate}. ${sourceAttribution}. ${url}`;
 }
 
 function renderDistrictPanel(d: DistrictSnapshot, waitMonths: number, context: PublicPageContext): string {

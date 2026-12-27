@@ -5,6 +5,7 @@ import { renderPageShell } from "../design/shell.js";
 import type { PublicPageContext } from "../public-state.js";
 import { infoIcon, renderBadge, renderSectionHead, renderStatTile } from "../design/ui.js";
 import { describeLowerCourtReferenceDate, formatDate } from "../home/view-model.js";
+import { buildDistrictCitation } from "./district-citation.js";
 import { SITE_ORIGIN } from "../share/site-origin.js";
 import {
   canComputeClearancePace,
@@ -50,10 +51,10 @@ export function renderDistrictPage(
   const typicalWaitMonths = Math.round(district.medianAgeDays / 30);
   const monthlyActivity = monthlyActivityInputs(district);
   const monthlyActivityMissing = sourceReportsMissingMonthlyActivity(monthlyActivity);
-  const plainCitation = buildPlainCitation(
+  const plainCitation = buildDistrictCitation(
     district.districtName,
-    snapshot.sourceAttribution,
     formatDate(snapshot.referenceDateAt),
+    snapshot.sourceAttribution,
     `${SITE_ORIGIN}${context.routes.district(district.districtId)}`,
   );
   const referenceDateLabel = describeLowerCourtReferenceDate(snapshot);
@@ -111,7 +112,7 @@ export function renderDistrictPage(
           ? describeClearancePer100(monthlyActivity)
           : previousPoint && !canComputeClearancePace(monthlyActivityInputs(previousPoint))
             ? "Clearance pace was unavailable for the previous reading."
-            : formatDeltaWithUnit(disposalDelta, "percentage points vs. prior snapshot"),
+            : formatNumericDelta(disposalDelta, "percentage points vs. prior snapshot", 1),
         methodologyHref: `${context.routes.methodology}#metric-clearance`,
         anchorId: "stat-clearance",
       })}
@@ -475,7 +476,7 @@ function renderHistoryTable(history: DistrictHistoryPoint[]): string {
   `;
 }
 
-function formatNumericDelta(value: number | null, suffix: string): string {
+function formatNumericDelta(value: number | null, suffix: string, precision?: number): string {
   if (value === null) {
     return "No earlier reading yet.";
   }
@@ -483,18 +484,9 @@ function formatNumericDelta(value: number | null, suffix: string): string {
     return `No change ${suffix}.`;
   }
   const direction = value > 0 ? "\u25B2" : "\u25BC";
-  return `${direction} ${Math.abs(value).toLocaleString("en-IN")} ${suffix}.`;
-}
-
-function formatDeltaWithUnit(value: number | null, suffix: string): string {
-  if (value === null) {
-    return "No earlier reading yet.";
-  }
-  if (value === 0) {
-    return `No change ${suffix}.`;
-  }
-  const direction = value > 0 ? "\u25B2" : "\u25BC";
-  return `${direction} ${Math.abs(value).toFixed(1)} ${suffix}.`;
+  const magnitude = Math.abs(value);
+  const amount = precision === undefined ? magnitude.toLocaleString("en-IN") : magnitude.toFixed(precision);
+  return `${direction} ${amount} ${suffix}.`;
 }
 
 function formatRankDelta(value: number | null): string {
@@ -511,15 +503,6 @@ function formatRankDelta(value: number | null): string {
 
 function roundDelta(value: number): number {
   return Math.round(value * 10) / 10;
-}
-
-function buildPlainCitation(
-  districtName: string,
-  sourceAttribution: string,
-  snapshotDate: string,
-  permalink: string,
-): string {
-  return `NyaayWatch. "${districtName} District Court Backlog." ${snapshotDate}. ${sourceAttribution}. ${permalink}`;
 }
 
 const DISTRICT_PAGE_CSS = `
@@ -597,7 +580,6 @@ const DISTRICT_PAGE_CSS = `
   }
   .wc__axis-label { line-height: 1; }
   .wc__axis-label--mid { margin: auto 0; }
-  .wc__axis-label--end { }
   .wc__grid {
     display: grid;
     grid-template-columns: repeat(12, 8px);

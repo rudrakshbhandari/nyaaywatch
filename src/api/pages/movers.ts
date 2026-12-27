@@ -4,6 +4,7 @@ import { renderPageShell } from "../design/shell.js";
 import type { PublicPageContext } from "../public-state.js";
 import { renderSectionHead } from "../design/ui.js";
 import { formatDate } from "../home/view-model.js";
+import { buildDistrictCitation } from "./district-citation.js";
 import { SITE_ORIGIN } from "../share/site-origin.js";
 import { describeWatchlistPersistence, formatClearancePer100, type MonthlyActivityInputs } from "./metric-insights.js";
 import { EVIDENCE_ENTRY_POINTS_CSS, EVIDENCE_ENTRY_POINTS_SCRIPT, renderEvidenceEntryPoints } from "./evidence-entry-points.js";
@@ -167,10 +168,6 @@ export function renderMoversPage(result: DistrictMoversResult, context: PublicPa
       description: `Which districts changed most between ${previousDate} and ${currentDate}? Largest backlog increases and decreases, and biggest rank changes.`,
     },
   });
-}
-
-function buildDistrictCitation(districtName: string, snapshotDate: string, sourceAttribution: string, url: string): string {
-  return `NyaayWatch. "${districtName} District Court Backlog." ${snapshotDate}. ${sourceAttribution}. ${url}`;
 }
 
 function renderMoversTable(movers: DistrictMover[], kind: "backlog-increase" | "backlog-decrease", context: PublicPageContext): string {

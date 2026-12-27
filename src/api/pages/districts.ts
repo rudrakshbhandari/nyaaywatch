@@ -64,7 +64,6 @@ export function renderDistrictsPage(
       : context.routes.districts;
   const districtSuggestions = safeJsonForHtmlScript(
     snapshot.districts.map((d) => ({
-      id: d.districtId,
       name: d.districtName,
       href: context.routes.district(d.districtId),
       wait: Math.round(d.medianAgeDays / 30),
@@ -363,24 +362,19 @@ function compareDistricts(
   if (sort === "backlog") {
     return right.backlogCases - left.backlogCases || left.rank - right.rank;
   }
-  if (sort === "disposal") {
-    const leftAvailable = canComputeClearancePace(monthlyActivityInputs(left));
-    const rightAvailable = canComputeClearancePace(monthlyActivityInputs(right));
-    if (leftAvailable !== rightAvailable) {
-      return leftAvailable ? -1 : 1;
-    }
-    return left.disposalRate - right.disposalRate || left.rank - right.rank;
-  }
   if (sort === "age") {
     return right.medianAgeDays - left.medianAgeDays || left.rank - right.rank;
   }
-  if (sort === "gap") {
+  if (sort === "disposal" || sort === "gap") {
     const leftAvailable = canComputeClearancePace(monthlyActivityInputs(left));
     const rightAvailable = canComputeClearancePace(monthlyActivityInputs(right));
     if (leftAvailable !== rightAvailable) {
       return leftAvailable ? -1 : 1;
     }
-    return right.filingVsDisposalGap - left.filingVsDisposalGap || left.rank - right.rank;
+    const difference = sort === "disposal"
+      ? left.disposalRate - right.disposalRate
+      : right.filingVsDisposalGap - left.filingVsDisposalGap;
+    return difference || left.rank - right.rank;
   }
   return left.rank - right.rank;
 }
