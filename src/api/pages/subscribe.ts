@@ -2,6 +2,17 @@ import { escapeHtml } from "../../lib/html.js";
 import { renderPageShell } from "../design/shell.js";
 import type { PublicPageContext } from "../public-state.js";
 
+function subscriptionShell(context: PublicPageContext) {
+  return {
+    activeNav: "home",
+    brandTag: context.brandTag,
+    navLinks: context.navLinks,
+    stateLinks: context.stateLinks,
+    ticker: "",
+    footer: { sourceDateLabel: "", methodologyVersion: "", sourceAttribution: "" },
+  };
+}
+
 export function renderSubscribePage(context: PublicPageContext, opts?: { error?: string }): string {
   const body = `
     <section class="page-hero">
@@ -33,13 +44,7 @@ ${SUBSCRIBE_CSS}
   return renderPageShell({
     title: "Subscribe — NyaayWatch",
     body,
-    activeNav: "home",
-    brandHref: context.brandHref,
-    brandTag: context.brandTag,
-    navLinks: context.navLinks,
-    stateLinks: context.stateLinks,
-    ticker: "",
-    footer: { sourceDateLabel: "", methodologyVersion: "", sourceAttribution: "" },
+    ...subscriptionShell(context),
   });
 }
 
@@ -56,13 +61,7 @@ export function renderSubscribeConfirmPending(email: string, context: PublicPage
   return renderPageShell({
     title: "Confirm your subscription — NyaayWatch",
     body,
-    activeNav: "home",
-    brandHref: context.brandHref,
-    brandTag: context.brandTag,
-    navLinks: context.navLinks,
-    stateLinks: context.stateLinks,
-    ticker: "",
-    footer: { sourceDateLabel: "", methodologyVersion: "", sourceAttribution: "" },
+    ...subscriptionShell(context),
   });
 }
 
@@ -81,13 +80,7 @@ export function renderNewsletterAction(context: PublicPageContext, action: "conf
         </form>
       </section>
     `,
-    activeNav: "home",
-    brandHref: context.brandHref,
-    brandTag: context.brandTag,
-    navLinks: context.navLinks,
-    stateLinks: context.stateLinks,
-    ticker: "",
-    footer: { sourceDateLabel: "", methodologyVersion: "", sourceAttribution: "" },
+    ...subscriptionShell(context),
   });
 }
 
@@ -103,13 +96,7 @@ export function renderSubscribeConfirmed(context: PublicPageContext): string {
   return renderPageShell({
     title: "Subscribed — NyaayWatch",
     body,
-    activeNav: "home",
-    brandHref: context.brandHref,
-    brandTag: context.brandTag,
-    navLinks: context.navLinks,
-    stateLinks: context.stateLinks,
-    ticker: "",
-    footer: { sourceDateLabel: "", methodologyVersion: "", sourceAttribution: "" },
+    ...subscriptionShell(context),
   });
 }
 
@@ -140,13 +127,7 @@ export function renderSubscribeAlreadyConfirmed(context: PublicPageContext): str
   return renderPageShell({
     title: "Already subscribed — NyaayWatch",
     body,
-    activeNav: "home",
-    brandHref: context.brandHref,
-    brandTag: context.brandTag,
-    navLinks: context.navLinks,
-    stateLinks: context.stateLinks,
-    ticker: "",
-    footer: { sourceDateLabel: "", methodologyVersion: "", sourceAttribution: "" },
+    ...subscriptionShell(context),
   });
 }
 
@@ -162,13 +143,7 @@ export function renderUnsubscribed(context: PublicPageContext): string {
   return renderPageShell({
     title: "Unsubscribed — NyaayWatch",
     body,
-    activeNav: "home",
-    brandHref: context.brandHref,
-    brandTag: context.brandTag,
-    navLinks: context.navLinks,
-    stateLinks: context.stateLinks,
-    ticker: "",
-    footer: { sourceDateLabel: "", methodologyVersion: "", sourceAttribution: "" },
+    ...subscriptionShell(context),
   });
 }
 
