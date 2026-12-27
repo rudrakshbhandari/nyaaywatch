@@ -1,4 +1,5 @@
 import { listInternalFetchStateProfiles, type NjdgStateProfile } from "../geographies.js";
+import { extractRunId } from "./scheduled-fetch-job.js";
 import { runOperatorInvocation } from "./operator-ops.js";
 
 const DEFAULT_SCHEDULED_FETCH_NOTE_PREFIX = "Scheduled daily lower-court internal raw fetch";
@@ -88,20 +89,4 @@ export function assertScheduledFetchSucceeded(summary: ScheduledFetchSummary) {
   throw new Error(
     `Scheduled internal fetch failed for ${summary.failedStateCodes.length} state(s): ${summary.failedStateCodes.join(", ")}`,
   );
-}
-
-function extractRunId(result: unknown) {
-  if (!result || typeof result !== "object") {
-    return undefined;
-  }
-
-  if ("run" in result && result.run && typeof result.run === "object" && "id" in result.run && typeof result.run.id === "string") {
-    return result.run.id;
-  }
-
-  if ("id" in result && typeof result.id === "string") {
-    return result.id;
-  }
-
-  return undefined;
 }
