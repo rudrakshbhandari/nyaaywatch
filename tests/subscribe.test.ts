@@ -157,6 +157,15 @@ describe("Subscribe and RSS routes", () => {
     expect(second.text).toContain("already subscribed");
   });
 
+  it.each(["/subscribe/confirm/unavailable", "/unsubscribe/unavailable"])(
+    "keeps token responses private even without a newsletter service at %s", async (path) => {
+      const context = await createTestContext();
+      pools.push(context.pool);
+      const app = createTestApp(context.config, context.service);
+      await request(app).post(path).expect(503).expect("Cache-Control", "no-store").expect("Referrer-Policy", "no-referrer");
+    },
+  );
+
   it("GET and HEAD confirmation are safe; POST confirms a pending subscription", async () => {
     const { app, context } = await createSubscriptionApp();
 
@@ -180,6 +189,8 @@ describe("Subscribe and RSS routes", () => {
 
     const confirmRes = await request(app).post(path);
     expect(confirmRes.status).toBe(200);
+    expect(confirmRes.headers["cache-control"]).toBe("no-store");
+    expect(confirmRes.headers["referrer-policy"]).toBe("no-referrer");
     expect(confirmRes.text).toContain("Subscription confirmed");
 
     const check = await context.pool.query<{ confirmed: boolean }>(
@@ -211,6 +222,8 @@ describe("Subscribe and RSS routes", () => {
 
     const unsubRes = await request(app).post(path);
     expect(unsubRes.status).toBe(200);
+    expect(unsubRes.headers["cache-control"]).toBe("no-store");
+    expect(unsubRes.headers["referrer-policy"]).toBe("no-referrer");
     expect(unsubRes.text).toContain("removed");
 
     const check = await context.pool.query<{ unsubscribed_at: string | null }>(
