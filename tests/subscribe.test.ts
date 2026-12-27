@@ -157,6 +157,19 @@ describe("Subscribe and RSS routes", () => {
     expect(second.text).toContain("already subscribed");
   });
 
+  it("keeps newsletter tokens private on redirects, parser errors and frozen writes", async () => {
+    const context = await createTestContext();
+    pools.push(context.pool);
+    const app = createTestApp({ ...context.config, MIGRATION_WRITE_FREEZE: true }, context.service);
+    const confirm = "/subscribe/confirm/example";
+    await request(app).get(confirm).set("Host", "nyaaywatch.com").expect(301)
+      .expect("Cache-Control", "no-store").expect("Referrer-Policy", "no-referrer");
+    await request(app).post(confirm).type("json").send("{").expect(400)
+      .expect("Cache-Control", "no-store").expect("Referrer-Policy", "no-referrer");
+    await request(app).post("/unsubscribe/example").expect(503, { error: "Writes are temporarily paused for migration." })
+      .expect("Cache-Control", "no-store").expect("Referrer-Policy", "no-referrer");
+  });
+
   it.each(["/subscribe/confirm/unavailable", "/unsubscribe/unavailable"])(
     "keeps token responses private even without a newsletter service at %s", async (path) => {
       const context = await createTestContext();

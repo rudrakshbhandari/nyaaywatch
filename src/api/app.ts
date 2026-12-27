@@ -94,6 +94,14 @@ export function createApp(
   const newsletterService = pool ? new NewsletterService(pool, config) : null;
   const serviceMap = normalizeServiceMap(config, service, publicServices);
   const app = express();
+  const tokenActions = [
+    ["/subscribe/confirm", "confirm"],
+    ["/unsubscribe", "unsubscribe"],
+  ] as const;
+  app.use(tokenActions.map(([prefix]) => prefix), (_request, response, next) => {
+    response.set("Cache-Control", "no-store").set("Referrer-Policy", "no-referrer");
+    next();
+  });
   app.use(express.json());
   app.use(express.urlencoded({ extended: false }));
   app.set("trust proxy", true);
@@ -1491,22 +1499,13 @@ export function createApp(
     },
   );
 
-  function protectNewsletterToken(_request: Request, response: Response, next: NextFunction) {
-    response.set("Cache-Control", "no-store").set("Referrer-Policy", "no-referrer");
-    next();
-  }
-
-  const tokenActions = [
-    ["/subscribe/confirm/:token", "confirm"],
-    ["/unsubscribe/:token", "unsubscribe"],
-  ] as const;
-
-  for (const [path, action] of tokenActions) {
-    app.get(path, protectNewsletterToken, async (request, response) => {
+  for (const [prefix, action] of tokenActions) {
+    const path = `${prefix}/:token`;
+    app.get(path, async (request, response) => {
       response.send(renderNewsletterAction(await newsletterContext(), action, readRouteParam(request.params.token)));
     });
 
-    app.post(path, protectNewsletterToken, async (request, response) => {
+    app.post(path, async (request, response) => {
       const context = await newsletterContext();
       if (!newsletterService) {
         response.status(503).send(renderSubscribePage(context, { error: "Subscriptions are not available at this time." }));
