@@ -2,11 +2,10 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { DataType, newDb } from "pg-mem";
 import { type Pool } from "pg";
 
 import { loadConfig, type AppConfig } from "../src/config/env.js";
-import { runMigrations } from "../src/db/migrate.js";
+import { createMemoryPool } from "../src/db/memory-pool.js";
 import { createFixtureSourceClient } from "../src/dev/fixtures.js";
 import type { HighCourtCaptureBundle } from "../src/domain/high-court-capture-schema.js";
 import type { SupremeCourtCaptureBundle } from "../src/domain/supreme-court-capture-schema.js";
@@ -55,38 +54,7 @@ const SYNTHETIC_STATE_PRESSURE_STATS = {
 };
 
 export async function createTestContext(options: { stateCode?: SupportedStateCode; newsletter?: ConstructorParameters<typeof PublishedSnapshotService>[5] } = {}) {
-  const db = newDb({ autoCreateForeignKeyIndices: true, noAstCoverageCheck: true });
-  // pg-mem has no advisory locks; these isolated databases have one migrator.
-  db.public.registerFunction({
-    name: "pg_advisory_xact_lock",
-    args: [DataType.integer],
-    returns: DataType.integer,
-    implementation: () => 0,
-  });
-  db.public.registerFunction({
-    name: "version",
-    returns: DataType.text,
-    implementation: () => "pg-mem",
-  });
-
-  db.public.registerFunction({
-    name: "pg_advisory_xact_lock",
-    args: [DataType.integer, DataType.integer],
-    returns: DataType.integer,
-    implementation: () => 0,
-    impure: true,
-  });
-  db.public.registerFunction({
-    name: "clock_timestamp",
-    returns: DataType.timestamptz,
-    implementation: () => new Date(),
-    impure: true,
-  });
-
-  const adapter = db.adapters.createPg();
-  const pool = new adapter.Pool() as Pool;
-  await runMigrations(pool);
-
+  const pool = await createMemoryPool();
   const config = createTestConfig(options.stateCode);
   const profile = getStateProfile(config.STATE_CODE);
   const store = PgWarehouseStore.fromPool(pool);

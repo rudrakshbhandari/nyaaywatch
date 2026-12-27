@@ -354,7 +354,6 @@ export function renderNationalHome(input: {
   return renderPageShell({
     title: "NyaayWatch — Supreme Court First",
     body,
-    brandHref: "/",
     brandTag: "Judicial observability across tiers",
     navLinks: [
       { id: "supreme-court", href: "/supreme-court", label: "Supreme Court" },
