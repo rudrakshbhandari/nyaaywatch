@@ -95,6 +95,14 @@ export function createApp(
   const newsletterService = pool ? new NewsletterService(pool, config) : null;
   const serviceMap = normalizeServiceMap(config, service, publicServices);
   const app = express();
+  const tokenActions = [
+    ["/subscribe/confirm", "confirm"],
+    ["/unsubscribe", "unsubscribe"],
+  ] as const;
+  app.use(tokenActions.map(([prefix]) => prefix), (_request, response, next) => {
+    response.set("Cache-Control", "no-store").set("Referrer-Policy", "no-referrer");
+    next();
+  });
   app.use(express.json());
   app.use(express.urlencoded({ extended: false }));
   app.set("trust proxy", true);
@@ -1435,14 +1443,17 @@ export function createApp(
     },
   );
 
+  async function newsletterContext(profile = getStateProfile(config.STATE_CODE)) {
+    return buildPublicPageContext(profile, await listAvailablePublicProfiles(publicServices, profile));
+  }
+
   // Subscribe / unsubscribe routes
   app.get(
     "/subscribe",
     async (request, response) => {
       const stateSlug = typeof request.query.state === "string" ? request.query.state : config.STATE_CODE;
       const profile = resolvePublicStateProfile(stateSlug) ?? getStateProfile(config.STATE_CODE);
-      const availableProfiles = await listAvailablePublicProfiles(publicServices, profile);
-      const context = buildPublicPageContext(profile, availableProfiles);
+      const context = await newsletterContext(profile);
       response.send(renderSubscribePage(context));
     },
   );
@@ -1455,15 +1466,13 @@ export function createApp(
       const profile = resolvePublicStateProfile(rawScope) ?? getStateProfile(config.STATE_CODE);
 
       if (!rawEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) {
-        const availableProfiles = await listAvailablePublicProfiles(publicServices, profile);
-        const context = buildPublicPageContext(profile, availableProfiles);
+        const context = await newsletterContext(profile);
         response.status(400).send(renderSubscribePage(context, { error: "Please enter a valid email address." }));
         return;
       }
 
       if (!newsletterService?.isConfigured()) {
-        const availableProfiles = await listAvailablePublicProfiles(publicServices, profile);
-        const context = buildPublicPageContext(profile, availableProfiles);
+        const context = await newsletterContext(profile);
         response.status(503).send(renderSubscribePage(context, { error: "Subscriptions are not available at this time." }));
         return;
       }
@@ -1472,8 +1481,7 @@ export function createApp(
       const { token, alreadyConfirmed } = await newsletterService.subscribe(rawEmail, scope);
 
       const origin = config.CANONICAL_HOST ? `https://${config.CANONICAL_HOST}` : "https://nyaaywatch.in";
-      const availableProfiles = await listAvailablePublicProfiles(publicServices, profile);
-      const context = buildPublicPageContext(profile, availableProfiles);
+      const context = await newsletterContext(profile);
 
       if (alreadyConfirmed) {
         response.send(renderSubscribeAlreadyConfirmed(context));
@@ -1491,68 +1499,30 @@ export function createApp(
     },
   );
 
-  app.get(
-    "/subscribe/confirm/:token",
-    async (request, response) => {
-      response.set("Cache-Control", "no-store").set("Referrer-Policy", "no-referrer");
-      const profile = getStateProfile(config.STATE_CODE);
-      const availableProfiles = await listAvailablePublicProfiles(publicServices, profile);
-      const context = buildPublicPageContext(profile, availableProfiles);
-      response.send(renderNewsletterAction(context, "confirm", readRouteParam(request.params.token)));
-    },
-  );
+  for (const [prefix, action] of tokenActions) {
+    const path = `${prefix}/:token`;
+    app.get(path, async (request, response) => {
+      response.send(renderNewsletterAction(await newsletterContext(), action, readRouteParam(request.params.token)));
+    });
 
-  app.post(
-    "/subscribe/confirm/:token",
-    async (request, response) => {
-      const token = readRouteParam(request.params.token);
-      const profile = getStateProfile(config.STATE_CODE);
-      const availableProfiles = await listAvailablePublicProfiles(publicServices, profile);
-      const context = buildPublicPageContext(profile, availableProfiles);
-
+    app.post(path, async (request, response) => {
+      const context = await newsletterContext();
       if (!newsletterService) {
         response.status(503).send(renderSubscribePage(context, { error: "Subscriptions are not available at this time." }));
         return;
       }
 
-      response.set("Cache-Control", "no-store").set("Referrer-Policy", "no-referrer");
-      const confirmed = await newsletterService.confirm(token);
-      if (confirmed) {
+      const token = readRouteParam(request.params.token);
+      if (action === "unsubscribe") {
+        await newsletterService.unsubscribe(token);
+        response.send(renderUnsubscribed(context));
+      } else if (await newsletterService.confirm(token)) {
         response.send(renderSubscribeConfirmed(context));
       } else {
         response.status(400).send(renderSubscribeInvalidLink(context));
       }
-    },
-  );
-
-  app.get(
-    "/unsubscribe/:token",
-    async (request, response) => {
-      response.set("Cache-Control", "no-store").set("Referrer-Policy", "no-referrer");
-      const profile = getStateProfile(config.STATE_CODE);
-      const availableProfiles = await listAvailablePublicProfiles(publicServices, profile);
-      const context = buildPublicPageContext(profile, availableProfiles);
-      response.send(renderNewsletterAction(context, "unsubscribe", readRouteParam(request.params.token)));
-    },
-  );
-
-  app.post(
-    "/unsubscribe/:token",
-    async (request, response) => {
-      const token = readRouteParam(request.params.token);
-      const profile = getStateProfile(config.STATE_CODE);
-      const availableProfiles = await listAvailablePublicProfiles(publicServices, profile);
-      const context = buildPublicPageContext(profile, availableProfiles);
-
-      if (!newsletterService) {
-        response.status(503).send(renderSubscribePage(context, { error: "Subscriptions are not available at this time." }));
-        return;
-      }
-
-      await newsletterService.unsubscribe(token);
-      response.send(renderUnsubscribed(context));
-    },
-  );
+    });
+  }
 
   // OG card image routes (/og/*)
   app.use("/og", registerOgRoutes(publicServices, highCourtServices, supremeCourtService));
