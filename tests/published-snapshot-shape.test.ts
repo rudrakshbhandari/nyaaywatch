@@ -60,6 +60,8 @@ describe("Lower-court published snapshot — shape compatibility", () => {
       return;
     }
 
+    expect(result.data.snapshot.referenceDateAt).toBe("2026-04-10T00:00:00.000Z");
+    expect(result.data.snapshot.referenceDateKind).toBe("source_snapshot_at");
     expect(result.data.stats.backlogMovementShare).toEqual({ state: "ok", value: 3 });
     expect(result.data.stats.oldCaseBurden).toMatchObject({ state: "ok" });
     expect(result.data.stats.backlogConcentration).toMatchObject({ state: "ok" });

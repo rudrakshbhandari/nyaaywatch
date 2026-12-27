@@ -5,6 +5,7 @@ import { renderPageShell } from "../design/shell.js";
 import type { PublicPageContext } from "../public-state.js";
 import { renderAnchorLink, renderSectionHead } from "../design/ui.js";
 import { formatDate } from "../home/view-model.js";
+import { METHODOLOGY_PAGE_CSS } from "./methodology-shared.js";
 import { dedupeLineageByReferenceDate } from "./lineage-dedup.js";
 
 /**
@@ -164,7 +165,6 @@ export function renderMethodologyPage(
     title: "Methodology — NyaayWatch",
     body,
     activeNav: "methodology",
-    brandHref: context.brandHref,
     brandTag: context.brandTag,
     navLinks: context.navLinks,
     stateLinks: context.stateLinks,
@@ -217,8 +217,3 @@ function renderHistoryTable(history: PublicationHistoryEntry[]): string {
 function emptyHistoryCallout(): string {
   return `<article class="card"><p>No published snapshot history is available yet.</p></article>`;
 }
-
-const METHODOLOGY_PAGE_CSS = `
-  .method { margin-bottom: 64px; }
-  .method__table-wrap { overflow-x: auto; }
-`;

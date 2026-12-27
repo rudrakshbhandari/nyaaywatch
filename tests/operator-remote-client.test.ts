@@ -1,4 +1,4 @@
-import { createServer, type IncomingMessage, type Server } from "node:http";
+import { createServer, type Server } from "node:http";
 
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -65,82 +65,32 @@ describe("remote operator client", () => {
     });
   });
 
-  it("preserves the canonical host header when connecting to an override host", async () => {
-    let requestSummary: { host: string; path: string; token: string } | null = null;
-    const server = createServer((request, response) => {
-      requestSummary = summarizeRequest(request);
-      response.setHeader("content-type", "application/json");
-      response.end(JSON.stringify({ publications: [] }));
-    });
-    servers.push(server);
-
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-    const address = server.address();
-    if (!address || typeof address === "string") {
-      throw new Error("Expected a TCP address.");
-    }
-
-    const result = await runRemoteOperatorCommand(
-      { name: "publications", stateCode: "UP" },
-      {
-        baseUrl: "http://nyaaywatch.in",
-        operatorToken: "remote-operator-token",
-        connectHost: "127.0.0.1",
-        connectPort: address.port,
-      },
-    );
-
-    expect(result).toEqual({ publications: [] });
-    expect(requestSummary).toEqual({
-      host: "nyaaywatch.in",
-      path: "/operator/publications?stateCode=UP",
-      token: "remote-operator-token",
-    });
-  });
-
-  it("targets the High Court operator namespace when a High Court slug is selected", async () => {
-    let requestSummary: { host: string; path: string; token: string } | null = null;
-    const server = createServer((request, response) => {
-      requestSummary = summarizeRequest(request);
-      response.setHeader("content-type", "application/json");
-      response.end(JSON.stringify({ publications: [] }));
-    });
-    servers.push(server);
-
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-    const address = server.address();
-    if (!address || typeof address === "string") {
-      throw new Error("Expected a TCP address.");
-    }
-
-    const result = await runRemoteOperatorCommand(
-      { name: "publications", highCourtSlug: resolveRemoteOperatorHighCourtSlug("himachal")! },
-      {
-        baseUrl: "http://nyaaywatch.in",
-        operatorToken: "remote-operator-token",
-        connectHost: "127.0.0.1",
-        connectPort: address.port,
-      },
-    );
-
-    expect(result).toEqual({ publications: [] });
-    expect(requestSummary).toEqual({
-      host: "nyaaywatch.in",
-      path: "/operator/high-courts/himachal/publications",
-      token: "remote-operator-token",
-    });
-  });
-
   it("resolves the internal Punjab and Haryana pilot slug", () => {
     expect(resolveRemoteOperatorHighCourtSlug("punjab-and-haryana")).toBe("punjab-and-haryana");
   });
 
-  it("targets the Supreme Court operator namespace when the Supreme Court selector is enabled", async () => {
-    let requestSummary: { host: string; path: string; token: string } | null = null;
-    const server = createServer((request, response) => {
-      requestSummary = summarizeRequest(request);
+  it.each([
+    [{ name: "publications", stateCode: "UP" }, "GET", "/operator/publications?stateCode=UP", ""],
+    [{ name: "publications", highCourtSlug: resolveRemoteOperatorHighCourtSlug("himachal")! }, "GET", "/operator/high-courts/himachal/publications", ""],
+    [{ name: "publications", supremeCourt: true }, "GET", "/operator/supreme-court/publications", ""],
+    [{ name: "fetch" }, "POST", "/operator/runs/fetch", "{}"],
+    [{ name: "fetch", supremeCourt: true }, "POST", "/operator/supreme-court/runs/fetch", ""],
+    [{ name: "inspect", targetId: "a/b" }, "GET", "/operator/runs/a%2Fb", ""],
+    [{ name: "publish", targetId: "a/b", note: "reviewed" }, "POST", "/operator/runs/a%2Fb/publish", '{"note":"reviewed"}'],
+    [{ name: "replay", targetId: "a/b", highCourtSlug: "himachal" }, "POST", "/operator/high-courts/himachal/runs/a%2Fb/replay", ""],
+    [{ name: "rollback", targetId: "a/b", supremeCourt: true }, "POST", "/operator/supreme-court/publications/a%2Fb/rollback", ""],
+  ] as const)("keeps the canonical host for %j", async (command, method, path, body) => {
+    const server = createServer(async (request, response) => {
+      let receivedBody = "";
+      for await (const chunk of request) receivedBody += chunk.toString();
       response.setHeader("content-type", "application/json");
-      response.end(JSON.stringify({ publications: [] }));
+      response.end(JSON.stringify({
+        host: request.headers.host,
+        path: request.url,
+        method: request.method,
+        token: request.headers["x-operator-token"],
+        body: receivedBody,
+      }));
     });
     servers.push(server);
 
@@ -150,29 +100,13 @@ describe("remote operator client", () => {
       throw new Error("Expected a TCP address.");
     }
 
-    const result = await runRemoteOperatorCommand(
-      { name: "publications", supremeCourt: true },
-      {
-        baseUrl: "http://nyaaywatch.in",
-        operatorToken: "remote-operator-token",
-        connectHost: "127.0.0.1",
-        connectPort: address.port,
-      },
-    );
-
-    expect(result).toEqual({ publications: [] });
-    expect(requestSummary).toEqual({
-      host: "nyaaywatch.in",
-      path: "/operator/supreme-court/publications",
-      token: "remote-operator-token",
+    const result = await runRemoteOperatorCommand(command, {
+      baseUrl: "http://nyaaywatch.in/",
+      operatorToken: "remote-operator-token",
+      connectHost: "127.0.0.1",
+      connectPort: address.port,
     });
+
+    expect(result).toEqual({ host: "nyaaywatch.in", path, method, token: "remote-operator-token", body });
   });
 });
-
-function summarizeRequest(request: IncomingMessage) {
-  return {
-    host: request.headers.host ?? "",
-    path: request.url ?? "",
-    token: request.headers["x-operator-token"]?.toString() ?? "",
-  };
-}

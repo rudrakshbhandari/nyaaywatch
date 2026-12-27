@@ -7,8 +7,14 @@ import {
   formatHighCourtCoverageLabel,
   type PublicHighCourtPageContext,
 } from "../public-high-court.js";
-import { compareHighCourtPressure, describeClearanceTrend, describePileTrend } from "../home/national-view-model.js";
-import { formatDate } from "../home/view-model.js";
+import {
+  compareHighCourtPressure,
+  describeClearanceTrend,
+  describePileChange,
+  describePileTrend,
+  describeReferenceDate,
+  formatClearanceRateDisplay,
+} from "../home/national-view-model.js";
 
 export interface PublicHighCourtIndexEntry {
   profile: HighCourtProfile;
@@ -39,11 +45,7 @@ export function renderHighCourtsIndexPage(
             <article class="card hc-card${isTop ? " hc-card--top" : ""}">
               <div class="hc-card__rank">#${rank}${isTop ? ' <span class="hc-card__rank-note">top signal</span>' : ""}</div>
               <h2>${profile.courtName}</h2>
-              <p>Latest reference: ${
-                snapshot.snapshot.referenceDateKind === "captured_at"
-                  ? `Captured ${formatDate(snapshot.snapshot.referenceDateAt)}`
-                  : `Source snapshot ${formatDate(snapshot.snapshot.referenceDateAt)}`
-              }</p>
+              <p>Latest reference: ${describeReferenceDate(snapshot.snapshot)}</p>
               <p class="hc-card__coverage"><strong>Coverage:</strong> ${formatHighCourtCoverageLabel(profile)}</p>
               <div class="stat-grid stat-grid--compact">
                 ${renderStatTile({
@@ -63,10 +65,10 @@ export function renderHighCourtsIndexPage(
                 })}
                 ${renderStatTile({
                   label: "Last-month backlog change",
-                  value: formatPileChangeDisplay(
+                  value: describePileChange(
                     snapshot.stats.institutedLastMonthTotalCases,
                     snapshot.stats.disposedLastMonthTotalCases,
-                  ),
+                  ).display,
                   tone: isTop ? "accent" : undefined,
                   trendSignal: describePileTrend(
                     snapshot.stats.institutedLastMonthTotalCases,
@@ -86,7 +88,6 @@ export function renderHighCourtsIndexPage(
   return renderPageShell({
     title: "High Courts — NyaayWatch",
     body,
-    brandHref: context.brandHref,
     brandTag: "High Court observability",
     navLinks: context.navLinks,
     // Intentionally no stateLinks on the index itself: the card grid below
@@ -175,20 +176,3 @@ const HIGH_COURTS_INDEX_CSS = `
     }
   }
 `;
-
-function formatClearanceRateDisplay(disposedCases: number, institutedCases: number) {
-  if (institutedCases <= 0) {
-    return "—";
-  }
-
-  return ((disposedCases / institutedCases) * 100).toFixed(1);
-}
-
-function formatPileChangeDisplay(institutedCases: number, disposedCases: number) {
-  const difference = institutedCases - disposedCases;
-  if (difference === 0) {
-    return "0";
-  }
-
-  return `${difference > 0 ? "+" : "−"}${Math.abs(difference).toLocaleString("en-IN")}`;
-}

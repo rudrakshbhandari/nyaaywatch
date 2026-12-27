@@ -121,88 +121,35 @@ export function parseRemoteOperatorCommand(args: string[]): RemoteOperatorComman
 }
 
 function buildOperatorRequestTarget(command: RemoteOperatorCommand, baseUrl: string): RemoteOperatorRequestTarget {
-  const normalizedBaseUrl = normalizeBaseUrl(baseUrl);
-  const highCourtBase = "highCourtSlug" in command ? `${normalizedBaseUrl}/operator/high-courts/${encodeURIComponent(command.highCourtSlug)}` : null;
-  const supremeCourtBase = "supremeCourt" in command ? `${normalizedBaseUrl}/operator/supreme-court` : null;
-  const stateCode = "stateCode" in command ? command.stateCode : undefined;
+  const root = `${normalizeBaseUrl(baseUrl)}/operator`;
+  const scope = "supremeCourt" in command
+    ? `${root}/supreme-court`
+    : "highCourtSlug" in command
+      ? `${root}/high-courts/${encodeURIComponent(command.highCourtSlug)}`
+      : root;
+  const stateCode = scope === root && "stateCode" in command ? command.stateCode : undefined;
+  const note = command.note ? { note: command.note } : undefined;
 
   if (command.name === "fetch") {
     return {
-      url: supremeCourtBase
-        ? `${supremeCourtBase}/runs/fetch`
-        : highCourtBase
-          ? `${highCourtBase}/runs/fetch`
-          : `${normalizedBaseUrl}/operator/runs/fetch`,
+      url: `${scope}/runs/fetch`,
       method: "POST",
-      body: supremeCourtBase || highCourtBase
-        ? command.note
-          ? { note: command.note }
-          : undefined
-        : {
-            ...(command.note ? { note: command.note } : {}),
-            ...(stateCode ? { stateCode } : {}),
-          },
+      body: scope === root ? { ...note, ...(stateCode ? { stateCode } : {}) } : note,
     };
   }
 
   if (command.name === "publications") {
-    const search = supremeCourtBase || highCourtBase ? "" : stateCode ? `?stateCode=${encodeURIComponent(stateCode)}` : "";
-    return {
-      url: supremeCourtBase
-        ? `${supremeCourtBase}/publications`
-        : highCourtBase
-          ? `${highCourtBase}/publications`
-          : `${normalizedBaseUrl}/operator/publications${search}`,
-      method: "GET",
-      body: undefined,
-    };
+    const search = stateCode ? `?stateCode=${encodeURIComponent(stateCode)}` : "";
+    return { url: `${scope}/publications${search}`, method: "GET" };
   }
 
+  const id = encodeURIComponent(command.targetId);
   if (command.name === "inspect") {
-    return {
-      url: supremeCourtBase
-        ? `${supremeCourtBase}/runs/${encodeURIComponent(command.targetId)}`
-        : highCourtBase
-          ? `${highCourtBase}/runs/${encodeURIComponent(command.targetId)}`
-          : `${normalizedBaseUrl}/operator/runs/${encodeURIComponent(command.targetId)}`,
-      method: "GET",
-      body: undefined,
-    };
+    return { url: `${scope}/runs/${id}`, method: "GET" };
   }
 
-  if (command.name === "publish") {
-    return {
-      url: supremeCourtBase
-        ? `${supremeCourtBase}/runs/${encodeURIComponent(command.targetId)}/publish`
-        : highCourtBase
-          ? `${highCourtBase}/runs/${encodeURIComponent(command.targetId)}/publish`
-          : `${normalizedBaseUrl}/operator/runs/${encodeURIComponent(command.targetId)}/publish`,
-      method: "POST",
-      body: command.note ? { note: command.note } : undefined,
-    };
-  }
-
-  if (command.name === "replay") {
-    return {
-      url: supremeCourtBase
-        ? `${supremeCourtBase}/runs/${encodeURIComponent(command.targetId)}/replay`
-        : highCourtBase
-          ? `${highCourtBase}/runs/${encodeURIComponent(command.targetId)}/replay`
-          : `${normalizedBaseUrl}/operator/runs/${encodeURIComponent(command.targetId)}/replay`,
-      method: "POST",
-      body: command.note ? { note: command.note } : undefined,
-    };
-  }
-
-  return {
-    url: supremeCourtBase
-      ? `${supremeCourtBase}/publications/${encodeURIComponent(command.targetId)}/rollback`
-      : highCourtBase
-        ? `${highCourtBase}/publications/${encodeURIComponent(command.targetId)}/rollback`
-        : `${normalizedBaseUrl}/operator/publications/${encodeURIComponent(command.targetId)}/rollback`,
-    method: "POST",
-    body: command.note ? { note: command.note } : undefined,
-  };
+  const resource = command.name === "rollback" ? "publications" : "runs";
+  return { url: `${scope}/${resource}/${id}/${command.name}`, method: "POST", body: note };
 }
 
 async function requestJson(

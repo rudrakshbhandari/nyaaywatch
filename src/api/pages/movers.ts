@@ -5,7 +5,7 @@ import type { PublicPageContext } from "../public-state.js";
 import { renderSectionHead } from "../design/ui.js";
 import { formatDate } from "../home/view-model.js";
 import { SITE_ORIGIN } from "../share/site-origin.js";
-import { describeWatchlistPersistence, formatClearancePer100, type MonthlyActivityInputs } from "./metric-insights.js";
+import { describeWatchlistPersistence, formatClearancePer100, monthlyActivityInputs } from "./metric-insights.js";
 import { EVIDENCE_ENTRY_POINTS_CSS, EVIDENCE_ENTRY_POINTS_SCRIPT, renderEvidenceEntryPoints } from "./evidence-entry-points.js";
 import { INVESTIGATION_WORKFLOW_CSS, renderInvestigationWorkflow } from "./investigation-workflow.js";
 
@@ -142,7 +142,6 @@ export function renderMoversPage(result: DistrictMoversResult, context: PublicPa
     title: `Snapshot Movers — NyaayWatch`,
     body,
     activeNav: "districts",
-    brandHref: context.brandHref,
     brandTag: context.brandTag,
     navLinks: context.navLinks,
     stateLinks: context.stateLinks,
@@ -245,7 +244,6 @@ export function renderMoversUnavailable(context: PublicPageContext): string {
   return renderPageShell({
     title: "Movers — NyaayWatch",
     body: `<section style="padding:60px 0"><h1>Movers not available yet</h1><p>There is not enough history to compare districts yet. The comparison needs two readings.</p><p><a href="${context.routes.districts}">← All districts</a></p></section>`,
-    brandHref: context.brandHref,
     brandTag: context.brandTag,
     navLinks: context.navLinks,
     stateLinks: context.stateLinks,
@@ -277,15 +275,3 @@ const MOVERS_PAGE_CSS = `
   .movers-delta--better { color: #2a7a3f; }
   .movers-empty { color: var(--ink-muted); font-size: 14px; margin: 0; }
 `;
-
-function monthlyActivityInputs(input: {
-  backlogCases: number;
-  filedLastMonthCases: number;
-  clearedLastMonthCases: number;
-}): MonthlyActivityInputs {
-  return {
-    pendingCases: input.backlogCases,
-    filedLastMonthCases: input.filedLastMonthCases,
-    clearedLastMonthCases: input.clearedLastMonthCases,
-  };
-}

@@ -3,8 +3,13 @@ import type { SupremeCourtProfile } from "../../supreme-court.js";
 import { renderPageShell } from "../design/shell.js";
 import { renderBadge, renderSectionHead, renderStatTile } from "../design/ui.js";
 import type { PublicSupremeCourtPageContext } from "../public-supreme-court.js";
-import { describeClearanceTrend, describePileChange, describePileTrend } from "../home/national-view-model.js";
-import { formatDate } from "../home/view-model.js";
+import {
+  describeClearanceTrend,
+  describePileChange,
+  describePileTrend,
+  describeReferenceDate,
+  formatClearanceRateDisplay,
+} from "../home/national-view-model.js";
 import {
   calculateBacklogMovementShare,
   calculateBreakEvenClearancesNeeded,
@@ -239,7 +244,6 @@ export function renderSupremeCourtOverviewPage(
     title: "Supreme Court — NyaayWatch",
     body,
     activeNav: "home",
-    brandHref: context.brandHref,
     brandTag: context.brandTag,
     navLinks: context.navLinks,
     ticker: `SUPREME COURT · ${referenceLabel.toUpperCase()} · ${snapshot.snapshot.methodologyVersion}`,
@@ -251,20 +255,6 @@ export function renderSupremeCourtOverviewPage(
       sourceAttribution: snapshot.snapshot.sourceAttribution,
     },
   });
-}
-
-function formatClearanceRateDisplay(disposedCases: number, institutedCases: number) {
-  if (institutedCases <= 0) {
-    return "—";
-  }
-
-  return ((disposedCases / institutedCases) * 100).toFixed(1);
-}
-
-function describeReferenceDate(snapshot: SupremeCourtPublishedSnapshot["snapshot"]) {
-  return snapshot.referenceDateKind === "captured_at"
-    ? `Captured ${formatDate(snapshot.referenceDateAt)}`
-    : `Source snapshot ${formatDate(snapshot.referenceDateAt)}`;
 }
 
 const SUPREME_COURT_OVERVIEW_CSS = `
