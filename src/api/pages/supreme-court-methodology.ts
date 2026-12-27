@@ -101,7 +101,6 @@ export function renderSupremeCourtMethodologyPage(
           <h3>Cleared / 100 filed, disposed, and backlog change</h3>
           <p>The NJDG "instituted in last month" and "disposal in last month" fields are accumulators that reset at each calendar-month boundary (IST). The headline number on these tiles is the current month-to-date reading.</p>
           <p>The chart shows finalized months. When an accumulator drops between two captures, the earlier capture holds the last totals before the reset; those totals become the finalized values for that month. Months still in progress or without captures on both sides of month-end are omitted.</p>
-          <p>A month appears after NyaayWatch captures the accumulator drop at the month boundary. If captures do not show both sides of a boundary, that month's totals are omitted.</p>
         </article>
       </div>
     </section>
