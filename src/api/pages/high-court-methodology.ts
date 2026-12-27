@@ -148,7 +148,6 @@ export function renderHighCourtMethodologyPage(
     title: `${profile.courtName} Methodology — NyaayWatch`,
     body,
     activeNav: "methodology",
-    brandHref: context.brandHref,
     brandTag: context.brandTag,
     navLinks: context.navLinks,
     stateLinks: context.highCourtLinks,
