@@ -75,13 +75,7 @@ export function buildHighCourtSnapshotCandidate(
       disposedLastMonthCriminalCases: disposedLastMonth.value.criminalCases,
       disposedLastMonthTotalCases: disposedLastMonth.value.totalCases,
     },
-    ageBuckets: {
-      lessThanOneYear: extracted.ageBucketTotals.lessThanOneYear,
-      oneToThreeYears: extracted.ageBucketTotals.oneToThreeYears,
-      threeToFiveYears: extracted.ageBucketTotals.threeToFiveYears,
-      fiveToTenYears: extracted.ageBucketTotals.fiveToTenYears,
-      aboveTenYears: extracted.ageBucketTotals.aboveTenYears,
-    },
+    ageBuckets: extracted.ageBucketTotals,
     historicalPendingTotals: historical.slice(-4).map((point) => point.pendingTotalCases),
     trends: buildTrendPoints(historical, {
       referenceDateAt,
@@ -180,13 +174,7 @@ export function materializeHighCourtPublishedSnapshot(
   };
 }
 
-interface HighCourtTrendPointInput {
-  referenceDateAt: string;
-  referenceDateKind: "source_snapshot_at" | "captured_at";
-  pendingTotalCases: number;
-  institutedLastMonthTotalCases: number;
-  disposedLastMonthTotalCases: number;
-}
+type HighCourtTrendPointInput = HighCourtPublishedSnapshot["trends"][number];
 
 function buildHistoricalTrendPoints(previousSnapshots: HighCourtPublishedSnapshot[]) {
   const seen = new Set<string>();

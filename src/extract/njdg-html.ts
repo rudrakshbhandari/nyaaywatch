@@ -1,5 +1,6 @@
 import { NjdgCaptureBundleSchema, type NjdgCaptureBundle } from "../domain/njdg-capture-schema.js";
 import { freshnessDays, parseNjdgDate, STALE_SNAPSHOT_THRESHOLD_DAYS } from "../lib/time.js";
+import { parseIndianNumber } from "./njdg-metrics.js";
 
 export interface AgeBucketTotals {
   lessThanOneYear: number;
@@ -122,15 +123,6 @@ function captureRaw(html: string, pattern: RegExp, label: string, group = 1): st
     throw new Error(`Could not extract ${label} from NJDG HTML.`);
   }
   return value;
-}
-
-function parseIndianNumber(value: string): number {
-  const digits = value.match(/[\d,]+/)?.[0];
-  if (!digits) {
-    throw new Error(`Could not parse numeric value from "${value}".`);
-  }
-
-  return Number(digits.replaceAll(",", ""));
 }
 
 function stripTags(value: string): string {

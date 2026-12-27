@@ -24,6 +24,7 @@ import {
   type RunRecord,
   type SupremeCourtPublishedSnapshotRecord,
 } from "../storage/postgres.js";
+import { assertPublishableRun, requireArtifact } from "./publication-checks.js";
 
 const RAW_CAPTURE_ARTIFACT_TYPE = "raw-supreme-court-html-bundle";
 const SNAPSHOT_CANDIDATE_ARTIFACT_TYPE = "supreme-court-snapshot-candidate-json";
@@ -231,7 +232,11 @@ export class PublishedSupremeCourtSnapshotService {
       throw new Error(`Run ${runId} was not found.`);
     }
 
-    assertPublishableRun(inspection);
+    assertPublishableRun(inspection, RAW_CAPTURE_ARTIFACT_TYPE, SNAPSHOT_CANDIDATE_ARTIFACT_TYPE);
+    if (!inspection.candidate) {
+      throw new Error(`Run ${inspection.run.id} does not have a valid Supreme Court snapshot candidate.`);
+    }
+
     const payload = materializeSupremeCourtPublishedSnapshot(
       inspection.candidate,
       new Date().toISOString(),
@@ -499,34 +504,6 @@ export class PublishedSupremeCourtSnapshotService {
       );
     });
   }
-}
-
-function assertPublishableRun(inspection: SupremeCourtRunInspection): asserts inspection is SupremeCourtRunInspection & {
-  candidate: SupremeCourtSnapshotCandidate;
-} {
-  if (inspection.run.status !== "completed") {
-    throw new Error(`Run ${inspection.run.id} is not ready to publish. Current status: ${inspection.run.status}.`);
-  }
-
-  if (inspection.run.qualityState === "partial") {
-    throw new Error(`Run ${inspection.run.id} is incomplete and cannot be published.`);
-  }
-
-  requireArtifact(inspection.artifacts, RAW_CAPTURE_ARTIFACT_TYPE);
-  requireArtifact(inspection.artifacts, SNAPSHOT_CANDIDATE_ARTIFACT_TYPE);
-
-  if (!inspection.candidate) {
-    throw new Error(`Run ${inspection.run.id} does not have a valid Supreme Court snapshot candidate.`);
-  }
-}
-
-function requireArtifact(artifacts: ArtifactRecord[], artifactType: string): ArtifactRecord {
-  const artifact = artifacts.find((item) => item.artifactType === artifactType);
-  if (!artifact) {
-    throw new Error(`Run is missing required artifact: ${artifactType}.`);
-  }
-
-  return artifact;
 }
 
 function buildRawArtifactKey(deployEnv: string, courtCode: string, runId: string, referenceDateAt: string) {

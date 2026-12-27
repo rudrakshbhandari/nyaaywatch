@@ -172,7 +172,6 @@ jobs:
 
       - name: Sync watchdog issue
         if: always()
-        id: sync_issue
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
         env:
           PUBLIC_ALPHA_OUTCOME: ${{ steps.public_alpha.outcome }}
@@ -194,8 +193,6 @@ jobs:
             });
 
             const existing = issues.find((issue) => issue.title === title || issue.body?.includes(marker));
-            let action = "noop";
-            let issueNumber = existing?.number ?? "";
 
             if (failed) {
               if (existing) {
@@ -206,16 +203,13 @@ jobs:
                   title,
                   body,
                 });
-                action = "updated";
               } else {
-                const created = await github.rest.issues.create({
+                await github.rest.issues.create({
                   owner: context.repo.owner,
                   repo: context.repo.repo,
                   title,
                   body,
                 });
-                action = "created";
-                issueNumber = String(created.data.number);
               }
             } else if (existing) {
               await github.rest.issues.createComment({
@@ -230,12 +224,7 @@ jobs:
                 issue_number: existing.number,
                 state: "closed",
               });
-              action = "closed";
-              issueNumber = String(existing.number);
             }
-
-            core.setOutput("action", action);
-            core.setOutput("issue-number", issueNumber);
 
       - name: Fail when any watchdog check failed
         if: always()
