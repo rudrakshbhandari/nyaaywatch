@@ -164,28 +164,24 @@ export function renderHome(snapshot: PublishedSnapshot, context: PublicPageConte
         `See the main figures, compare districts, check changes over time, and download data for ${snapshot.snapshot.stateName}.`,
       steps: [
         {
-          eyebrow: "01",
           title: "Scan districts",
           body: "Sort by pending cases, clearance pace, typical wait, or the gap between cases filed and cleared.",
           href: context.routes.districts,
           cta: "Open district workspace",
         },
         {
-          eyebrow: "02",
           title: "Check movers",
           body: "Compare the two most recent readings when history is available.",
           href: context.routes.movers,
           cta: "Open movers",
         },
         {
-          eyebrow: "03",
           title: "Open evidence",
           body: "Use the district page for history, caveats, citations, downloadable CSVs, and the metric definitions behind each number.",
           href: context.routes.district(model.topDistrict.districtId),
           cta: "Open district",
         },
         {
-          eyebrow: "04",
           title: "Download and cite",
           body: "Use the CSV, JSON API, and press kit when citing these figures.",
           href: "/press",

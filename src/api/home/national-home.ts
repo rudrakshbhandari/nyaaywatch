@@ -238,28 +238,24 @@ export function renderNationalHome(input: {
           "Supreme Court, High Court, and lower-court figures use different measures.",
         steps: [
           {
-            eyebrow: "01",
             title: "Start with the Supreme Court",
             body: "See nationwide Supreme Court totals and monthly changes.",
             href: supremeRoutes.home,
             cta: "Open Supreme Court",
           },
           {
-            eyebrow: "02",
             title: "Move to High Courts",
             body: "Compare High Courts with their coverage labels and source notes.",
             href: "/high-courts",
             cta: "Browse High Courts",
           },
           {
-            eyebrow: "03",
             title: "Drill into lower courts",
             body: "Open a state or Union Territory page to compare district figures and download the data.",
             href: "#map",
             cta: "Use pressure map",
           },
           {
-            eyebrow: "04",
             title: "Cite or reuse",
             body: "Use the press kit, CSV downloads, API, and methodology pages when citing these figures.",
             href: "/press",

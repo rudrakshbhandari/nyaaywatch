@@ -24,28 +24,24 @@ export function renderPressPage(): string {
         "The site has separate pages for the Supreme Court, High Courts, lower-court geographies, districts, and changes over time.",
       steps: [
         {
-          eyebrow: "01",
           title: "National entry point",
           body: "See the national overview or open the Supreme Court page.",
           href: "/",
           cta: "Open homepage",
         },
         {
-          eyebrow: "02",
           title: "High Court layer",
           body: "Use High Court pages for court-specific aggregates and source caveats.",
           href: "/high-courts",
           cta: "Browse High Courts",
         },
         {
-          eyebrow: "03",
           title: "District evidence",
           body: "Open district pages, CSV downloads, movers, or comparisons.",
           href: nationalCoverageHref,
           cta: "Choose a geography",
         },
         {
-          eyebrow: "04",
           title: "Reusable data",
           body: "Download published CSV and JSON data. Raw source captures are private.",
           href: nationalCoverageHref,
