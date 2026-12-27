@@ -1,3 +1,4 @@
+import { normalizeBaseUrl } from "./operator-http.js";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 
@@ -316,13 +317,4 @@ async function requestJsonWithOriginOverride(
     }
     request.end();
   });
-}
-
-function normalizeBaseUrl(baseUrl: string) {
-  const trimmed = baseUrl.trim();
-  if (trimmed.length === 0) {
-    throw new Error("A base URL is required.");
-  }
-
-  return trimmed.replace(/\/+$/, "");
 }
