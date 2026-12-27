@@ -11,7 +11,7 @@ import {
   formatClearancePer100,
   formatFileClearGap,
   formatShare,
-  type MonthlyActivityInputs,
+  monthlyActivityInputs,
 } from "./metric-insights.js";
 import { INVESTIGATION_WORKFLOW_CSS, renderInvestigationWorkflow } from "./investigation-workflow.js";
 
@@ -205,7 +205,6 @@ export function renderDistrictsPage(
     title: "Districts — NyaayWatch",
     body,
     activeNav: "districts",
-    brandHref: context.brandHref,
     brandTag: context.brandTag,
     navLinks: context.navLinks,
     stateLinks: context.stateLinks,
@@ -398,14 +397,6 @@ function buildDistrictsHref(options: DistrictsPageOptions): string {
   }
   const query = params.toString();
   return query ? `?${query}` : "";
-}
-
-function monthlyActivityInputs(district: DistrictSnapshot): MonthlyActivityInputs {
-  return {
-    pendingCases: district.backlogCases,
-    filedLastMonthCases: district.filedLastMonthCases,
-    clearedLastMonthCases: district.clearedLastMonthCases,
-  };
 }
 
 const DISTRICTS_PAGE_CSS = `

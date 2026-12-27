@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
-from datetime import datetime, timezone
 import json
 import re
 import subprocess
@@ -41,14 +40,6 @@ class Snapshot:
     reactions: list[dict[str, Any]]
     unresolved_threads: list[dict[str, Any]]
     checks: list[dict[str, Any]]
-
-
-def parse_time(value: str) -> datetime:
-    return datetime.fromisoformat(value.replace("Z", "+00:00"))
-
-
-def iso_time(value: datetime) -> str:
-    return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
 def gh_json(*args: str, accepted: set[int] | None = None) -> Any:
@@ -263,7 +254,7 @@ def result(snapshot: Snapshot, action: str, reason: str, *, terminal: bool, **ex
     }
 
 
-def classify(snapshot: Snapshot, now: datetime | None = None) -> dict[str, Any]:
+def classify(snapshot: Snapshot) -> dict[str, Any]:
     if snapshot.state != "OPEN":
         return result(snapshot, "paused", f"pull request is {snapshot.state.lower()}", terminal=True)
 
@@ -293,7 +284,6 @@ def classify(snapshot: Snapshot, now: datetime | None = None) -> dict[str, Any]:
         )
 
     requested_at = snapshot.request["created_at"]
-    request_comment_id = str(snapshot.request.get("id") or "")
     current_reviews = [
         review for review in snapshot.reviews
         if is_codex(review)
@@ -356,7 +346,7 @@ def main() -> None:
     args = parser.parse_args()
     try:
         snapshot = fetch_snapshot(args.pr, args.repo)
-        output = classify(snapshot, datetime.now(timezone.utc))
+        output = classify(snapshot)
     except (GitHubError, KeyError, TypeError, ValueError) as error:
         output = {
             "action": "paused",

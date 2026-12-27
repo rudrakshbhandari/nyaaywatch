@@ -163,13 +163,7 @@ function buildTrends(
   // live baseline — including same-day re-fetches.
   const currentDay = utcCalendarDay(snapshotDate);
   const seenDays = new Set<string>();
-  const priorPoints: Array<{
-    snapshotDate: string;
-    pendingCases: number;
-    filedLastMonthCases: number;
-    clearedLastMonthCases: number;
-    disposalRate: number;
-  }> = [];
+  const priorPoints: PublishedSnapshot["trends"] = [];
 
   for (const snapshot of [...previousSnapshots].reverse()) {
     const pointDate = snapshot.snapshot.referenceDateAt;
@@ -272,13 +266,7 @@ function buildSummary(
   return isFlagged ? `${sentence} It stays on the list of districts to watch in this snapshot.` : sentence;
 }
 
-function inferMedianAgeDays(ageBuckets: {
-  lessThanOneYear: number;
-  oneToThreeYears: number;
-  threeToFiveYears: number;
-  fiveToTenYears: number;
-  aboveTenYears: number;
-}): number {
+function inferMedianAgeDays(ageBuckets: AgeBuckets): number {
   const total = Object.values(ageBuckets).reduce((sum, count) => sum + count, 0);
   if (total <= 0) {
     return 0;

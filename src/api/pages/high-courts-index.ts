@@ -88,7 +88,6 @@ export function renderHighCourtsIndexPage(
   return renderPageShell({
     title: "High Courts — NyaayWatch",
     body,
-    brandHref: context.brandHref,
     brandTag: "High Court observability",
     navLinks: context.navLinks,
     // Intentionally no stateLinks on the index itself: the card grid below

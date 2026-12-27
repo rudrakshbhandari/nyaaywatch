@@ -11,7 +11,7 @@ import {
   canComputeClearancePace,
   formatClearancePer100,
   formatFileClearGap,
-  type MonthlyActivityInputs,
+  monthlyActivityInputs,
 } from "./metric-insights.js";
 
 export function renderComparePage(
@@ -172,7 +172,6 @@ export function renderComparePage(
     title: ogTitle,
     body,
     activeNav: "districts",
-    brandHref: context.brandHref,
     brandTag: context.brandTag,
     navLinks: context.navLinks,
     stateLinks: context.stateLinks,
@@ -226,14 +225,6 @@ function compareRow(
   return `<tr><td>${escapeHtml(label)}</td><td class="num">${escapeHtml(valA)}</td><td class="num">${escapeHtml(valB)}</td><td class="num">${diffCell}</td></tr>`;
 }
 
-function monthlyActivityInputs(district: DistrictSnapshot): MonthlyActivityInputs {
-  return {
-    pendingCases: district.backlogCases,
-    filedLastMonthCases: district.filedLastMonthCases,
-    clearedLastMonthCases: district.clearedLastMonthCases,
-  };
-}
-
 function clearanceDiff(a: DistrictSnapshot, b: DistrictSnapshot): number | null {
   if (!canComputeClearancePace(monthlyActivityInputs(a)) || !canComputeClearancePace(monthlyActivityInputs(b))) {
     return null;
@@ -250,7 +241,6 @@ export function renderCompareNotFound(context: PublicPageContext): string {
   return renderPageShell({
     title: "District Not Found — NyaayWatch",
     body: `<section style="padding:60px 0"><h1>District not found</h1><p>One or both districts are not in the current district list.</p><p><a href="${context.routes.districts}">← Back to all districts</a></p></section>`,
-    brandHref: context.brandHref,
     brandTag: context.brandTag,
     navLinks: context.navLinks,
     stateLinks: context.stateLinks,

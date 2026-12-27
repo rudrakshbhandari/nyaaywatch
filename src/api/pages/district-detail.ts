@@ -19,7 +19,7 @@ import {
   formatFileClearGap,
   formatShare,
   sourceReportsMissingMonthlyActivity,
-  type MonthlyActivityInputs,
+  monthlyActivityInputs,
 } from "./metric-insights.js";
 import { EVIDENCE_ENTRY_POINTS_CSS, renderEvidenceEntryPoints } from "./evidence-entry-points.js";
 import { INVESTIGATION_WORKFLOW_CSS, renderInvestigationWorkflow } from "./investigation-workflow.js";
@@ -353,7 +353,6 @@ export function renderDistrictPage(
     title: `${district.districtName} — NyaayWatch`,
     body,
     activeNav: "districts",
-    brandHref: context.brandHref,
     brandTag: context.brandTag,
     navLinks: context.navLinks,
     stateLinks: context.stateLinks,
@@ -372,18 +371,6 @@ export function renderDistrictPage(
       imageAlt: `NyaayWatch district evidence for ${district.districtName}`,
     },
   });
-}
-
-function monthlyActivityInputs(district: {
-  backlogCases: number;
-  filedLastMonthCases: number;
-  clearedLastMonthCases: number;
-}): MonthlyActivityInputs {
-  return {
-    pendingCases: district.backlogCases,
-    filedLastMonthCases: district.filedLastMonthCases,
-    clearedLastMonthCases: district.clearedLastMonthCases,
-  };
 }
 
 function renderWaitingClock(months: number, districtName: string): string {
