@@ -243,7 +243,6 @@ export function renderSupremeCourtOverviewPage(
     title: "Supreme Court — NyaayWatch",
     body,
     activeNav: "home",
-    brandHref: context.brandHref,
     brandTag: context.brandTag,
     navLinks: context.navLinks,
     ticker: `SUPREME COURT · ${referenceLabel.toUpperCase()} · ${snapshot.snapshot.methodologyVersion}`,

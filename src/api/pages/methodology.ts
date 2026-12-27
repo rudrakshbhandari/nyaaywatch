@@ -165,7 +165,6 @@ export function renderMethodologyPage(
     title: "Methodology — NyaayWatch",
     body,
     activeNav: "methodology",
-    brandHref: context.brandHref,
     brandTag: context.brandTag,
     navLinks: context.navLinks,
     stateLinks: context.stateLinks,

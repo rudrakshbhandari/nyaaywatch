@@ -247,7 +247,6 @@ export function renderHome(snapshot: PublishedSnapshot, context: PublicPageConte
     title: `${copy.brand} \u2014 ${copy.headline}`,
     body,
     activeNav: "home",
-    brandHref: context.brandHref,
     brandTag: context.brandTag,
     navLinks: context.navLinks,
     stateLinks: context.stateLinks,

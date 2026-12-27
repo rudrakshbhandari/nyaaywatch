@@ -444,30 +444,12 @@ export function getPublicHighCourtProfileBySlug(courtSlug: string): HighCourtPro
   return profile?.publicBeta ? profile : null;
 }
 
-function buildHighCourtProfile(input: {
-  courtCode: SupportedHighCourtCode;
-  courtSlug: string;
-  courtName: string;
-  hcNjdgStateValue: string;
-  coveredGeographies: CourtGeography[];
-  publicBeta?: boolean;
-  sourceReviewStatus?: HighCourtSourceReviewStatus;
-  sourceUrls?: HighCourtSourceUrls;
-}): HighCourtProfile {
+function buildHighCourtProfile(input: HighCourtProfile): HighCourtProfile {
   if (input.coveredGeographies.length === 0) {
     throw new Error(`High Court ${input.courtCode} must define at least one covered geography.`);
   }
 
-  return {
-    courtCode: input.courtCode,
-    courtSlug: input.courtSlug,
-    courtName: input.courtName,
-    hcNjdgStateValue: input.hcNjdgStateValue,
-    coveredGeographies: input.coveredGeographies,
-    publicBeta: input.publicBeta ?? false,
-    sourceReviewStatus: input.sourceReviewStatus ?? "queued",
-    sourceUrls: input.sourceUrls ?? HIGH_COURT_SOURCE_BASE,
-  };
+  return input;
 }
 
 export function getPrimaryHighCourtGeography(profile: HighCourtProfile): CourtGeography {
