@@ -90,28 +90,24 @@ export function renderOldCaseWatchroomPage(entries: OldCaseWatchroomEntry[]): st
         "A high share of cases older than three years flags long waits for review. Check the case counts, source date, and caveats before citing it.",
       steps: [
         {
-          eyebrow: "01",
           title: "Start with share",
           body: "The 3+ year share shows what part of the pending caseload has waited more than three years.",
           href: "#geography-table",
           cta: "See geographies",
         },
         {
-          eyebrow: "02",
           title: "Check scale",
           body: "Compare the share with the case count. A smaller caseload can have a high share of older cases.",
           href: "#geography-table",
           cta: "Check counts",
         },
         {
-          eyebrow: "03",
           title: "Open districts",
           body: "Open a district to see where older cases are concentrated within the geography.",
           href: "#district-table",
           cta: "See districts",
         },
         {
-          eyebrow: "04",
           title: "Cite evidence",
           body: "Check the source date, method, and caveats in the evidence pack before quoting a number.",
           href: "#evidence",
@@ -131,7 +127,6 @@ export function renderOldCaseWatchroomPage(entries: OldCaseWatchroomEntry[]): st
           body: "Use this for the old-case burden page itself.",
           href: "/watch/old-case-burden",
           cta: "Open watchroom",
-          codeLabel: "/watch/old-case-burden",
           citationText: citation,
         },
         {
@@ -141,7 +136,6 @@ export function renderOldCaseWatchroomPage(entries: OldCaseWatchroomEntry[]): st
             : "No state age-bucket data is available.",
           href: topStateRoutes?.stateEvidencePack ?? "/data",
           cta: topState ? "Download state JSON" : "Open data",
-          codeLabel: topStateRoutes?.stateEvidencePack ?? "/data",
         },
         {
           title: "Top district pack",
@@ -150,7 +144,6 @@ export function renderOldCaseWatchroomPage(entries: OldCaseWatchroomEntry[]): st
             : "No district age-bucket data is available.",
           href: topDistrictRoutes?.districtEvidencePack(topDistrict?.district.districtId ?? "") ?? "/districts",
           cta: topDistrict ? "Download district JSON" : "Open districts",
-          codeLabel: topDistrictRoutes?.districtEvidencePack(topDistrict?.district.districtId ?? "") ?? "/districts",
         },
       ],
     })}

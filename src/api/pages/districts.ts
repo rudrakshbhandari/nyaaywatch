@@ -11,7 +11,7 @@ import {
   formatClearancePer100,
   formatFileClearGap,
   formatShare,
-  type MonthlyActivityInputs,
+  monthlyActivityInputs,
 } from "./metric-insights.js";
 import { INVESTIGATION_WORKFLOW_CSS, renderInvestigationWorkflow } from "./investigation-workflow.js";
 
@@ -133,28 +133,24 @@ export function renderDistrictsPage(
         "Sort the table, open a district page, compare two districts in this geography, or check how the numbers changed over time.",
       steps: [
         {
-          eyebrow: "01",
           title: "Sort for pressure",
           body: "Sort by pending cases, clearance pace, typical wait, or the gap between cases filed and cleared.",
           href: context.routes.districts,
           cta: "Reset workspace",
         },
         {
-          eyebrow: "02",
           title: "Open a district",
           body: "Each district row links to its page with history, caveats, citation text, and CSV downloads.",
           href: highestBacklog ? context.routes.district(highestBacklog.districtId) : context.routes.districts,
           cta: "Inspect biggest backlog",
         },
         {
-          eyebrow: "03",
           title: "Compare two signals",
           body: "Compare two districts within this geography. The comparison does not represent the whole state or Union Territory.",
           href: comparisonHref,
           cta: "Open comparison",
         },
         {
-          eyebrow: "04",
           title: "Check movement",
           body: "Movers compares two readings when at least two are available, showing recent change alongside case counts.",
           href: context.routes.movers,
@@ -205,7 +201,6 @@ export function renderDistrictsPage(
     title: "Districts — NyaayWatch",
     body,
     activeNav: "districts",
-    brandHref: context.brandHref,
     brandTag: context.brandTag,
     navLinks: context.navLinks,
     stateLinks: context.stateLinks,
@@ -398,14 +393,6 @@ function buildDistrictsHref(options: DistrictsPageOptions): string {
   }
   const query = params.toString();
   return query ? `?${query}` : "";
-}
-
-function monthlyActivityInputs(district: DistrictSnapshot): MonthlyActivityInputs {
-  return {
-    pendingCases: district.backlogCases,
-    filedLastMonthCases: district.filedLastMonthCases,
-    clearedLastMonthCases: district.clearedLastMonthCases,
-  };
 }
 
 const DISTRICTS_PAGE_CSS = `

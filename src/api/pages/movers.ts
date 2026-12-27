@@ -5,7 +5,7 @@ import type { PublicPageContext } from "../public-state.js";
 import { renderSectionHead } from "../design/ui.js";
 import { formatDate } from "../home/view-model.js";
 import { SITE_ORIGIN } from "../share/site-origin.js";
-import { describeWatchlistPersistence, formatClearancePer100, type MonthlyActivityInputs } from "./metric-insights.js";
+import { describeWatchlistPersistence, formatClearancePer100, monthlyActivityInputs } from "./metric-insights.js";
 import { EVIDENCE_ENTRY_POINTS_CSS, EVIDENCE_ENTRY_POINTS_SCRIPT, renderEvidenceEntryPoints } from "./evidence-entry-points.js";
 import { INVESTIGATION_WORKFLOW_CSS, renderInvestigationWorkflow } from "./investigation-workflow.js";
 
@@ -47,14 +47,12 @@ export function renderMoversPage(result: DistrictMoversResult, context: PublicPa
         "These tables show how district figures changed between the dates above. Open a district page to check its history and source details.",
       steps: [
         {
-          eyebrow: "01",
           title: "Start with increases",
           body: "See which districts had the largest increase in pending cases.",
           href: "#biggest-backlog-increases",
           cta: "See increases",
         },
         {
-          eyebrow: "02",
           title: secondMover ? "Compare two movers" : "Browse districts",
           body: secondMover
             ? "Compare two districts by case count, wait, clearance pace, and rank change."
@@ -63,14 +61,12 @@ export function renderMoversPage(result: DistrictMoversResult, context: PublicPa
           cta: secondMover ? "Open comparison" : "Browse districts",
         },
         {
-          eyebrow: "03",
           title: "Check district history",
           body: "Open the district page to see whether the change appears in earlier readings too.",
           href: topMover ? context.routes.district(topMover.districtId) : context.routes.districts,
           cta: topMover ? "Open top mover" : "Browse districts",
         },
         {
-          eyebrow: "04",
           title: "Check the source dates",
           body: "Check the source dates and method on the data page.",
           href: context.routes.data,
@@ -89,7 +85,6 @@ export function renderMoversPage(result: DistrictMoversResult, context: PublicPa
           body: "Citation for this comparison of two readings.",
           href: context.routes.movers,
           cta: "Open movers",
-          codeLabel: context.routes.movers,
           citationText: moversCitation,
         },
         {
@@ -97,14 +92,12 @@ export function renderMoversPage(result: DistrictMoversResult, context: PublicPa
           body: "Geography totals, top district data, and download links. The movers list is on this page.",
           href: context.routes.stateEvidencePack,
           cta: "Download state JSON",
-          codeLabel: context.routes.stateEvidencePack,
         },
         ...(topMover ? [{
           title: "Top mover pack",
           body: `Metrics, history, citation, and CSV link for ${topMover.districtName}.`,
           href: context.routes.districtEvidencePack(topMover.districtId),
           cta: "Download top mover JSON",
-          codeLabel: context.routes.districtEvidencePack(topMover.districtId),
           citationText: topMoverCitation,
         }] : []),
         {
@@ -112,7 +105,6 @@ export function renderMoversPage(result: DistrictMoversResult, context: PublicPa
           body: "Find CSV downloads and API routes.",
           href: context.routes.data,
           cta: "Open data downloads",
-          codeLabel: context.routes.data,
         },
       ],
     })}
@@ -150,7 +142,6 @@ export function renderMoversPage(result: DistrictMoversResult, context: PublicPa
     title: `Snapshot Movers — NyaayWatch`,
     body,
     activeNav: "districts",
-    brandHref: context.brandHref,
     brandTag: context.brandTag,
     navLinks: context.navLinks,
     stateLinks: context.stateLinks,
@@ -253,7 +244,6 @@ export function renderMoversUnavailable(context: PublicPageContext): string {
   return renderPageShell({
     title: "Movers — NyaayWatch",
     body: `<section style="padding:60px 0"><h1>Movers not available yet</h1><p>There is not enough history to compare districts yet. The comparison needs two readings.</p><p><a href="${context.routes.districts}">← All districts</a></p></section>`,
-    brandHref: context.brandHref,
     brandTag: context.brandTag,
     navLinks: context.navLinks,
     stateLinks: context.stateLinks,
@@ -285,15 +275,3 @@ const MOVERS_PAGE_CSS = `
   .movers-delta--better { color: #2a7a3f; }
   .movers-empty { color: var(--ink-muted); font-size: 14px; margin: 0; }
 `;
-
-function monthlyActivityInputs(input: {
-  backlogCases: number;
-  filedLastMonthCases: number;
-  clearedLastMonthCases: number;
-}): MonthlyActivityInputs {
-  return {
-    pendingCases: input.backlogCases,
-    filedLastMonthCases: input.filedLastMonthCases,
-    clearedLastMonthCases: input.clearedLastMonthCases,
-  };
-}

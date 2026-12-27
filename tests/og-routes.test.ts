@@ -38,11 +38,31 @@ describe("share cards", () => {
 
   async function card(path: string, square = false) {
     vi.mocked(satori).mockClear();
-    const { body } = await request(app).get(path).expect(200).expect("Content-Type", /image\/png/);
+    const { body } = await request(app).get(path)
+      .expect(200)
+      .expect("Content-Type", /image\/png/)
+      .expect("Cache-Control", "public, max-age=3600, stale-while-revalidate=86400");
     expect([body.readUInt32BE(16), body.readUInt32BE(20)]).toEqual(square ? [1080, 1080] : [1200, 630]);
     expect(satori).toHaveBeenCalledOnce();
     return JSON.stringify(vi.mocked(satori).mock.calls[0][0]);
   }
+
+  it("renders the home alias separately from the Himachal Pradesh landscape card", async () => {
+    const home = await card("/og/home.png");
+    expect(home).toContain("HIMACHAL PRADESH");
+    expect(await card("/og/state/himachal-pradesh.png")).toEqual(home);
+    await request(app).get("/og/home-square.png").expect(404);
+  });
+
+  it.each(["/og/state/punjab-square.png", "/og/district/shimla-square.png"])(
+    "does not mark a failed render as a cacheable PNG for %s",
+    async (path) => {
+      vi.mocked(satori).mockRejectedValueOnce(new Error("render failed"));
+      const response = await request(app).get(path).expect(500);
+      expect(response.headers["cache-control"] ?? "").not.toMatch(/public/);
+      expect(response.headers["content-type"]).not.toBe("image/png");
+    },
+  );
 
   it("keeps square variants distinct from landscape IDs", async () => {
     await card("/og/state/himachal-pradesh-square.png", true);

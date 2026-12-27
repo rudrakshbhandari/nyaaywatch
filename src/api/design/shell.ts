@@ -24,8 +24,6 @@ export interface PageShellOptions {
   body: string;
   /** Which top-nav link should render as active. */
   activeNav?: string;
-  /** Brand link for the current page scope. */
-  brandHref?: string;
   /** Small brand tag shown in the footer. */
   brandTag?: string;
   /** State-aware nav links for the current public scope. */
@@ -57,7 +55,6 @@ export interface FooterMeta {
  * because we ship HTML straight from the server with no asset pipeline.
  */
 export function renderPageShell(options: PageShellOptions): string {
-  const brandHref = "/";
   const nav = renderNav(options.activeNav ?? null, options.navLinks);
   const stateSwitcher = renderStateSwitcher(options.stateLinks ?? []);
   const ticker = options.ticker ? `<div class="ticker">${escapeHtml(options.ticker)}</div>` : "";
@@ -89,7 +86,7 @@ export function renderPageShell(options: PageShellOptions): string {
 </head>
 <body>
   <header class="masthead">
-    <a href="${brandHref}" class="masthead__brand">
+    <a href="/" class="masthead__brand">
       <span class="masthead__mark">NW</span>
       <span class="masthead__wordmark">NyaayWatch</span>
     </a>

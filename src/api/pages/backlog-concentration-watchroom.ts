@@ -109,28 +109,24 @@ export function renderBacklogConcentrationWatchroomPage(entries: BacklogConcentr
         "A high top-five share means more pending cases sit in a few districts. A lower share means the backlog is spread across more districts.",
       steps: [
         {
-          eyebrow: "01",
           title: "Start with top-5 share",
           body: "The top-five share is the portion of pending cases in the five districts with the largest backlogs.",
           href: "#geography-table",
           cta: "See geographies",
         },
         {
-          eyebrow: "02",
           title: "Open the largest districts",
           body: "Compare district shares to see how much each district contributes to the geography's backlog.",
           href: "#district-table",
           cta: "See districts",
         },
         {
-          eyebrow: "03",
           title: "Check the state page",
           body: "The geography page shows concentration with old-case burden, clearance pace, and caveats.",
           href: topGeographyRoutes?.home ?? "/districts",
           cta: "Open top geography",
         },
         {
-          eyebrow: "04",
           title: "Cite evidence",
           body: "Check the source date, method, and caveats in the evidence pack.",
           href: "#evidence",
@@ -150,7 +146,6 @@ export function renderBacklogConcentrationWatchroomPage(entries: BacklogConcentr
           body: "Use this for the backlog-concentration page itself.",
           href: "/watch/backlog-concentration",
           cta: "Open watchroom",
-          codeLabel: "/watch/backlog-concentration",
           citationText: citation,
         },
         {
@@ -160,7 +155,6 @@ export function renderBacklogConcentrationWatchroomPage(entries: BacklogConcentr
             : "No state evidence pack is available.",
           href: topGeographyRoutes?.stateEvidencePack ?? "/data",
           cta: topGeography ? "Download state JSON" : "Open data",
-          codeLabel: topGeographyRoutes?.stateEvidencePack ?? "/data",
         },
         {
           title: "Top district pack",
@@ -169,7 +163,6 @@ export function renderBacklogConcentrationWatchroomPage(entries: BacklogConcentr
             : "No district evidence pack is available.",
           href: topDistrict && topDistrictRoutes ? topDistrictRoutes.districtEvidencePack(topDistrict.district.districtId) : "/districts",
           cta: topDistrict ? "Download district JSON" : "Open districts",
-          codeLabel: topDistrict && topDistrictRoutes ? topDistrictRoutes.districtEvidencePack(topDistrict.district.districtId) : "/districts",
         },
       ],
     })}

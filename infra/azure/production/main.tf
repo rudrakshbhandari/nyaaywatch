@@ -48,11 +48,6 @@ locals {
     }
   }
 
-  legacy_hostname_list = [
-    for host in split(",", var.legacy_hosts) : trimspace(host)
-    if trimspace(host) != "" && trimspace(host) != var.canonical_host
-  ]
-
   # Only manage the canonical hostname here. Legacy aliases require Azure
   # ownership TXT records (asuid.<host>) before Container Apps accepts them;
   # keep those out of Terraform until DNS validation is in place.
