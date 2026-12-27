@@ -125,7 +125,6 @@ export function renderSupremeCourtMethodologyPage(
     title: "Supreme Court Methodology — NyaayWatch",
     body,
     activeNav: "methodology",
-    brandHref: context.brandHref,
     brandTag: context.brandTag,
     navLinks: context.navLinks,
     ticker: snapshot ? `SUPREME COURT · ${snapshot.methodologyVersion}` : "SUPREME COURT · METHOD",
