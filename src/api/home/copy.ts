@@ -14,8 +14,6 @@ export const GLOSSARY: Record<
   | "typicalWait"
   | "watchlist"
   | "fileClearGap"
-  | "freshness"
-  | "quality"
   | "source"
   | "methodology",
   { term: string; short: string; long: string }
@@ -50,18 +48,6 @@ export const GLOSSARY: Record<
     long:
       "A positive gap means cases are being filed faster than courts are clearing them \u2014 the backlog grows. A negative gap means the reverse. We calculate it from the most recent month of filings and disposals.",
   },
-  freshness: {
-    term: "freshness",
-    short: "How many days have passed since the date shown for the data.",
-    long:
-      "Court dashboards are not live. Freshness is measured from the date shown on the page. That is the source date when one is provided, or the page capture date when it is not.",
-  },
-  quality: {
-    term: "data quality",
-    short: "Whether the data passed completeness and freshness checks.",
-    long:
-      "\u201CComplete\u201D means all expected districts are present. \u201CPartial\u201D means some districts are missing, so NyaayWatch does not publish that reading. \u201CStale\u201D means the available data is older than the freshness limit.",
-  },
   source: {
     term: "where the numbers come from",
     short: "Public court figures from the National Judicial Data Grid.",
@@ -95,19 +81,12 @@ export function buildCopy(
   );
   return {
     brand: "NyaayWatch",
-    brandTag: `Court transparency, ${model.snapshot.snapshot.stateName}`,
 
-    // Small meta strip above the headline \u2014 quiet, informational.
     ticker: `${model.snapshot.snapshot.stateName.toUpperCase()} \u00b7 UPDATED ${model.sourceDateLabel}`,
-    // Small label above the headline. No "snapshot" / methodology jargon.
     eyebrow: "THE WAIT",
-    // Ask the reader a question. The numbers answer it.
     headline: `How long is the wait for justice in ${model.snapshot.snapshot.stateName}?`,
-    // One-paragraph hero lede. Fact-first, adversarial framing in plain English.
     lede: buildHeroLede(model, longWaitDistricts.length),
 
-    // Each of the four headline numbers gets a short human-consequence caption.
-    // No made-up comparisons \u2014 every line is defensible against the data.
     bigNumbers: {
       pending: {
         label: "pending cases",

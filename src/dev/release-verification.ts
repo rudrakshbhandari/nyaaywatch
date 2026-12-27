@@ -1,3 +1,4 @@
+import { normalizeBaseUrl, readResponse } from "./operator-http.js";
 import { z } from "zod";
 
 import {
@@ -290,15 +291,6 @@ async function verifySupremeCourtRelease(
   };
 }
 
-function normalizeBaseUrl(baseUrl: string) {
-  const trimmed = baseUrl.trim();
-  if (trimmed.length === 0) {
-    throw new Error("A base URL is required.");
-  }
-
-  return trimmed.replace(/\/+$/, "");
-}
-
 function assertExpectedRegion(actualRegion: string, expectedRegion: string) {
   if (actualRegion !== expectedRegion) {
     throw new Error(`Health region mismatch: expected ${expectedRegion}, received ${actualRegion}.`);
@@ -395,10 +387,6 @@ async function fetchJson<T extends z.ZodTypeAny>(url: string, schema: T, expecte
   return schema.parse(body);
 }
 
-async function fetchText(url: string, expectedStatus = 200): Promise<string> {
-  return (await fetchTextResponse(url, expectedStatus)).body;
-}
-
 async function fetchTextResponse(url: string, expectedStatus = 200): Promise<{ body: string; response: Response }> {
   const { body, response } = await fetchWithTransientRetry(url, expectedStatus);
   if (typeof body !== "string") {
@@ -433,19 +421,6 @@ async function fetchWithTransientRetry(url: string, expectedStatus: number): Pro
 
 function sleep(delayMs: number) {
   return new Promise((resolve) => setTimeout(resolve, delayMs));
-}
-
-async function readResponse(url: string, response: Response, expectedStatus: number): Promise<unknown> {
-  const contentType = response.headers.get("content-type") ?? "";
-  const body = contentType.includes("application/json") ? await response.json() : await response.text();
-
-  if (response.status !== expectedStatus) {
-    throw new Error(
-      `Expected ${url} to return ${expectedStatus}, received ${response.status}: ${typeof body === "string" ? body : JSON.stringify(body)}`,
-    );
-  }
-
-  return body;
 }
 
 function assertMatchingSnapshot(label: string, actual: SnapshotMetadata, expected: SnapshotMetadata) {
