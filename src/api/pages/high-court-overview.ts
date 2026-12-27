@@ -1,7 +1,7 @@
 import type { HighCourtPublishedSnapshot } from "../../domain/high-court-snapshot-schema.js";
 import type { HighCourtProfile } from "../../high-courts.js";
 import { escapeHtml } from "../../lib/html.js";
-import { renderPageShell } from "../design/shell.js";
+import { renderPageShell, snapshotFooter } from "../design/shell.js";
 import { renderBadge, renderSectionHead, renderStatTile } from "../design/ui.js";
 import type { PublicHighCourtPageContext } from "../public-high-court.js";
 import {
@@ -280,12 +280,7 @@ export function renderHighCourtOverviewPage(
     stateLinks: context.highCourtLinks,
     ticker: `${profile.courtName.toUpperCase()} · ${referenceLabel.toUpperCase()} · ${snapshot.snapshot.methodologyVersion}`,
     pageCss: HIGH_COURT_OVERVIEW_CSS + INVESTIGATION_WORKFLOW_CSS,
-    footer: {
-      publishedAt: snapshot.snapshot.publishedAt,
-      sourceDateLabel: referenceLabel,
-      methodologyVersion: snapshot.snapshot.methodologyVersion,
-      sourceAttribution: snapshot.snapshot.sourceAttribution,
-    },
+    footer: snapshotFooter(snapshot.snapshot, referenceLabel),
   });
 }
 

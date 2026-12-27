@@ -1,6 +1,6 @@
 import type { SupremeCourtPublishedSnapshot } from "../../domain/supreme-court-snapshot-schema.js";
 import type { SupremeCourtPublicationHistoryEntry } from "../../services/published-supreme-court-snapshot-service.js";
-import { renderPageShell } from "../design/shell.js";
+import { renderPageShell, snapshotFooter } from "../design/shell.js";
 import { renderAnchorLink, renderSectionHead } from "../design/ui.js";
 import type { PublicSupremeCourtPageContext } from "../public-supreme-court.js";
 import { describeReferenceDate, METHODOLOGY_PAGE_CSS, renderCourtHistoryTable } from "./methodology-shared.js";
@@ -122,11 +122,6 @@ export function renderSupremeCourtMethodologyPage(
     navLinks: context.navLinks,
     ticker: snapshot ? `SUPREME COURT · ${snapshot.methodologyVersion}` : "SUPREME COURT · METHOD",
     pageCss: METHODOLOGY_PAGE_CSS,
-    footer: {
-      publishedAt: snapshot?.publishedAt,
-      sourceDateLabel: snapshot ? describeReferenceDate(snapshot) : null,
-      methodologyVersion: snapshot?.methodologyVersion ?? null,
-      sourceAttribution: snapshot?.sourceAttribution ?? null,
-    },
+    footer: snapshotFooter(snapshot, snapshot ? describeReferenceDate(snapshot) : null),
   });
 }

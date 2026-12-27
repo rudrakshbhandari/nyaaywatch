@@ -1,7 +1,7 @@
 import type { HighCourtPublicationHistoryEntry } from "../../services/published-high-court-snapshot-service.js";
 import type { SupremeCourtPublicationHistoryEntry } from "../../services/published-supreme-court-snapshot-service.js";
 import { escapeHtml } from "../../lib/html.js";
-import { formatDate } from "../home/view-model.js";
+import { describeReferenceDate } from "../home/view-model.js";
 import { dedupeLineageByReferenceDate } from "./lineage-dedup.js";
 
 type CourtEntry = HighCourtPublicationHistoryEntry | SupremeCourtPublicationHistoryEntry;
@@ -45,11 +45,7 @@ export function renderCourtHistoryTable(history: CourtEntry[], clearanceLabel: s
   `;
 }
 
-export function describeReferenceDate(snapshot: Pick<CourtEntry["snapshot"], "referenceDateAt" | "referenceDateKind">) {
-  return snapshot.referenceDateKind === "captured_at"
-    ? `Captured ${formatDate(snapshot.referenceDateAt)}`
-    : `Source snapshot ${formatDate(snapshot.referenceDateAt)}`;
-}
+export { describeReferenceDate };
 
 export const METHODOLOGY_PAGE_CSS = `
   .method { margin-bottom: 64px; }

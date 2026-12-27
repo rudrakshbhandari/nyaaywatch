@@ -172,7 +172,7 @@ export function createApp(
 
   app.get(
     "/sitemap.xml",
-    asyncRoute(async (_request, response) => {
+    async (_request, response) => {
       const origin = config.CANONICAL_HOST ? `https://${config.CANONICAL_HOST}` : "https://nyaaywatch.in";
       const urls: string[] = [
         origin + "/",
@@ -221,7 +221,7 @@ export function createApp(
       ].join("\n");
 
       response.type("application/xml").send(xml);
-    }),
+    },
   );
 
   const stateEndpoints = [
@@ -233,7 +233,7 @@ export function createApp(
   for (const [alias, path, method] of stateEndpoints) {
     app.get(
       [alias, path],
-      asyncRoute(async (request, response) => {
+      async (request, response) => {
         const resolved = resolvePublicStateRequest(request, publicServices);
         if (!resolved) {
           response.status(404).json({ error: LOWER_COURT_GEOGRAPHY_NOT_FOUND_JSON });
@@ -246,13 +246,13 @@ export function createApp(
           return;
         }
         response.json(payload);
-      }),
+      },
     );
   }
 
   app.get(
     "/v1/archive",
-    asyncRoute(async (request, response) => {
+    async (request, response) => {
       const pagination = readArchivePagination(request.query);
       if (!pagination) {
         response.status(400).json({ error: "Use a non-negative integer offset and a limit from 1 to 100." });
@@ -266,12 +266,12 @@ export function createApp(
       }
       applyPublishedDataCacheHeaders(response);
       response.json(buildArchiveResponse({ type: "lower_court_state", code: profile.stateCode, name: profile.stateName }, archive));
-    }),
+    },
   );
 
   app.get(
     "/v1/states/:stateSlug/archive",
-    asyncRoute(async (request, response) => {
+    async (request, response) => {
       const resolved = resolvePublicStateRequest(request, publicServices);
       if (!resolved) {
         response.status(404).json({ error: LOWER_COURT_GEOGRAPHY_NOT_FOUND_JSON });
@@ -289,12 +289,12 @@ export function createApp(
       }
       applyPublishedDataCacheHeaders(response);
       response.json(buildArchiveResponse({ type: "lower_court_state", code: resolved.profile.stateCode, name: resolved.profile.stateName }, archive));
-    }),
+    },
   );
 
   app.get(
     "/v1/high-courts/:courtSlug/stats",
-    asyncRoute(async (request, response) => {
+    async (request, response) => {
       const resolved = resolvePublicHighCourtRequest(request, highCourtServices);
       if (!resolved) {
         response.status(404).json({ error: "High Court not found." });
@@ -308,12 +308,12 @@ export function createApp(
       }
 
       response.json(payload);
-    }),
+    },
   );
 
   app.get(
     "/v1/high-courts/:courtSlug/trends",
-    asyncRoute(async (request, response) => {
+    async (request, response) => {
       const resolved = resolvePublicHighCourtRequest(request, highCourtServices);
       if (!resolved) {
         response.status(404).json({ error: "High Court not found." });
@@ -327,12 +327,12 @@ export function createApp(
       }
 
       response.json(payload);
-    }),
+    },
   );
 
   app.get(
     "/v1/high-courts/:courtSlug/archive",
-    asyncRoute(async (request, response) => {
+    async (request, response) => {
       const resolved = resolvePublicHighCourtRequest(request, highCourtServices);
       if (!resolved) {
         response.status(404).json({ error: "High Court not found." });
@@ -350,12 +350,12 @@ export function createApp(
       }
       applyPublishedDataCacheHeaders(response);
       response.json(buildArchiveResponse({ type: "high_court", code: resolved.profile.courtCode, name: resolved.profile.courtName }, archive));
-    }),
+    },
   );
 
   app.get(
     "/v1/supreme-court/stats",
-    asyncRoute(async (_request, response) => {
+    async (_request, response) => {
       const resolved = resolvePublicSupremeCourtRequest(supremeCourtService);
       if (!resolved) {
         response.status(404).json({ error: "Supreme Court not found." });
@@ -369,12 +369,12 @@ export function createApp(
       }
 
       response.json(payload);
-    }),
+    },
   );
 
   app.get(
     "/v1/supreme-court/trends",
-    asyncRoute(async (_request, response) => {
+    async (_request, response) => {
       const resolved = resolvePublicSupremeCourtRequest(supremeCourtService);
       if (!resolved) {
         response.status(404).json({ error: "Supreme Court not found." });
@@ -388,12 +388,12 @@ export function createApp(
       }
 
       response.json(payload);
-    }),
+    },
   );
 
   app.get(
     "/v1/supreme-court/archive",
-    asyncRoute(async (request, response) => {
+    async (request, response) => {
       const resolved = resolvePublicSupremeCourtRequest(supremeCourtService);
       if (!resolved) {
         response.status(404).json({ error: "Supreme Court not found." });
@@ -411,12 +411,12 @@ export function createApp(
       }
       applyPublishedDataCacheHeaders(response);
       response.json(buildArchiveResponse({ type: "supreme_court", code: resolved.profile.courtCode, name: resolved.profile.courtName }, archive));
-    }),
+    },
   );
 
   app.get(
     "/",
-    asyncRoute(async (_request, response) => {
+    async (_request, response) => {
       const currentProfile = getStateProfile(DEFAULT_PUBLIC_STATE_CODE);
       const currentService = getRequiredPublicService(currentProfile.stateCode, publicServices);
       const snapshot = await currentService.getPublishedSnapshot();
@@ -440,13 +440,13 @@ export function createApp(
           stateMapEntries,
         }),
       );
-    }),
+    },
   );
 
   // ── Comparator (/compare/:a-vs-:b) ───────────────────────────────────────
   app.get(
     ["/compare/:slug", "/states/:stateSlug/compare/:slug"],
-    asyncRoute(async (request, response) => {
+    async (request, response) => {
       const slug = readRouteParam(request.params.slug);
       const vsIndex = slug.indexOf("-vs-");
       if (vsIndex === -1 && request.params.stateSlug === undefined) {
@@ -481,13 +481,13 @@ export function createApp(
       }
 
       response.send(renderComparePage(snapshot.payload, districtA, districtB, context));
-    }),
+    },
   );
 
   // ── Movers (/movers) ──────────────────────────────────────────────────────
   app.get(
     ["/movers", "/states/:stateSlug/movers"],
-    asyncRoute(async (request, response) => {
+    async (request, response) => {
       const resolved = resolvePublicStateRequest(request, publicServices);
       if (!resolved) {
         response.status(404).send(renderEmptyState(LOWER_COURT_GEOGRAPHY_NOT_FOUND_TITLE, LOWER_COURT_GEOGRAPHY_NOT_FOUND_BODY));
@@ -500,13 +500,13 @@ export function createApp(
         return;
       }
       response.send(renderMoversPage(result, context));
-    }),
+    },
   );
 
   // ── Embed widgets (/embed/district/:id, /states/:slug/embed/district/:id, /embed/state/:slug) ──
   app.get(
     ["/embed/district/:districtId", "/states/:stateSlug/embed/district/:districtId"],
-    asyncRoute(async (request, response) => {
+    async (request, response) => {
       const resolved = resolvePublicStateRequest(request, publicServices);
       if (!resolved) {
         response.status(404).end();
@@ -523,12 +523,12 @@ export function createApp(
       response.removeHeader("X-Frame-Options");
       response.setHeader("Content-Security-Policy", "frame-ancestors *");
       response.send(renderDistrictEmbedWidget(detail.snapshot, detail.district, context.routes.district(districtId)));
-    }),
+    },
   );
 
   app.get(
     "/embed/state/:stateSlug",
-    asyncRoute(async (request, response) => {
+    async (request, response) => {
       const resolved = resolvePublicStateRequest(request, publicServices);
       if (!resolved) { response.status(404).end(); return; }
       const record = await resolved.service.getPublishedSnapshot();
@@ -538,12 +538,12 @@ export function createApp(
       response.removeHeader("X-Frame-Options");
       response.setHeader("Content-Security-Policy", "frame-ancestors *");
       response.send(renderStateEmbedWidget(record.payload.snapshot, model, routes.home));
-    }),
+    },
   );
 
   app.get(
     "/api",
-    asyncRoute(async (_request, response) => {
+    async (_request, response) => {
       const currentProfile = getStateProfile(DEFAULT_PUBLIC_STATE_CODE);
       response.send(
         renderApiPage(
@@ -551,7 +551,7 @@ export function createApp(
           "national",
         ),
       );
-    }),
+    },
   );
 
   app.get("/press", (_request, response) => {
@@ -572,7 +572,7 @@ export function createApp(
   for (const [path, title, render] of watchrooms) {
     app.get(
       path,
-      asyncRoute(async (_request, response) => {
+      async (_request, response) => {
         const entries = await listWatchroomEntries(publicServices);
         if (entries.length === 0) {
           response.status(503).send(renderEmptyState(title, "No lower-court public data is available yet."));
@@ -580,7 +580,7 @@ export function createApp(
         }
 
         response.send(render(entries));
-      }),
+      },
     );
   }
 
@@ -598,7 +598,7 @@ export function createApp(
 
   app.get(
     "/states/:stateSlug",
-    asyncRoute(async (request, response) => {
+    async (request, response) => {
       const resolved = resolvePublicStateRequest(request, publicServices);
       if (!resolved) {
         response.status(404).send(renderEmptyState(LOWER_COURT_GEOGRAPHY_NOT_FOUND_TITLE, LOWER_COURT_GEOGRAPHY_NOT_FOUND_BODY));
@@ -617,12 +617,12 @@ export function createApp(
           buildPublicPageContext(resolved.profile, await listAvailablePublicProfiles(publicServices, resolved.profile)),
         ),
       );
-    }),
+    },
   );
 
   app.get(
     ["/districts", "/states/:stateSlug/districts"],
-    asyncRoute(async (request, response) => {
+    async (request, response) => {
       const resolved = resolvePublicStateRequest(request, publicServices);
       if (!resolved) {
         response.status(404).send(renderEmptyState(LOWER_COURT_GEOGRAPHY_NOT_FOUND_TITLE, LOWER_COURT_GEOGRAPHY_NOT_FOUND_BODY));
@@ -642,12 +642,12 @@ export function createApp(
           buildPublicPageContext(resolved.profile, await listAvailablePublicProfiles(publicServices, resolved.profile)),
         ),
       );
-    }),
+    },
   );
 
   app.get(
     ["/districts/:districtId", "/states/:stateSlug/districts/:districtId"],
-    asyncRoute(async (request, response) => {
+    async (request, response) => {
       const resolved = resolvePublicStateRequest(request, publicServices);
       if (!resolved) {
         response.status(404).send(renderEmptyState(LOWER_COURT_GEOGRAPHY_NOT_FOUND_TITLE, LOWER_COURT_GEOGRAPHY_NOT_FOUND_BODY));
@@ -668,12 +668,12 @@ export function createApp(
           buildPublicPageContext(resolved.profile, await listAvailablePublicProfiles(publicServices, resolved.profile)),
         ),
       );
-    }),
+    },
   );
 
   app.get(
     ["/data", "/states/:stateSlug/data"],
-    asyncRoute(async (request, response) => {
+    async (request, response) => {
       applyPublishedDataCacheHeaders(response);
       const resolved = resolvePublicStateRequest(request, publicServices);
       if (!resolved) {
@@ -693,12 +693,12 @@ export function createApp(
           buildPublicPageContext(resolved.profile, await listAvailablePublicProfiles(publicServices, resolved.profile)),
         ),
       );
-    }),
+    },
   );
 
   app.get(
     ["/data/districts.csv", "/states/:stateSlug/data/districts.csv"],
-    asyncRoute(async (request, response) => {
+    async (request, response) => {
       applyPublishedDataCacheHeaders(response);
       const resolved = resolvePublicStateRequest(request, publicServices);
       if (!resolved) {
@@ -713,12 +713,12 @@ export function createApp(
       }
 
       response.type("text/csv").send(csv);
-    }),
+    },
   );
 
   app.get(
     ["/data/districts/:districtId.csv", "/states/:stateSlug/data/districts/:districtId.csv"],
-    asyncRoute(async (request, response) => {
+    async (request, response) => {
       applyPublishedDataCacheHeaders(response);
       const resolved = resolvePublicStateRequest(request, publicServices);
       if (!resolved) {
@@ -733,12 +733,12 @@ export function createApp(
       }
 
       response.type("text/csv").send(csv);
-    }),
+    },
   );
 
   app.get(
     ["/data/evidence/state.json", "/states/:stateSlug/data/evidence/state.json"],
-    asyncRoute(async (request, response) => {
+    async (request, response) => {
       applyPublishedDataCacheHeaders(response);
       const resolved = resolvePublicStateRequest(request, publicServices);
       if (!resolved) {
@@ -754,12 +754,12 @@ export function createApp(
 
       const context = buildPublicPageContext(resolved.profile, await listAvailablePublicProfiles(publicServices, resolved.profile));
       response.json(buildStateEvidencePack(snapshot.payload, context));
-    }),
+    },
   );
 
   app.get(
     ["/data/evidence/districts/:districtId.json", "/states/:stateSlug/data/evidence/districts/:districtId.json"],
-    asyncRoute(async (request, response) => {
+    async (request, response) => {
       applyPublishedDataCacheHeaders(response);
       const resolved = resolvePublicStateRequest(request, publicServices);
       if (!resolved) {
@@ -775,12 +775,12 @@ export function createApp(
 
       const context = buildPublicPageContext(resolved.profile, await listAvailablePublicProfiles(publicServices, resolved.profile));
       response.json(buildDistrictEvidencePack(payload.snapshot, payload.district, payload.history, context));
-    }),
+    },
   );
 
   app.get(
     ["/methodology", "/states/:stateSlug/methodology"],
-    asyncRoute(async (request, response) => {
+    async (request, response) => {
       const resolved = resolvePublicStateRequest(request, publicServices);
       if (!resolved) {
         response.status(404).send(renderEmptyState(LOWER_COURT_GEOGRAPHY_NOT_FOUND_TITLE, LOWER_COURT_GEOGRAPHY_NOT_FOUND_BODY));
@@ -796,12 +796,12 @@ export function createApp(
           buildPublicPageContext(resolved.profile, await listAvailablePublicProfiles(publicServices, resolved.profile)),
         ),
       );
-    }),
+    },
   );
 
   app.get(
     "/states/:stateSlug/api",
-    asyncRoute(async (request, response) => {
+    async (request, response) => {
       const resolved = resolvePublicStateRequest(request, publicServices);
       if (!resolved) {
         response.status(404).send(renderEmptyState(LOWER_COURT_GEOGRAPHY_NOT_FOUND_TITLE, LOWER_COURT_GEOGRAPHY_NOT_FOUND_BODY));
@@ -814,12 +814,12 @@ export function createApp(
           "state",
         ),
       );
-    }),
+    },
   );
 
   app.get(
     "/supreme-court",
-    asyncRoute(async (_request, response) => {
+    async (_request, response) => {
       const resolved = resolvePublicSupremeCourtRequest(supremeCourtService);
       if (!resolved) {
         response.status(404).send(renderEmptyState("Supreme Court", "No public Supreme Court page is available yet."));
@@ -839,12 +839,12 @@ export function createApp(
           buildPublicSupremeCourtPageContext(resolved.profile),
         ),
       );
-    }),
+    },
   );
 
   app.get(
     "/supreme-court/data",
-    asyncRoute(async (_request, response) => {
+    async (_request, response) => {
       applyPublishedDataCacheHeaders(response);
       const resolved = resolvePublicSupremeCourtRequest(supremeCourtService);
       if (!resolved) {
@@ -859,12 +859,12 @@ export function createApp(
       }
 
       response.send(renderSupremeCourtDataPage(snapshot.payload, buildPublicSupremeCourtPageContext(resolved.profile)));
-    }),
+    },
   );
 
   app.get(
     "/supreme-court/methodology",
-    asyncRoute(async (_request, response) => {
+    async (_request, response) => {
       const resolved = resolvePublicSupremeCourtRequest(supremeCourtService);
       if (!resolved) {
         response.status(404).send(renderEmptyState("Supreme Court", "No public Supreme Court page is available yet."));
@@ -880,12 +880,12 @@ export function createApp(
           buildPublicSupremeCourtPageContext(resolved.profile),
         ),
       );
-    }),
+    },
   );
 
   app.get(
     "/supreme-court/api",
-    asyncRoute(async (_request, response) => {
+    async (_request, response) => {
       const resolved = resolvePublicSupremeCourtRequest(supremeCourtService);
       if (!resolved) {
         response.status(404).send(renderEmptyState("Supreme Court", "No public Supreme Court page is available yet."));
@@ -893,12 +893,12 @@ export function createApp(
       }
 
       response.send(renderSupremeCourtApiPage(buildPublicSupremeCourtPageContext(resolved.profile)));
-    }),
+    },
   );
 
   app.get(
     "/high-courts",
-    asyncRoute(async (_request, response) => {
+    async (_request, response) => {
       const available = await listAvailablePublicHighCourtEntries(highCourtServices);
       if (available.length === 0) {
         response.status(404).send(renderEmptyState("High Courts", "No public High Court page is available yet."));
@@ -912,12 +912,12 @@ export function createApp(
           buildPublicHighCourtPageContext(current.profile, available.map((entry) => entry.profile)),
         ),
       );
-    }),
+    },
   );
 
   app.get(
     "/high-courts/:courtSlug",
-    asyncRoute(async (request, response) => {
+    async (request, response) => {
       const resolved = resolvePublicHighCourtRequest(request, highCourtServices);
       if (!resolved) {
         response.status(404).send(renderEmptyState("High Court Not Found", "This High Court is not available on the public site."));
@@ -937,12 +937,12 @@ export function createApp(
           buildPublicHighCourtPageContext(resolved.profile, await listAvailablePublicHighCourtProfiles(highCourtServices, resolved.profile)),
         ),
       );
-    }),
+    },
   );
 
   app.get(
     "/high-courts/:courtSlug/data",
-    asyncRoute(async (request, response) => {
+    async (request, response) => {
       applyPublishedDataCacheHeaders(response);
       const resolved = resolvePublicHighCourtRequest(request, highCourtServices);
       if (!resolved) {
@@ -963,12 +963,12 @@ export function createApp(
           buildPublicHighCourtPageContext(resolved.profile, await listAvailablePublicHighCourtProfiles(highCourtServices, resolved.profile)),
         ),
       );
-    }),
+    },
   );
 
   app.get(
     "/high-courts/:courtSlug/methodology",
-    asyncRoute(async (request, response) => {
+    async (request, response) => {
       const resolved = resolvePublicHighCourtRequest(request, highCourtServices);
       if (!resolved) {
         response.status(404).send(renderEmptyState("High Court Not Found", "This High Court is not available on the public site."));
@@ -985,12 +985,12 @@ export function createApp(
           buildPublicHighCourtPageContext(resolved.profile, await listAvailablePublicHighCourtProfiles(highCourtServices, resolved.profile)),
         ),
       );
-    }),
+    },
   );
 
   app.get(
     "/high-courts/:courtSlug/api",
-    asyncRoute(async (request, response) => {
+    async (request, response) => {
       const resolved = resolvePublicHighCourtRequest(request, highCourtServices);
       if (!resolved) {
         response.status(404).send(renderEmptyState("High Court Not Found", "This High Court is not available on the public site."));
@@ -1002,14 +1002,14 @@ export function createApp(
           buildPublicHighCourtPageContext(resolved.profile, await listAvailablePublicHighCourtProfiles(highCourtServices, resolved.profile)),
         ),
       );
-    }),
+    },
   );
 
   if (config.ENABLE_OPERATOR_ROUTES) {
     app.get(
       "/operator/supreme-court",
       operatorOnly(config),
-      asyncRoute(async (_request, response) => {
+      async (_request, response) => {
         const resolved = resolveSupremeCourtOperatorRequest(supremeCourtService);
         if (!resolved) {
           response.status(404).json({ error: "Supreme Court service is not configured." });
@@ -1024,13 +1024,13 @@ export function createApp(
           trends: snapshot?.payload.trends ?? null,
           publications: await resolved.service.listPublicationHistory(),
         });
-      }),
+      },
     );
 
     app.get(
       "/operator/supreme-court/runs",
       operatorOnly(config),
-      asyncRoute(async (_request, response) => {
+      async (_request, response) => {
         const resolved = resolveSupremeCourtOperatorRequest(supremeCourtService);
         if (!resolved) {
           response.status(404).json({ error: "Supreme Court service is not configured." });
@@ -1038,13 +1038,13 @@ export function createApp(
         }
 
         response.json({ court: resolved.profile, runs: await resolved.service.listRuns() });
-      }),
+      },
     );
 
     app.get(
       "/operator/supreme-court/publications",
       operatorOnly(config),
-      asyncRoute(async (_request, response) => {
+      async (_request, response) => {
         const resolved = resolveSupremeCourtOperatorRequest(supremeCourtService);
         if (!resolved) {
           response.status(404).json({ error: "Supreme Court service is not configured." });
@@ -1052,13 +1052,13 @@ export function createApp(
         }
 
         response.json({ court: resolved.profile, publications: await resolved.service.listPublicationHistory() });
-      }),
+      },
     );
 
     app.get(
       "/operator/supreme-court/runs/:runId",
       operatorOnly(config),
-      asyncRoute(async (request, response) => {
+      async (request, response) => {
         const resolved = resolveSupremeCourtOperatorRequest(supremeCourtService);
         if (!resolved) {
           response.status(404).json({ error: "Supreme Court service is not configured." });
@@ -1072,13 +1072,13 @@ export function createApp(
         }
 
         response.json(inspection);
-      }),
+      },
     );
 
     app.post(
       "/operator/supreme-court/runs/fetch",
       operatorOnly(config),
-      asyncRoute(async (request, response) => {
+      async (request, response) => {
         const resolved = resolveSupremeCourtOperatorRequest(supremeCourtService);
         if (!resolved) {
           response.status(404).json({ error: "Supreme Court service is not configured." });
@@ -1087,13 +1087,13 @@ export function createApp(
 
         const result = await resolved.service.captureRun(request.body?.note);
         response.status(201).json(result);
-      }),
+      },
     );
 
     app.post(
       "/operator/supreme-court/runs/:runId/publish",
       operatorOnly(config),
-      asyncRoute(async (request, response) => {
+      async (request, response) => {
         const resolved = resolveSupremeCourtOperatorRequest(supremeCourtService);
         if (!resolved) {
           response.status(404).json({ error: "Supreme Court service is not configured." });
@@ -1109,13 +1109,13 @@ export function createApp(
 
         const result = await resolved.service.publishRun(runId, request.body?.note);
         response.status(201).json(result);
-      }),
+      },
     );
 
     app.post(
       "/operator/supreme-court/runs/:runId/replay",
       operatorOnly(config),
-      asyncRoute(async (request, response) => {
+      async (request, response) => {
         const resolved = resolveSupremeCourtOperatorRequest(supremeCourtService);
         if (!resolved) {
           response.status(404).json({ error: "Supreme Court service is not configured." });
@@ -1131,13 +1131,13 @@ export function createApp(
 
         const result = await resolved.service.replayRun(runId, request.body?.note);
         response.status(201).json(result);
-      }),
+      },
     );
 
     app.post(
       "/operator/supreme-court/publications/:publicationId/rollback",
       operatorOnly(config),
-      asyncRoute(async (request, response) => {
+      async (request, response) => {
         const resolved = resolveSupremeCourtOperatorRequest(supremeCourtService);
         if (!resolved) {
           response.status(404).json({ error: "Supreme Court service is not configured." });
@@ -1153,21 +1153,21 @@ export function createApp(
 
         const result = await resolved.service.rollbackPublication(publicationId, request.body?.note);
         response.status(201).json(result);
-      }),
+      },
     );
 
     app.get(
       "/operator/high-courts",
       operatorOnly(config),
-      asyncRoute(async (_request, response) => {
+      async (_request, response) => {
         response.json({ highCourts: await listConfiguredHighCourtServices(highCourtServices) });
-      }),
+      },
     );
 
     app.get(
       "/operator/high-courts/:courtSlug",
       operatorOnly(config),
-      asyncRoute(async (request, response) => {
+      async (request, response) => {
         const resolved = resolveHighCourtOperatorRequest(request, highCourtServices);
         if (!resolved) {
           response.status(404).json({ error: "High Court not found." });
@@ -1182,13 +1182,13 @@ export function createApp(
           trends: snapshot?.payload.trends ?? null,
           publications: await resolved.service.listPublicationHistory(),
         });
-      }),
+      },
     );
 
     app.get(
       "/operator/high-courts/:courtSlug/runs",
       operatorOnly(config),
-      asyncRoute(async (request, response) => {
+      async (request, response) => {
         const resolved = resolveHighCourtOperatorRequest(request, highCourtServices);
         if (!resolved) {
           response.status(404).json({ error: "High Court not found." });
@@ -1196,13 +1196,13 @@ export function createApp(
         }
 
         response.json({ court: resolved.profile, runs: await resolved.service.listRuns() });
-      }),
+      },
     );
 
     app.get(
       "/operator/high-courts/:courtSlug/publications",
       operatorOnly(config),
-      asyncRoute(async (request, response) => {
+      async (request, response) => {
         const resolved = resolveHighCourtOperatorRequest(request, highCourtServices);
         if (!resolved) {
           response.status(404).json({ error: "High Court not found." });
@@ -1210,13 +1210,13 @@ export function createApp(
         }
 
         response.json({ court: resolved.profile, publications: await resolved.service.listPublicationHistory() });
-      }),
+      },
     );
 
     app.get(
       "/operator/high-courts/:courtSlug/runs/:runId",
       operatorOnly(config),
-      asyncRoute(async (request, response) => {
+      async (request, response) => {
         const resolved = resolveHighCourtOperatorRequest(request, highCourtServices);
         if (!resolved) {
           response.status(404).json({ error: "High Court not found." });
@@ -1230,13 +1230,13 @@ export function createApp(
         }
 
         response.json(inspection);
-      }),
+      },
     );
 
     app.post(
       "/operator/high-courts/:courtSlug/runs/fetch",
       operatorOnly(config),
-      asyncRoute(async (request, response) => {
+      async (request, response) => {
         const resolved = resolveHighCourtOperatorRequest(request, highCourtServices);
         if (!resolved) {
           response.status(404).json({ error: "High Court not found." });
@@ -1245,13 +1245,13 @@ export function createApp(
 
         const result = await resolved.service.captureRun(request.body?.note);
         response.status(201).json(result);
-      }),
+      },
     );
 
     app.post(
       "/operator/high-courts/:courtSlug/runs/:runId/publish",
       operatorOnly(config),
-      asyncRoute(async (request, response) => {
+      async (request, response) => {
         const resolved = resolveHighCourtOperatorRequest(request, highCourtServices);
         if (!resolved) {
           response.status(404).json({ error: "High Court not found." });
@@ -1267,13 +1267,13 @@ export function createApp(
 
         const result = await resolved.service.publishRun(runId, request.body?.note);
         response.status(201).json(result);
-      }),
+      },
     );
 
     app.post(
       "/operator/high-courts/:courtSlug/runs/:runId/replay",
       operatorOnly(config),
-      asyncRoute(async (request, response) => {
+      async (request, response) => {
         const resolved = resolveHighCourtOperatorRequest(request, highCourtServices);
         if (!resolved) {
           response.status(404).json({ error: "High Court not found." });
@@ -1289,13 +1289,13 @@ export function createApp(
 
         const result = await resolved.service.replayRun(runId, request.body?.note);
         response.status(201).json(result);
-      }),
+      },
     );
 
     app.post(
       "/operator/high-courts/:courtSlug/publications/:publicationId/rollback",
       operatorOnly(config),
-      asyncRoute(async (request, response) => {
+      async (request, response) => {
         const resolved = resolveHighCourtOperatorRequest(request, highCourtServices);
         if (!resolved) {
           response.status(404).json({ error: "High Court not found." });
@@ -1311,31 +1311,31 @@ export function createApp(
 
         const result = await resolved.service.rollbackPublication(publicationId, request.body?.note);
         response.status(201).json(result);
-      }),
+      },
     );
 
     app.get(
       "/operator/runs",
       operatorOnly(config),
-      asyncRoute(async (request, response) => {
+      async (request, response) => {
         const resolved = resolveOperatorServiceRequest(request, serviceMap, config.STATE_CODE);
         response.json({ state: resolved.profile, runs: await resolved.service.listRuns() });
-      }),
+      },
     );
 
     app.get(
       "/operator/publications",
       operatorOnly(config),
-      asyncRoute(async (request, response) => {
+      async (request, response) => {
         const resolved = resolveOperatorServiceRequest(request, serviceMap, config.STATE_CODE);
         response.json({ state: resolved.profile, publications: await resolved.service.listPublicationHistory() });
-      }),
+      },
     );
 
     app.get(
       "/operator/runs/:runId",
       operatorOnly(config),
-      asyncRoute(async (request, response) => {
+      async (request, response) => {
         const resolved = await findRunServiceAcrossServices(readRouteParam(request.params.runId), serviceMap);
         if (!resolved) {
           response.status(404).json({ error: "Run not found." });
@@ -1343,23 +1343,23 @@ export function createApp(
         }
 
         response.json(resolved.inspection);
-      }),
+      },
     );
 
     app.post(
       "/operator/runs/fetch",
       operatorOnly(config),
-      asyncRoute(async (request, response) => {
+      async (request, response) => {
         const resolved = resolveOperatorServiceRequest(request, serviceMap, config.STATE_CODE);
         const result = await resolved.service.captureRun(request.body?.note);
         response.status(201).json(result);
-      }),
+      },
     );
 
     app.post(
       "/operator/runs/:runId/publish",
       operatorOnly(config),
-      asyncRoute(async (request, response) => {
+      async (request, response) => {
         const runId = readRouteParam(request.params.runId);
         const resolved = await findRunServiceAcrossServices(runId, serviceMap);
         if (!resolved) {
@@ -1370,13 +1370,13 @@ export function createApp(
         const result = await resolved.service.publishRun(runId, request.body?.note);
         response.status(201).json(result);
 
-      }),
+      },
     );
 
     app.post(
       "/operator/runs/:runId/replay",
       operatorOnly(config),
-      asyncRoute(async (request, response) => {
+      async (request, response) => {
         const runId = readRouteParam(request.params.runId);
         const resolved = await findRunServiceAcrossServices(runId, serviceMap);
         if (!resolved) {
@@ -1386,13 +1386,13 @@ export function createApp(
 
         const result = await resolved.service.replayRun(runId, request.body?.note);
         response.status(201).json(result);
-      }),
+      },
     );
 
     app.post(
       "/operator/publications/:publicationId/rollback",
       operatorOnly(config),
-      asyncRoute(async (request, response) => {
+      async (request, response) => {
         const publicationId = readRouteParam(request.params.publicationId);
         const resolved = await findPublicationServiceAcrossServices(publicationId, serviceMap);
         if (!resolved) {
@@ -1402,14 +1402,14 @@ export function createApp(
 
         const result = await resolved.service.rollbackPublication(publicationId, request.body?.note);
         response.status(201).json(result);
-      }),
+      },
     );
   }
 
   // RSS feed routes
   app.get(
     "/states/:stateSlug/feed.xml",
-    asyncRoute(async (request, response) => {
+    async (request, response) => {
       const resolved = resolvePublicStateRequest(request, publicServices);
       if (!resolved) {
         response.status(404).send(LOWER_COURT_GEOGRAPHY_NOT_FOUND_TEXT);
@@ -1432,24 +1432,24 @@ export function createApp(
           entries,
         }),
       );
-    }),
+    },
   );
 
   // Subscribe / unsubscribe routes
   app.get(
     "/subscribe",
-    asyncRoute(async (request, response) => {
+    async (request, response) => {
       const stateSlug = typeof request.query.state === "string" ? request.query.state : config.STATE_CODE;
       const profile = resolvePublicStateProfile(stateSlug) ?? getStateProfile(config.STATE_CODE);
       const availableProfiles = await listAvailablePublicProfiles(publicServices, profile);
       const context = buildPublicPageContext(profile, availableProfiles);
       response.send(renderSubscribePage(context));
-    }),
+    },
   );
 
   app.post(
     "/subscribe",
-    asyncRoute(async (request, response) => {
+    async (request, response) => {
       const rawEmail = typeof request.body?.email === "string" ? request.body.email.trim() : "";
       const rawScope = typeof request.body?.scope === "string" ? request.body.scope.trim() : config.STATE_CODE;
       const profile = resolvePublicStateProfile(rawScope) ?? getStateProfile(config.STATE_CODE);
@@ -1488,23 +1488,23 @@ export function createApp(
         return;
       }
       response.send(renderSubscribeConfirmPending(rawEmail, context));
-    }),
+    },
   );
 
   app.get(
     "/subscribe/confirm/:token",
-    asyncRoute(async (request, response) => {
+    async (request, response) => {
       response.set("Cache-Control", "no-store").set("Referrer-Policy", "no-referrer");
       const profile = getStateProfile(config.STATE_CODE);
       const availableProfiles = await listAvailablePublicProfiles(publicServices, profile);
       const context = buildPublicPageContext(profile, availableProfiles);
       response.send(renderNewsletterAction(context, "confirm", readRouteParam(request.params.token)));
-    }),
+    },
   );
 
   app.post(
     "/subscribe/confirm/:token",
-    asyncRoute(async (request, response) => {
+    async (request, response) => {
       const token = readRouteParam(request.params.token);
       const profile = getStateProfile(config.STATE_CODE);
       const availableProfiles = await listAvailablePublicProfiles(publicServices, profile);
@@ -1522,23 +1522,23 @@ export function createApp(
       } else {
         response.status(400).send(renderSubscribeInvalidLink(context));
       }
-    }),
+    },
   );
 
   app.get(
     "/unsubscribe/:token",
-    asyncRoute(async (request, response) => {
+    async (request, response) => {
       response.set("Cache-Control", "no-store").set("Referrer-Policy", "no-referrer");
       const profile = getStateProfile(config.STATE_CODE);
       const availableProfiles = await listAvailablePublicProfiles(publicServices, profile);
       const context = buildPublicPageContext(profile, availableProfiles);
       response.send(renderNewsletterAction(context, "unsubscribe", readRouteParam(request.params.token)));
-    }),
+    },
   );
 
   app.post(
     "/unsubscribe/:token",
-    asyncRoute(async (request, response) => {
+    async (request, response) => {
       const token = readRouteParam(request.params.token);
       const profile = getStateProfile(config.STATE_CODE);
       const availableProfiles = await listAvailablePublicProfiles(publicServices, profile);
@@ -1551,7 +1551,7 @@ export function createApp(
 
       await newsletterService.unsubscribe(token);
       response.send(renderUnsubscribed(context));
-    }),
+    },
   );
 
   // OG card image routes (/og/*)
@@ -1879,14 +1879,6 @@ function shouldRedirectToCanonicalHost(config: AppConfig, requestHost: string) {
   }
 
   return config.LEGACY_HOSTS.includes(requestHost) && requestHost !== config.CANONICAL_HOST;
-}
-
-function asyncRoute(
-  handler: (request: Request, response: Response, next: NextFunction) => Promise<void>,
-) {
-  return (request: Request, response: Response, next: NextFunction) => {
-    void handler(request, response, next).catch(next);
-  };
 }
 
 function applyPublishedDataCacheHeaders(response: Response) {
