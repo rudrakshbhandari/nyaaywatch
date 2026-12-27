@@ -82,7 +82,6 @@ export function buildNationalHomeViewModel(input: {
   lowerCourtSnapshot: PublishedSnapshot;
   lowerCourtProfile: NjdgStateProfile;
   stateMapEntries: IndiaMapStateEntry[];
-  publicStateCount: number;
 }): NationalHomeViewModel {
   const lowerCourtEntries =
     input.stateMapEntries.length > 0
@@ -157,7 +156,7 @@ export function buildNationalHomeViewModel(input: {
     lowerCourts: {
       pendingDisplay: formatLakh(aggregatedPendingCases),
       flaggedDistricts: aggregatedFlaggedDistricts,
-      publicStateCount: input.publicStateCount,
+      publicStateCount: lowerCourtEntries.length,
       topStateName: topState?.profile.stateName ?? "N/A",
       topStateHref: topState ? buildPublicStateRoutes(topState.profile).home : null,
       topStateSummary: topState
