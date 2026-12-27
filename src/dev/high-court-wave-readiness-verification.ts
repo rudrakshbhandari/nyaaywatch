@@ -1,3 +1,4 @@
+import { normalizeBaseUrl } from "./operator-http.js";
 import { listHighCourtProfiles, type HighCourtSourceReviewStatus } from "../high-courts.js";
 import { verifyHighCourtInternalReadiness, type HighCourtInternalReadinessSummary } from "./high-court-readiness-verification.js";
 
@@ -96,13 +97,4 @@ function resolveSelectedCourtSlugs(options: {
   return listHighCourtProfiles()
     .filter((profile) => sourceReviewStatus === "all" || profile.sourceReviewStatus === sourceReviewStatus)
     .map((profile) => profile.courtSlug);
-}
-
-function normalizeBaseUrl(baseUrl: string) {
-  const trimmed = baseUrl.trim();
-  if (trimmed.length === 0) {
-    throw new Error("A base URL is required.");
-  }
-
-  return trimmed.replace(/\/+$/, "");
 }
