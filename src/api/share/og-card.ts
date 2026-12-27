@@ -96,7 +96,6 @@ export type DistrictOgCardData = {
   stateName: string;
   districtName: string;
   rank: number;
-  totalDistricts: number;
   summary: string;
   backlogCases: number;
   typicalWaitMonths: number;
@@ -121,7 +120,6 @@ export type NationalOgCardData = {
 
 export type HighCourtOgCardData = {
   courtTier: "HIGH COURT" | "SUPREME COURT";
-  courtName: string;
   headline: string;
   pendingLakh: string;
   clearanceRate: number | null;
