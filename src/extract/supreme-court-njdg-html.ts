@@ -1,4 +1,5 @@
 import { SupremeCourtCaptureBundleSchema, type SupremeCourtCaptureBundle } from "../domain/supreme-court-capture-schema.js";
+import { parseIndianNumber, escapeLabelForRegex } from "./njdg-metrics.js";
 
 export interface SupremeCourtMetricBreakdown {
   civilCases: number;
@@ -55,9 +56,9 @@ export function extractSupremeCourtCaptureBundle(bundle: SupremeCourtCaptureBund
     throw new Error("Found both legacy and listed-only Supreme Court NJDG pending labels.");
   }
 
-  const displayedCivil = extractStandaloneMetric(html, "Pending Civil Cases");
-  const displayedCriminal = extractStandaloneMetric(html, "Pending Criminal Cases");
-  const displayedTotal = extractStandaloneMetric(html, "Total Pending Cases");
+  const displayedCivil = extractStandaloneMetric(collapsed, "Pending Civil Cases");
+  const displayedCriminal = extractStandaloneMetric(collapsed, "Pending Criminal Cases");
+  const displayedTotal = extractStandaloneMetric(collapsed, "Total Pending Cases");
   let scrutinyCivil = 0;
   let scrutinyCriminal = 0;
   if (listedUnregistered.length) {
@@ -106,20 +107,18 @@ export function extractSupremeCourtCaptureBundle(bundle: SupremeCourtCaptureBund
     pendingRegisteredCases: registeredValues[2] ?? registeredValues[0]! + registeredValues[1]!,
     pendingUnregisteredCases: (unregisteredValues[2] ?? unregisteredValues[0]! + unregisteredValues[1]!) + scrutinyCivil + scrutinyCriminal,
     pendingTotalCases: displayedTotal + scrutinyCivil + scrutinyCriminal,
-    institutedLastMonth: extractPeriodMetric(html, "Instituted in last month"),
-    disposedLastMonth: extractPeriodMetric(html, "Disposal in last month"),
-    institutedCurrentYear: extractPeriodMetric(html, "Instituted in current year"),
-    disposedCurrentYear: extractPeriodMetric(html, "Disposal in current year"),
+    institutedLastMonth: extractPeriodMetric(collapsed, "Instituted in last month"),
+    disposedLastMonth: extractPeriodMetric(collapsed, "Disposal in last month"),
+    institutedCurrentYear: extractPeriodMetric(collapsed, "Instituted in current year"),
+    disposedCurrentYear: extractPeriodMetric(collapsed, "Disposal in current year"),
   };
 }
 
-function extractStandaloneMetric(html: string, label: string) {
-  const collapsed = collapseWhitespace(stripTags(html));
+function extractStandaloneMetric(collapsed: string, label: string) {
   return parseIndianNumber(captureRaw(collapsed, new RegExp(`${escapeLabelForRegex(label)}\\s*([\\d,]+)`, "i"), label));
 }
 
-function extractPeriodMetric(html: string, label: string): SupremeCourtMetricBreakdown {
-  const collapsed = collapseWhitespace(stripTags(html));
+function extractPeriodMetric(collapsed: string, label: string): SupremeCourtMetricBreakdown {
   const match = new RegExp(
     `${escapeLabelForRegex(label)} civil cases\\s*([\\d,]+)[\\s\\S]*?${escapeLabelForRegex(label)} criminal cases\\s*([\\d,]+)[\\s\\S]*?${escapeLabelForRegex(label)} total cases\\s*([\\d,]+)`,
     "i",
@@ -146,23 +145,10 @@ function captureRaw(html: string, pattern: RegExp, label: string): string {
   return value;
 }
 
-function parseIndianNumber(value: string): number {
-  const digits = value.match(/[\d,]+/)?.[0];
-  if (!digits) {
-    throw new Error(`Could not parse numeric value from "${value}".`);
-  }
-
-  return Number(digits.replaceAll(",", ""));
-}
-
 function stripTags(value: string): string {
   return value.replace(/<[^>]+>/g, " ");
 }
 
 function collapseWhitespace(value: string): string {
   return value.replace(/\s+/g, " ").trim();
-}
-
-function escapeLabelForRegex(value: string) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
