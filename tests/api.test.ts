@@ -23,6 +23,20 @@ describe("HTTP routes", () => {
     }
   });
 
+  it.each([
+    [Object.assign(new Error("invalid internal state"), { status: 422 }), 422, "Request rejected"],
+    [new Error("private storage failure"), 500, "Unexpected error"],
+    [undefined, 500, "Unexpected error"],
+  ] as const)("routes an async rejection (%s) through the HTTP error handler", async (reason, status, message) => {
+    const context = await createTestContext();
+    pools.push(context.pool);
+    vi.spyOn(context.service, "getStats").mockRejectedValueOnce(reason);
+
+    await request(createTestApp(context.config, context.service))
+      .get("/v1/stats/himachal")
+      .expect(status, { error: message });
+  });
+
   it("serves the public API and HTML from the latest published snapshot", async () => {
     const context = await createTestContext();
     pools.push(context.pool);

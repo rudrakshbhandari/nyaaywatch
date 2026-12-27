@@ -1,17 +1,14 @@
 import type { SupremeCourtPublishedSnapshot } from "../../domain/supreme-court-snapshot-schema.js";
-import { renderPageShell } from "../design/shell.js";
+import { renderPageShell, snapshotFooter } from "../design/shell.js";
 import { renderSectionHead, renderStatTile } from "../design/ui.js";
 import type { PublicSupremeCourtPageContext } from "../public-supreme-court.js";
-import { formatDate } from "../home/view-model.js";
+import { describeReferenceDate } from "../home/view-model.js";
 
 export function renderSupremeCourtDataPage(
   snapshot: SupremeCourtPublishedSnapshot,
   context: PublicSupremeCourtPageContext,
 ): string {
-  const referenceLabel =
-    snapshot.snapshot.referenceDateKind === "captured_at"
-      ? `Captured ${formatDate(snapshot.snapshot.referenceDateAt)}`
-      : `Source snapshot ${formatDate(snapshot.snapshot.referenceDateAt)}`;
+  const referenceLabel = describeReferenceDate(snapshot.snapshot);
 
   const body = `
     ${renderSectionHead({
@@ -94,12 +91,7 @@ export function renderSupremeCourtDataPage(
     navLinks: context.navLinks,
     ticker: `SUPREME COURT · ${referenceLabel.toUpperCase()} · ${snapshot.snapshot.methodologyVersion}`,
     pageCss: SUPREME_COURT_DATA_CSS,
-    footer: {
-      publishedAt: snapshot.snapshot.publishedAt,
-      sourceDateLabel: referenceLabel,
-      methodologyVersion: snapshot.snapshot.methodologyVersion,
-      sourceAttribution: snapshot.snapshot.sourceAttribution,
-    },
+    footer: snapshotFooter(snapshot.snapshot, referenceLabel),
   });
 }
 

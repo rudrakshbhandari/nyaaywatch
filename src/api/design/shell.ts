@@ -1,3 +1,4 @@
+import type { PublishedSnapshot } from "../../domain/snapshot-schema.js";
 import { escapeHtml } from "../../lib/html.js";
 import { renderCfAnalyticsSnippet } from "./cf-analytics.js";
 import { BASE_CSS, FONTS_LINK } from "./styles.js";
@@ -45,6 +46,18 @@ export interface FooterMeta {
   sourceDateLabel: string | null;
   methodologyVersion: string | null;
   sourceAttribution: string | null;
+}
+
+export function snapshotFooter(
+  snapshot: Pick<PublishedSnapshot["snapshot"], "publishedAt" | "methodologyVersion" | "sourceAttribution"> | null,
+  sourceDateLabel: string | null,
+): FooterMeta {
+  return {
+    publishedAt: snapshot?.publishedAt,
+    sourceDateLabel,
+    methodologyVersion: snapshot?.methodologyVersion ?? null,
+    sourceAttribution: snapshot?.sourceAttribution ?? null,
+  };
 }
 
 /**
