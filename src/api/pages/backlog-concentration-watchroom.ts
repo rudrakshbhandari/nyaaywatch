@@ -3,12 +3,11 @@ import type { NjdgStateProfile } from "../../geographies.js";
 import { escapeHtml } from "../../lib/html.js";
 import { renderPageShell } from "../design/shell.js";
 import { renderStatTile } from "../design/ui.js";
-import { formatDate } from "../home/view-model.js";
 import { buildPublicStateRoutes } from "../public-state.js";
 import { SITE_ORIGIN } from "../share/site-origin.js";
 import { EVIDENCE_ENTRY_POINTS_CSS, EVIDENCE_ENTRY_POINTS_SCRIPT, renderEvidenceEntryPoints } from "./evidence-entry-points.js";
 import { INVESTIGATION_WORKFLOW_CSS, renderInvestigationWorkflow } from "./investigation-workflow.js";
-import { renderWatchroomSiblingNav, WATCHROOM_PAGE_CSS } from "./watchroom-shared.js";
+import { watchroomShell, WATCHROOM_PAGE_CSS, renderWatchroomSiblingNav, renderWatchroomTable, formatPercent } from "./watchroom-shared.js";
 
 export interface BacklogConcentrationWatchroomEntry {
   profile: NjdgStateProfile;
@@ -70,11 +69,6 @@ export function renderBacklogConcentrationWatchroomPage(entries: BacklogConcentr
   const topDistrict = comparableDistricts[0] ?? null;
   const topGeographyRoutes = topGeography ? buildPublicStateRoutes(topGeography.entry.profile) : null;
   const topDistrictRoutes = topDistrict ? buildPublicStateRoutes(topDistrict.entry.profile) : null;
-  const latestReferenceDate = entries
-    .map((entry) => entry.snapshot.snapshot.referenceDateAt)
-    .sort()
-    .at(-1);
-  const sourceDateLabel = latestReferenceDate ? formatDate(latestReferenceDate) : null;
   const citation = `NyaayWatch. "Backlog Concentration Watchroom." Lower-court public data currently on NyaayWatch. ${SITE_ORIGIN}/watch/backlog-concentration`;
 
   const body = `
@@ -96,12 +90,12 @@ export function renderBacklogConcentrationWatchroomPage(entries: BacklogConcentr
       })}
       ${renderStatTile({
         label: "Highest comparable top-5 share (%)",
-        value: topGeography ? formatShare(topGeography.concentration.topFiveDistrictsShare) : "N/A",
+        value: topGeography ? formatPercent(topGeography.concentration.topFiveDistrictsShare) : "N/A",
         note: topGeography ? topGeography.entry.profile.stateName : "Needs more than five district rows",
       })}
       ${renderStatTile({
         label: "Largest comparable district share (%)",
-        value: topDistrict ? formatShare(topDistrict.districtShare) : "N/A",
+        value: topDistrict ? formatPercent(topDistrict.districtShare) : "N/A",
         note: topDistrict ? `${topDistrict.district.districtName}, ${topDistrict.entry.profile.stateName}` : "Needs more than one district row",
       })}
     </section>
@@ -224,21 +218,8 @@ export function renderBacklogConcentrationWatchroomPage(entries: BacklogConcentr
   return renderPageShell({
     title: "Backlog Concentration Watchroom — NyaayWatch",
     body,
-    activeNav: "watch",
-    navLinks: [
-      { id: "districts", href: "/districts", label: "Districts" },
-      { id: "watch", href: "/watch", label: "Watch" },
-      { id: "data", href: "/data", label: "Data" },
-      { id: "methodology", href: "/methodology", label: "Method" },
-      { id: "api", href: "/api", label: "API" },
-      { id: "learn", href: "/learn", label: "Learn" },
-    ],
+    ...watchroomShell(entries),
     ticker: `BACKLOG CONCENTRATION · LOWER COURTS · ${rankedGeographies.length.toLocaleString("en-IN")} GEOGRAPHIES WITH SIGNALS`,
-    footer: {
-      sourceDateLabel,
-      methodologyVersion: entries[0]?.snapshot.snapshot.methodologyVersion ?? null,
-      sourceAttribution: "National Judicial Data Grid public district dashboards",
-    },
     pageCss: WATCHROOM_PAGE_CSS + INVESTIGATION_WORKFLOW_CSS + EVIDENCE_ENTRY_POINTS_CSS,
     og: {
       title: "Backlog Concentration Watchroom — NyaayWatch",
@@ -259,32 +240,18 @@ function renderGeographyTable(entries: RankedGeographyEntry[]): string {
     return `<tr>
       <td><a href="${routes.home}">${escapeHtml(entry.profile.stateName)}</a></td>
       <td class="num">${entry.snapshot.stats.pendingCases.toLocaleString("en-IN")}</td>
-      <td class="num">${formatShare(concentration.topFiveDistrictsShare)}</td>
-      <td class="num">${formatShare(concentration.topTenDistrictsShare)}</td>
+      <td class="num">${formatPercent(concentration.topFiveDistrictsShare)}</td>
+      <td class="num">${formatPercent(concentration.topTenDistrictsShare)}</td>
       <td>${topDistrict ? `<a href="${routes.district(topDistrict.districtId)}">${escapeHtml(topDistrict.districtName)}</a>` : "N/A"}</td>
-      <td class="num">${topDistrict ? formatShare(districtShare(topDistrict, entry.snapshot.stats.pendingCases)) : "N/A"}</td>
+      <td class="num">${topDistrict ? formatPercent(districtShare(topDistrict, entry.snapshot.stats.pendingCases)) : "N/A"}</td>
       <td><a href="${routes.stateEvidencePack}">Evidence JSON</a></td>
     </tr>`;
   }).join("");
 
-  return `
-    <div class="watchroom-table-wrap">
-      <table class="data-table watchroom-table">
-        <thead>
-          <tr>
-            <th>Geography</th>
-            <th>Cases waiting</th>
-            <th>Top-5 share (%)</th>
-            <th>Top-10 share (%)</th>
-            <th>Largest district</th>
-            <th>District share (%)</th>
-            <th>Use</th>
-          </tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>
-    </div>
-  `;
+  return renderWatchroomTable(
+    ["Geography", "Cases waiting", "Top-5 share (%)", "Top-10 share (%)", "Largest district", "District share (%)", "Use"],
+    rows,
+  );
 }
 
 function renderDistrictTable(entries: RankedDistrictEntry[]): string {
@@ -297,30 +264,17 @@ function renderDistrictTable(entries: RankedDistrictEntry[]): string {
     return `<tr>
       <td><a href="${routes.district(district.districtId)}">${escapeHtml(district.districtName)}</a></td>
       <td><a href="${routes.home}">${escapeHtml(entry.profile.stateName)}</a></td>
-      <td class="num">${formatShare(districtShare)}</td>
+      <td class="num">${formatPercent(districtShare)}</td>
       <td class="num">${district.backlogCases.toLocaleString("en-IN")}</td>
       <td class="num">#${district.rank}</td>
       <td><a href="${routes.districtEvidencePack(district.districtId)}">Evidence JSON</a></td>
     </tr>`;
   }).join("");
 
-  return `
-    <div class="watchroom-table-wrap">
-      <table class="data-table watchroom-table">
-        <thead>
-          <tr>
-            <th>District</th>
-            <th>Geography</th>
-            <th>Geography share (%)</th>
-            <th>Cases waiting</th>
-            <th>Rank</th>
-            <th>Use</th>
-          </tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>
-    </div>
-  `;
+  return renderWatchroomTable(
+    ["District", "Geography", "Geography share (%)", "Cases waiting", "Rank", "Use"],
+    rows,
+  );
 }
 
 function renderMissingList(entries: BacklogConcentrationWatchroomEntry[]): string {
@@ -347,8 +301,4 @@ export function hasComparableTopFive(snapshot: PublishedSnapshot): boolean {
 
 function hasComparableLargestDistrict(snapshot: PublishedSnapshot): boolean {
   return snapshot.districts.length > 1;
-}
-
-function formatShare(value: number): string {
-  return `${(Math.round(value * 10) / 10).toLocaleString("en-IN", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 }

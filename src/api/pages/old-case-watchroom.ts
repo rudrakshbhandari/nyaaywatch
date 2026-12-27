@@ -8,7 +8,7 @@ import { SITE_ORIGIN } from "../share/site-origin.js";
 import { formatDate } from "../home/view-model.js";
 import { EVIDENCE_ENTRY_POINTS_CSS, EVIDENCE_ENTRY_POINTS_SCRIPT, renderEvidenceEntryPoints } from "./evidence-entry-points.js";
 import { INVESTIGATION_WORKFLOW_CSS, renderInvestigationWorkflow } from "./investigation-workflow.js";
-import { renderWatchroomSiblingNav, WATCHROOM_PAGE_CSS } from "./watchroom-shared.js";
+import { watchroomShell, WATCHROOM_PAGE_CSS, renderWatchroomSiblingNav, renderWatchroomTable, formatPercent } from "./watchroom-shared.js";
 
 export interface OldCaseWatchroomEntry {
   profile: NjdgStateProfile;
@@ -51,11 +51,6 @@ export function renderOldCaseWatchroomPage(entries: OldCaseWatchroomEntry[]): st
   const missingEntries = entries.filter((entry) => entry.snapshot.stats.oldCaseBurden.state === "missing");
   const topState = rankedStates[0] ?? null;
   const topDistrict = rankedDistricts[0] ?? null;
-  const latestReferenceDate = entries
-    .map((entry) => entry.snapshot.snapshot.referenceDateAt)
-    .sort()
-    .at(-1);
-  const sourceDateLabel = latestReferenceDate ? formatDate(latestReferenceDate) : null;
   const topStateRoutes = topState ? buildPublicStateRoutes(topState.entry.profile) : null;
   const topDistrictRoutes = topDistrict ? buildPublicStateRoutes(topDistrict.entry.profile) : null;
   const citation = `NyaayWatch. "Old-Case Burden Watchroom." Lower-court public data currently on NyaayWatch. ${SITE_ORIGIN}/watch/old-case-burden`;
@@ -200,21 +195,8 @@ export function renderOldCaseWatchroomPage(entries: OldCaseWatchroomEntry[]): st
   return renderPageShell({
     title: "Old-Case Burden Watchroom — NyaayWatch",
     body,
-    activeNav: "watch",
-    navLinks: [
-      { id: "districts", href: "/districts", label: "Districts" },
-      { id: "watch", href: "/watch/old-case-burden", label: "Watch" },
-      { id: "data", href: "/data", label: "Data" },
-      { id: "methodology", href: "/methodology", label: "Method" },
-      { id: "api", href: "/api", label: "API" },
-      { id: "learn", href: "/learn", label: "Learn" },
-    ],
+    ...watchroomShell(entries, "/watch/old-case-burden"),
     ticker: `OLD-CASE BURDEN · LOWER COURTS · ${rankedStates.length}/${entries.length} GEOGRAPHIES WITH AGE BUCKETS`,
-    footer: {
-      sourceDateLabel,
-      methodologyVersion: entries[0]?.snapshot.snapshot.methodologyVersion ?? null,
-      sourceAttribution: "National Judicial Data Grid public district dashboards",
-    },
     pageCss: WATCHROOM_PAGE_CSS + INVESTIGATION_WORKFLOW_CSS + EVIDENCE_ENTRY_POINTS_CSS,
     og: {
       title: "Old-Case Burden Watchroom — NyaayWatch",
@@ -245,25 +227,10 @@ function renderStateTable(entries: RankedStateEntry[]): string {
     })
     .join("");
 
-  return `
-    <div class="watchroom-table-wrap">
-      <table class="data-table watchroom-table">
-        <thead>
-          <tr>
-            <th>Geography</th>
-            <th>Cases waiting</th>
-            <th>3+ year cases</th>
-            <th>3+ year share (%)</th>
-            <th>5+ year share (%)</th>
-            <th>10+ year share (%)</th>
-            <th>Data date</th>
-            <th>Use</th>
-          </tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>
-    </div>
-  `;
+  return renderWatchroomTable(
+    ["Geography", "Cases waiting", "3+ year cases", "3+ year share (%)", "5+ year share (%)", "10+ year share (%)", "Data date", "Use"],
+    rows,
+  );
 }
 
 function renderDistrictTable(entries: RankedDistrictEntry[]): string {
@@ -287,25 +254,10 @@ function renderDistrictTable(entries: RankedDistrictEntry[]): string {
     })
     .join("");
 
-  return `
-    <div class="watchroom-table-wrap">
-      <table class="data-table watchroom-table">
-        <thead>
-          <tr>
-            <th>District</th>
-            <th>Geography</th>
-            <th>Cases waiting</th>
-            <th>3+ year cases</th>
-            <th>3+ year share (%)</th>
-            <th>5+ year share (%)</th>
-            <th>10+ year share (%)</th>
-            <th>Use</th>
-          </tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>
-    </div>
-  `;
+  return renderWatchroomTable(
+    ["District", "Geography", "Cases waiting", "3+ year cases", "3+ year share (%)", "5+ year share (%)", "10+ year share (%)", "Use"],
+    rows,
+  );
 }
 
 function renderMissingList(entries: OldCaseWatchroomEntry[]): string {
@@ -320,12 +272,4 @@ function renderMissingList(entries: OldCaseWatchroomEntry[]): string {
       <p>${escapeHtml(names.join(", "))}${entries.length > names.length ? ", and others" : ""} stay out of the ranking until the source publishes usable age buckets.</p>
     </div>
   `;
-}
-
-function formatPercent(value: number): string {
-  return `${roundTo1(value).toLocaleString("en-IN", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
-}
-
-function roundTo1(value: number): number {
-  return Math.round(value * 10) / 10;
 }

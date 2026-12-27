@@ -4,11 +4,10 @@ import { escapeHtml } from "../../lib/html.js";
 import { renderPageShell } from "../design/shell.js";
 import { renderStatTile } from "../design/ui.js";
 import { SITE_ORIGIN } from "../share/site-origin.js";
-import { formatDate } from "../home/view-model.js";
 import { rankOldCaseGeographies } from "./old-case-watchroom.js";
 import { rankRepeatDistricts } from "./persistent-pressure-watchroom.js";
 import { hasComparableTopFive, rankConcentrationGeographies } from "./backlog-concentration-watchroom.js";
-import { WATCHROOM_PAGE_CSS } from "./watchroom-shared.js";
+import { watchroomShell, WATCHROOM_PAGE_CSS, formatPercent } from "./watchroom-shared.js";
 
 export interface WatchIndexEntry {
   profile: NjdgStateProfile;
@@ -23,11 +22,6 @@ export function renderWatchIndexPage(entries: WatchIndexEntry[]): string {
   const topPersistentSignal = persistentDistricts[0] ?? null;
   const topConcentrationSignal = concentrationSignals.find(({ entry }) => hasComparableTopFive(entry.snapshot)) ?? null;
   const geographiesWithPersistentSignals = new Set(persistentDistricts.map(({ entry }) => entry.profile.stateCode)).size;
-  const latestReferenceDate = entries
-    .map((entry) => entry.snapshot.snapshot.referenceDateAt)
-    .sort()
-    .at(-1);
-  const sourceDateLabel = latestReferenceDate ? formatDate(latestReferenceDate) : null;
 
   const body = `
     <section class="watchroom-hero">
@@ -150,21 +144,8 @@ export function renderWatchIndexPage(entries: WatchIndexEntry[]): string {
   return renderPageShell({
     title: "Watchrooms — NyaayWatch",
     body,
-    activeNav: "watch",
-    navLinks: [
-      { id: "districts", href: "/districts", label: "Districts" },
-      { id: "watch", href: "/watch", label: "Watch" },
-      { id: "data", href: "/data", label: "Data" },
-      { id: "methodology", href: "/methodology", label: "Method" },
-      { id: "api", href: "/api", label: "API" },
-      { id: "learn", href: "/learn", label: "Learn" },
-    ],
+    ...watchroomShell(entries),
     ticker: `WATCHROOMS · LOWER COURTS · ${entries.length.toLocaleString("en-IN")} GEOGRAPHIES CHECKED`,
-    footer: {
-      sourceDateLabel,
-      methodologyVersion: entries[0]?.snapshot.snapshot.methodologyVersion ?? null,
-      sourceAttribution: "National Judicial Data Grid public district dashboards",
-    },
     pageCss: WATCHROOM_PAGE_CSS,
     og: {
       title: "Watchrooms — NyaayWatch",
@@ -194,8 +175,4 @@ function describeConcentrationSignal(signal: ReturnType<typeof rankConcentration
     return "No comparable concentration signal is available right now.";
   }
   return `${signal.entry.profile.stateName}: top 5 districts hold ${formatPercent(signal.concentration.topFiveDistrictsShare)} of pending cases.`;
-}
-
-function formatPercent(value: number): string {
-  return `${(Math.round(value * 10) / 10).toLocaleString("en-IN", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 }
