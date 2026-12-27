@@ -3,17 +3,14 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("../src/high-courts.js", () => ({
   listHighCourtProfiles: vi.fn(() => [
     {
-      courtCode: "HPHC",
       courtSlug: "himachal",
       sourceReviewStatus: "reviewed",
     },
     {
-      courtCode: "UPHC",
       courtSlug: "uttar-pradesh",
       sourceReviewStatus: "queued",
     },
     {
-      courtCode: "RJHC",
       courtSlug: "rajasthan",
       sourceReviewStatus: "queued",
     },
@@ -21,42 +18,13 @@ vi.mock("../src/high-courts.js", () => ({
 }));
 
 vi.mock("../src/dev/high-court-readiness-verification.js", () => ({
-  verifyHighCourtInternalReadiness: vi.fn(async (_baseUrl: string, _operatorToken: string, options: { courtSlug: string; now?: Date }) => ({
-    baseUrl: "https://nyaaywatch.in",
-    checkedAt: options.now?.toISOString() ?? "2026-04-19T00:00:00.000Z",
-    target: {
-      courtCode: options.courtSlug.toUpperCase(),
-      courtSlug: options.courtSlug,
-      courtName: options.courtSlug,
-      coveredGeographies: [{ geographyCode: "XX", geographyName: "Example", geographyType: "state", lowerCourtStateCode: "XX" }],
-      detailPath: `/operator/high-courts/${options.courtSlug}`,
-      runsPath: `/operator/high-courts/${options.courtSlug}/runs`,
-      publicationsPath: `/operator/high-courts/${options.courtSlug}/publications`,
-    },
-    operatorAuthProtected: true as const,
-    snapshot: options.courtSlug === "rajasthan" ? null : ({} as never),
-    internalEvidence: {
-      runCount: options.courtSlug === "rajasthan" ? 0 : 3,
-      publicationCount: options.courtSlug === "rajasthan" ? 0 : 3,
-      publishCount: options.courtSlug === "rajasthan" ? 0 : 2,
-      rollbackCount: options.courtSlug === "himachal" ? 1 : 0,
-      replayedRunCount: options.courtSlug === "himachal" ? 1 : 0,
-      latestRunId: null,
-      latestRunStatus: null,
-      latestRunScopeType: options.courtSlug === "rajasthan" ? null : "high_court",
-      latestRunScopeCode: options.courtSlug === "rajasthan" ? null : options.courtSlug.toUpperCase(),
-      latestPublicationId: null,
-      latestPublicationScopeType: options.courtSlug === "rajasthan" ? null : "high_court",
-      latestPublicationScopeCode: options.courtSlug === "rajasthan" ? null : options.courtSlug.toUpperCase(),
-      rollbackTargetPublicationId: null,
-    },
+  verifyHighCourtInternalReadiness: vi.fn(async (_baseUrl: string, _operatorToken: string, { courtSlug }: { courtSlug: string }) => ({
+    target: { courtSlug },
     gates: {
-      hasPublishedSnapshot: options.courtSlug !== "rajasthan",
-      hasReplayEvidence: options.courtSlug === "himachal",
-      hasRollbackEvidence: options.courtSlug === "himachal",
-      referenceDateContractDefensible: options.courtSlug !== "rajasthan",
-      canonicalScopeAligned: options.courtSlug !== "rajasthan",
-      internalProofBarSatisfied: options.courtSlug === "himachal",
+      hasPublishedSnapshot: courtSlug !== "rajasthan",
+      hasReplayEvidence: courtSlug === "himachal",
+      hasRollbackEvidence: courtSlug === "himachal",
+      internalProofBarSatisfied: courtSlug === "himachal",
     },
   })),
 }));

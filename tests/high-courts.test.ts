@@ -17,6 +17,34 @@ import {
 } from "../src/high-courts.js";
 
 describe("high court profiles", () => {
+  it.each([
+    ["RJHC", "rajasthan", "High Court of Rajasthan", "https://hcraj.nic.in/"],
+    ["UPHC", "uttar-pradesh", "Allahabad High Court", "https://www.allahabadhighcourt.in/"],
+    ["GJHC", "gujarat", "High Court of Gujarat", "https://gujarathighcourt.nic.in/"],
+    ["MPHC", "madhya-pradesh", "High Court of Madhya Pradesh", "https://mphc.gov.in/"],
+    ["APHC", "andhra-pradesh", "High Court of Andhra Pradesh", "https://aphc.gov.in/"],
+    ["CGHC", "chhattisgarh", "High Court of Chhattisgarh", "https://www.highcourt.cg.gov.in/"],
+    ["TSHC", "telangana", "High Court for State of Telangana", "https://tshc.gov.in/"],
+    ["JHHC", "jharkhand", "High Court of Jharkhand", "https://jharkhandhighcourt.nic.in/"],
+    ["KAHC", "karnataka", "High Court of Karnataka", "https://judiciary.karnataka.gov.in/"],
+    ["MNHC", "manipur", "High Court of Manipur", "https://hcmimphal.nic.in/"],
+    ["MLHC", "meghalaya", "High Court of Meghalaya", "https://www.meghalayahighcourt.nic.in/"],
+    ["ODHC", "odisha", "High Court of Orissa", "https://www.orissahighcourt.nic.in/"],
+    ["SKHC", "sikkim", "High Court of Sikkim", "https://www.hcs.gov.in/hcs/"],
+    ["TRHC", "tripura", "High Court of Tripura", "https://www.thc.nic.in/"],
+    ["UKHC", "uttarakhand", "High Court of Uttarakhand", "https://highcourtofuttarakhand.gov.in/"],
+    ["BRHC", "bihar", "Patna High Court", "https://www.patnahighcourt.gov.in/"],
+  ] as const)("publishes reviewed metadata for %s", (courtCode, courtSlug, courtName, officialSite) => {
+    expect(getHighCourtProfile(courtCode)).toMatchObject({
+      courtCode,
+      courtSlug,
+      courtName,
+      publicBeta: true,
+      sourceReviewStatus: "reviewed",
+      sourceUrls: { officialSite },
+    });
+  });
+
   it("defines the currently public High Court beta profiles with reviewed source metadata", () => {
     expect(getHighCourtProfile("HPHC")).toEqual({
       courtCode: "HPHC",
@@ -39,72 +67,6 @@ describe("high court profiles", () => {
         officialSite: "https://hphighcourt.nic.in/",
         sitemap: "https://hphighcourt.nic.in/sitemap.html",
         annualReport2023_24: "https://hphighcourt.nic.in/pdf/AnnualReport23092024.pdf",
-      },
-    });
-
-    expect(getHighCourtProfile("RJHC")).toMatchObject({
-      courtCode: "RJHC",
-      courtSlug: "rajasthan",
-      courtName: "High Court of Rajasthan",
-      publicBeta: true,
-      sourceReviewStatus: "reviewed",
-      sourceUrls: {
-        officialSite: "https://hcraj.nic.in/",
-      },
-    });
-
-    expect(getHighCourtProfile("UPHC")).toMatchObject({
-      courtCode: "UPHC",
-      courtSlug: "uttar-pradesh",
-      courtName: "Allahabad High Court",
-      publicBeta: true,
-      sourceReviewStatus: "reviewed",
-      sourceUrls: {
-        officialSite: "https://www.allahabadhighcourt.in/",
-      },
-    });
-
-    expect(getHighCourtProfile("GJHC")).toMatchObject({
-      courtCode: "GJHC",
-      courtSlug: "gujarat",
-      courtName: "High Court of Gujarat",
-      publicBeta: true,
-      sourceReviewStatus: "reviewed",
-      sourceUrls: {
-        officialSite: "https://gujarathighcourt.nic.in/",
-      },
-    });
-
-    expect(getHighCourtProfile("MPHC")).toMatchObject({
-      courtCode: "MPHC",
-      courtSlug: "madhya-pradesh",
-      courtName: "High Court of Madhya Pradesh",
-      publicBeta: true,
-      sourceReviewStatus: "reviewed",
-      sourceUrls: {
-        officialSite: "https://mphc.gov.in/",
-      },
-    });
-
-    expect(getHighCourtProfile("APHC")).toMatchObject({
-      courtCode: "APHC",
-      courtSlug: "andhra-pradesh",
-      courtName: "High Court of Andhra Pradesh",
-      publicBeta: true,
-      sourceReviewStatus: "reviewed",
-      sourceUrls: {
-        officialSite: "https://aphc.gov.in/",
-      },
-    });
-
-    expect(getHighCourtProfile("CGHC")).toMatchObject({
-      courtCode: "CGHC",
-      courtSlug: "chhattisgarh",
-      courtName: "High Court of Chhattisgarh",
-      publicBeta: true,
-      sourceReviewStatus: "reviewed",
-      sourceUrls: {
-        officialSite: "https://www.highcourt.cg.gov.in/",
       },
     });
 
@@ -168,17 +130,6 @@ describe("high court profiles", () => {
       },
     });
 
-    expect(getHighCourtProfile("TSHC")).toMatchObject({
-      courtCode: "TSHC",
-      courtSlug: "telangana",
-      courtName: "High Court for State of Telangana",
-      publicBeta: true,
-      sourceReviewStatus: "reviewed",
-      sourceUrls: {
-        officialSite: "https://tshc.gov.in/",
-      },
-    });
-
     expect(getHighCourtProfile("GHHC")).toEqual({
       courtCode: "GHHC",
       courtSlug: "gauhati",
@@ -216,17 +167,6 @@ describe("high court profiles", () => {
         hcNjdg: "https://njdg.ecourts.gov.in/hcnjdg_v2/",
         hcServices: "https://hcservices.ecourts.gov.in/hcservices/main.php",
         officialSite: "https://ghconline.gov.in/",
-      },
-    });
-
-    expect(getHighCourtProfile("JHHC")).toMatchObject({
-      courtCode: "JHHC",
-      courtSlug: "jharkhand",
-      courtName: "High Court of Jharkhand",
-      publicBeta: true,
-      sourceReviewStatus: "reviewed",
-      sourceUrls: {
-        officialSite: "https://jharkhandhighcourt.nic.in/",
       },
     });
 
@@ -361,94 +301,6 @@ describe("high court profiles", () => {
         hcNjdg: "https://njdg.ecourts.gov.in/hcnjdg_v2/",
         hcServices: "https://hcservices.ecourts.gov.in/hcservices/main.php",
         officialSite: "https://hcmadras.tn.gov.in/",
-      },
-    });
-
-    expect(getHighCourtProfile("KAHC")).toMatchObject({
-      courtCode: "KAHC",
-      courtSlug: "karnataka",
-      courtName: "High Court of Karnataka",
-      publicBeta: true,
-      sourceReviewStatus: "reviewed",
-      sourceUrls: {
-        officialSite: "https://judiciary.karnataka.gov.in/",
-      },
-    });
-
-    expect(getHighCourtProfile("MNHC")).toMatchObject({
-      courtCode: "MNHC",
-      courtSlug: "manipur",
-      courtName: "High Court of Manipur",
-      publicBeta: true,
-      sourceReviewStatus: "reviewed",
-      sourceUrls: {
-        officialSite: "https://hcmimphal.nic.in/",
-      },
-    });
-
-    expect(getHighCourtProfile("MLHC")).toMatchObject({
-      courtCode: "MLHC",
-      courtSlug: "meghalaya",
-      courtName: "High Court of Meghalaya",
-      publicBeta: true,
-      sourceReviewStatus: "reviewed",
-      sourceUrls: {
-        officialSite: "https://www.meghalayahighcourt.nic.in/",
-      },
-    });
-
-    expect(getHighCourtProfile("ODHC")).toMatchObject({
-      courtCode: "ODHC",
-      courtSlug: "odisha",
-      courtName: "High Court of Orissa",
-      publicBeta: true,
-      sourceReviewStatus: "reviewed",
-      sourceUrls: {
-        officialSite: "https://www.orissahighcourt.nic.in/",
-      },
-    });
-
-    expect(getHighCourtProfile("SKHC")).toMatchObject({
-      courtCode: "SKHC",
-      courtSlug: "sikkim",
-      courtName: "High Court of Sikkim",
-      publicBeta: true,
-      sourceReviewStatus: "reviewed",
-      sourceUrls: {
-        officialSite: "https://www.hcs.gov.in/hcs/",
-      },
-    });
-
-    expect(getHighCourtProfile("TRHC")).toMatchObject({
-      courtCode: "TRHC",
-      courtSlug: "tripura",
-      courtName: "High Court of Tripura",
-      publicBeta: true,
-      sourceReviewStatus: "reviewed",
-      sourceUrls: {
-        officialSite: "https://www.thc.nic.in/",
-      },
-    });
-
-    expect(getHighCourtProfile("UKHC")).toMatchObject({
-      courtCode: "UKHC",
-      courtSlug: "uttarakhand",
-      courtName: "High Court of Uttarakhand",
-      publicBeta: true,
-      sourceReviewStatus: "reviewed",
-      sourceUrls: {
-        officialSite: "https://highcourtofuttarakhand.gov.in/",
-      },
-    });
-
-    expect(getHighCourtProfile("BRHC")).toMatchObject({
-      courtCode: "BRHC",
-      courtSlug: "bihar",
-      courtName: "Patna High Court",
-      publicBeta: true,
-      sourceReviewStatus: "reviewed",
-      sourceUrls: {
-        officialSite: "https://www.patnahighcourt.gov.in/",
       },
     });
   });

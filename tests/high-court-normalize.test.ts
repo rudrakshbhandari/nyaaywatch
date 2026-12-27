@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { HighCourtPublishedSnapshot } from "../src/domain/high-court-snapshot-schema.js";
+import type { ExtractedHighCourtSnapshot } from "../src/extract/high-court-njdg-html.js";
 import { buildHighCourtSnapshotCandidate, materializeHighCourtPublishedSnapshot } from "../src/normalize/high-court-snapshot-candidate.js";
 
 import { runAutoPublish } from "../src/ops/auto-publish-runner.js";
@@ -55,6 +56,50 @@ const PREVIOUS_HIGH_COURT_SNAPSHOT: HighCourtPublishedSnapshot = {
   ],
 };
 
+function buildHphcExtract(sourceSnapshotAt: string | null): ExtractedHighCourtSnapshot {
+  return {
+    capturedAt: "2026-04-18T12:30:00.000Z",
+    courtCode: "HPHC",
+    courtSlug: "himachal",
+    courtName: "High Court of Himachal Pradesh",
+    coveredGeographies: [
+      {
+        geographyCode: "HP",
+        geographyName: "Himachal Pradesh",
+        geographyType: "state",
+        lowerCourtStateCode: "HP",
+      },
+    ],
+    sourceName: "HC NJDG High Court of Himachal Pradesh dashboard",
+    sourceAttribution: "High Courts of India National Judicial Data Grid for High Court of Himachal Pradesh",
+    sourceSnapshotAt,
+    benchOptions: [{ benchCode: "1", benchName: "Principal Bench Himachal P" }],
+    pendingCases: {
+      civilCases: 91881,
+      criminalCases: 13718,
+      totalCases: 105599,
+    },
+    institutedLastMonth: {
+      civilCases: 6021,
+      criminalCases: 1025,
+      totalCases: 7046,
+    },
+    disposedLastMonth: {
+      civilCases: 5552,
+      criminalCases: 976,
+      totalCases: 6528,
+    },
+    ageBucketTotals: {
+      lessThanOneYear: 31279,
+      oneToThreeYears: 22071,
+      threeToFiveYears: 13093,
+      fiveToTenYears: 31406,
+      aboveTenYears: 7750,
+    },
+    caseTypes: ["Writ Petition", "Second Appeal"],
+  };
+}
+
 function buildRecomputingMphcExtract(sourceSnapshotAt = "2026-06-02T00:00:00.000Z") {
   return {
     capturedAt: sourceSnapshotAt,
@@ -84,50 +129,7 @@ function buildRecomputingMphcExtract(sourceSnapshotAt = "2026-06-02T00:00:00.000
 
 describe("buildHighCourtSnapshotCandidate", () => {
   it("falls back to captured_at when the official High Court source does not expose a source snapshot date", () => {
-    const candidate = buildHighCourtSnapshotCandidate(
-      {
-        capturedAt: "2026-04-18T12:30:00.000Z",
-        courtCode: "HPHC",
-        courtSlug: "himachal",
-        courtName: "High Court of Himachal Pradesh",
-        coveredGeographies: [
-          {
-            geographyCode: "HP",
-            geographyName: "Himachal Pradesh",
-            geographyType: "state",
-            lowerCourtStateCode: "HP",
-          },
-        ],
-        sourceName: "HC NJDG High Court of Himachal Pradesh dashboard",
-        sourceAttribution: "High Courts of India National Judicial Data Grid for High Court of Himachal Pradesh",
-        sourceSnapshotAt: null,
-        benchOptions: [{ benchCode: "1", benchName: "Principal Bench Himachal P" }],
-        pendingCases: {
-          civilCases: 91881,
-          criminalCases: 13718,
-          totalCases: 105599,
-        },
-        institutedLastMonth: {
-          civilCases: 6021,
-          criminalCases: 1025,
-          totalCases: 7046,
-        },
-        disposedLastMonth: {
-          civilCases: 5552,
-          criminalCases: 976,
-          totalCases: 6528,
-        },
-        ageBucketTotals: {
-          lessThanOneYear: 31279,
-          oneToThreeYears: 22071,
-          threeToFiveYears: 13093,
-          fiveToTenYears: 31406,
-          aboveTenYears: 7750,
-        },
-        caseTypes: ["Writ Petition", "Second Appeal"],
-      },
-      [],
-    );
+    const candidate = buildHighCourtSnapshotCandidate(buildHphcExtract(null), []);
 
     expect(candidate.snapshot.sourceSnapshotAt).toBeNull();
     expect(candidate.snapshot.referenceDateAt).toBe("2026-04-18T12:30:00.000Z");
@@ -146,50 +148,7 @@ describe("buildHighCourtSnapshotCandidate", () => {
   });
 
   it("preserves a real source snapshot date when the source exposes one", () => {
-    const candidate = buildHighCourtSnapshotCandidate(
-      {
-        capturedAt: "2026-04-18T12:30:00.000Z",
-        courtCode: "HPHC",
-        courtSlug: "himachal",
-        courtName: "High Court of Himachal Pradesh",
-        coveredGeographies: [
-          {
-            geographyCode: "HP",
-            geographyName: "Himachal Pradesh",
-            geographyType: "state",
-            lowerCourtStateCode: "HP",
-          },
-        ],
-        sourceName: "HC NJDG High Court of Himachal Pradesh dashboard",
-        sourceAttribution: "High Courts of India National Judicial Data Grid for High Court of Himachal Pradesh",
-        sourceSnapshotAt: "2026-04-17T00:00:00.000Z",
-        benchOptions: [{ benchCode: "1", benchName: "Principal Bench Himachal P" }],
-        pendingCases: {
-          civilCases: 91881,
-          criminalCases: 13718,
-          totalCases: 105599,
-        },
-        institutedLastMonth: {
-          civilCases: 6021,
-          criminalCases: 1025,
-          totalCases: 7046,
-        },
-        disposedLastMonth: {
-          civilCases: 5552,
-          criminalCases: 976,
-          totalCases: 6528,
-        },
-        ageBucketTotals: {
-          lessThanOneYear: 31279,
-          oneToThreeYears: 22071,
-          threeToFiveYears: 13093,
-          fiveToTenYears: 31406,
-          aboveTenYears: 7750,
-        },
-        caseTypes: ["Writ Petition", "Second Appeal"],
-      },
-      [],
-    );
+    const candidate = buildHighCourtSnapshotCandidate(buildHphcExtract("2026-04-17T00:00:00.000Z"), []);
 
     expect(candidate.snapshot.sourceSnapshotAt).toBe("2026-04-17T00:00:00.000Z");
     expect(candidate.snapshot.referenceDateAt).toBe("2026-04-17T00:00:00.000Z");
