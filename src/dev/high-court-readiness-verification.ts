@@ -1,3 +1,4 @@
+import { normalizeBaseUrl, readResponse } from "./operator-http.js";
 import { z } from "zod";
 
 import { HighCourtCoveredGeographySchema } from "../domain/high-court-capture-schema.js";
@@ -243,15 +244,6 @@ export async function verifyHighCourtInternalReadiness(
   };
 }
 
-function normalizeBaseUrl(baseUrl: string) {
-  const trimmed = baseUrl.trim();
-  if (trimmed.length === 0) {
-    throw new Error("A base URL is required.");
-  }
-
-  return trimmed.replace(/\/+$/, "");
-}
-
 function resolveHighCourtTarget(courtSlug: string) {
   const profile = getHighCourtProfileBySlug(courtSlug.trim());
   if (!profile) {
@@ -287,19 +279,6 @@ async function fetchJson<T extends z.ZodTypeAny>(
   const expectedStatus = options.expectedStatus ?? 200;
   const body = await readResponse(url, response, expectedStatus);
   return schema.parse(body);
-}
-
-async function readResponse(url: string, response: Response, expectedStatus: number): Promise<unknown> {
-  const contentType = response.headers.get("content-type") ?? "";
-  const body = contentType.includes("application/json") ? await response.json() : await response.text();
-
-  if (response.status !== expectedStatus) {
-    throw new Error(
-      `Expected ${url} to return ${expectedStatus}, received ${response.status}: ${typeof body === "string" ? body : JSON.stringify(body)}`,
-    );
-  }
-
-  return body;
 }
 
 function assertMatchingHighCourt(
