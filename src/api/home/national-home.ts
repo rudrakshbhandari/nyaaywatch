@@ -1,4 +1,3 @@
-import type { NjdgStateProfile } from "../../geographies.js";
 import { buildPublicHighCourtRoutes, formatHighCourtCoverageLabel } from "../public-high-court.js";
 import { buildPublicSupremeCourtRoutes } from "../public-supreme-court.js";
 import type { PublicPageContext } from "../public-state.js";
@@ -15,7 +14,6 @@ export function renderNationalHome(input: {
   highCourtEntries: NationalHighCourtEntry[];
   lowerCourtSnapshot: import("../../domain/snapshot-schema.js").PublishedSnapshot;
   lowerCourtContext: PublicPageContext;
-  availableStateProfiles: NjdgStateProfile[];
   stateMapEntries: IndiaMapStateEntry[];
 }): string {
   const model = buildNationalHomeViewModel({
@@ -24,7 +22,6 @@ export function renderNationalHome(input: {
     lowerCourtSnapshot: input.lowerCourtSnapshot,
     lowerCourtProfile: input.lowerCourtContext.profile,
     stateMapEntries: input.stateMapEntries,
-    publicStateCount: input.availableStateProfiles.length,
   });
   const supremeRoutes = buildPublicSupremeCourtRoutes();
   const lowerCourtSelectorHref = "#lower-court-pages";

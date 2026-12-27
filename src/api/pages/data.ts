@@ -1,6 +1,6 @@
 import type { PublishedSnapshot } from "../../domain/snapshot-schema.js";
 import { escapeHtml } from "../../lib/html.js";
-import { renderPageShell } from "../design/shell.js";
+import { renderPageShell, snapshotFooter } from "../design/shell.js";
 import type { PublicPageContext } from "../public-state.js";
 import { renderSectionHead, renderStatTile } from "../design/ui.js";
 import { formatDate } from "../home/view-model.js";
@@ -117,12 +117,7 @@ export function renderDataPage(snapshot: PublishedSnapshot, context: PublicPageC
     stateLinks: context.stateLinks,
     ticker: `${escapeHtml(snapshot.snapshot.stateName.toUpperCase())} · UPDATED ${escapeHtml(formatDate(snapshot.snapshot.referenceDateAt))}`,
     pageCss: DATA_PAGE_CSS,
-    footer: {
-      publishedAt: snapshot.snapshot.publishedAt,
-      sourceDateLabel: formatDate(snapshot.snapshot.referenceDateAt),
-      methodologyVersion: snapshot.snapshot.methodologyVersion,
-      sourceAttribution: snapshot.snapshot.sourceAttribution,
-    },
+    footer: snapshotFooter(snapshot.snapshot, formatDate(snapshot.snapshot.referenceDateAt)),
   });
 }
 

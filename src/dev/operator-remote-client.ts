@@ -1,9 +1,9 @@
-import { normalizeBaseUrl } from "./operator-http.js";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 
 import { getStateProfileByCodeOrSlug } from "../geographies.js";
 import { getHighCourtProfileBySlug } from "../high-courts.js";
+import { normalizeBaseUrl } from "./operator-http.js";
 
 type RemoteOperatorCommand =
   | { name: "fetch"; targetId?: undefined; note?: string; stateCode?: string }
@@ -43,15 +43,26 @@ export async function runRemoteOperatorCommand(
   command: RemoteOperatorCommand,
   options: RemoteOperatorRequestOptions,
 ): Promise<unknown> {
-  const target = buildOperatorRequestTarget(command, options.baseUrl);
-  return requestJson(target.url, {
-    operatorToken: options.operatorToken,
-    connectHost: options.connectHost,
-    connectPort: options.connectPort,
-    timeoutMs: options.timeoutMs,
-    method: target.method,
-    body: target.body,
-  });
+  const { url, method, body } = buildOperatorRequestTarget(command, options.baseUrl);
+  const request = {
+    method,
+    headers: {
+      accept: "application/json",
+      "content-type": "application/json",
+      "x-operator-token": options.operatorToken,
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  };
+  const timeoutMs = options.timeoutMs ?? 15 * 60 * 1000;
+  const response = options.connectHost
+    ? await requestWithOriginOverride(new URL(url), request, options.connectHost, options.connectPort, timeoutMs)
+    : await fetch(url, { ...request, signal: AbortSignal.timeout(timeoutMs) });
+  const text = await response.text();
+  if (response.status < 200 || response.status >= 300) {
+    throw new Error(`Operator request failed for ${url}: ${response.status} ${text}`);
+  }
+
+  return text.length === 0 ? null : JSON.parse(text);
 }
 
 export function resolveRemoteOperatorStateCode(selected?: string) {
@@ -152,92 +163,29 @@ function buildOperatorRequestTarget(command: RemoteOperatorCommand, baseUrl: str
   return { url: `${scope}/${resource}/${id}/${command.name}`, method: "POST", body: note };
 }
 
-async function requestJson(
-  url: string,
-  input: {
-    operatorToken: string;
-    connectHost?: string;
-    connectPort?: number;
-    timeoutMs?: number;
-    method: "GET" | "POST";
-    body?: Record<string, unknown>;
-  },
+function requestWithOriginOverride(
+  url: URL,
+  input: { method: "GET" | "POST"; headers: Record<string, string>; body?: string },
+  connectHost: string,
+  connectPort: number | undefined,
+  timeoutMs: number,
 ) {
-  const response = input.connectHost
-    ? await requestJsonWithOriginOverride(url, {
-        ...input,
-        connectHost: input.connectHost,
-      })
-    : await requestJsonWithFetch(url, input);
-
-  if (response.statusCode < 200 || response.statusCode >= 300) {
-    throw new Error(`Operator request failed for ${url}: ${response.statusCode} ${response.body}`);
-  }
-
-  if (response.body.length === 0) {
-    return null;
-  }
-
-  return JSON.parse(response.body) as unknown;
-}
-
-async function requestJsonWithFetch(
-  url: string,
-  input: {
-    operatorToken: string;
-    timeoutMs?: number;
-    method: "GET" | "POST";
-    body?: Record<string, unknown>;
-  },
-) {
-  const response = await fetch(url, {
-    method: input.method,
-    headers: {
-      accept: "application/json",
-      "content-type": "application/json",
-      "x-operator-token": input.operatorToken,
-    },
-    body: input.body ? JSON.stringify(input.body) : undefined,
-    signal: AbortSignal.timeout(input.timeoutMs ?? 15 * 60 * 1000),
-  });
-
-  return {
-    statusCode: response.status,
-    body: await response.text(),
-  };
-}
-
-async function requestJsonWithOriginOverride(
-  urlString: string,
-  input: {
-    operatorToken: string;
-    connectHost: string;
-    connectPort?: number;
-    timeoutMs?: number;
-    method: "GET" | "POST";
-    body?: Record<string, unknown>;
-  },
-) {
-  const url = new URL(urlString);
   const isHttps = url.protocol === "https:";
   const requestImpl = isHttps ? httpsRequest : httpRequest;
-  const requestBody = input.body ? JSON.stringify(input.body) : undefined;
-  const port = input.connectPort ?? Number(url.port || (isHttps ? "443" : "80"));
+  const port = connectPort ?? Number(url.port || (isHttps ? "443" : "80"));
 
-  return await new Promise<{ statusCode: number; body: string }>((resolve, reject) => {
+  return new Promise<{ status: number; text: () => string }>((resolve, reject) => {
     const request = requestImpl(
       {
-        hostname: input.connectHost,
+        hostname: connectHost,
         method: input.method,
         path: `${url.pathname}${url.search}`,
         port,
         servername: isHttps ? url.hostname : undefined,
         headers: {
-          accept: "application/json",
-          "content-type": "application/json",
-          "content-length": requestBody ? Buffer.byteLength(requestBody) : 0,
+          ...input.headers,
+          "content-length": input.body ? Buffer.byteLength(input.body) : 0,
           host: url.host,
-          "x-operator-token": input.operatorToken,
         },
       },
       (response) => {
@@ -247,21 +195,18 @@ async function requestJsonWithOriginOverride(
         });
         response.on("end", () => {
           resolve({
-            statusCode: response.statusCode ?? 500,
-            body: Buffer.concat(chunks).toString("utf8"),
+            status: response.statusCode ?? 500,
+            text: () => Buffer.concat(chunks).toString("utf8"),
           });
         });
       },
     );
 
     request.on("error", reject);
-    request.setTimeout(input.timeoutMs ?? 15 * 60 * 1000, () => {
-      request.destroy(new Error(`Operator request timed out after ${input.timeoutMs ?? 15 * 60 * 1000}ms.`));
+    request.setTimeout(timeoutMs, () => {
+      request.destroy(new Error(`Operator request timed out after ${timeoutMs}ms.`));
     });
 
-    if (requestBody) {
-      request.write(requestBody);
-    }
-    request.end();
+    request.end(input.body);
   });
 }

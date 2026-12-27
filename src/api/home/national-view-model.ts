@@ -6,7 +6,7 @@ import type { SupremeCourtPublishedSnapshot } from "../../domain/supreme-court-s
 import { buildPublicStateRoutes } from "../public-state.js";
 import { formatClearancePer100 } from "../pages/metric-insights.js";
 import { rankIndiaMapEntriesByPressure, type IndiaMapStateEntry } from "./india-map.js";
-import { formatDate, formatLakh } from "./view-model.js";
+import { describeReferenceDate, formatLakh } from "./view-model.js";
 
 export interface NationalHighCourtEntry {
   profile: HighCourtProfile;
@@ -82,7 +82,6 @@ export function buildNationalHomeViewModel(input: {
   lowerCourtSnapshot: PublishedSnapshot;
   lowerCourtProfile: NjdgStateProfile;
   stateMapEntries: IndiaMapStateEntry[];
-  publicStateCount: number;
 }): NationalHomeViewModel {
   const lowerCourtEntries =
     input.stateMapEntries.length > 0
@@ -157,7 +156,7 @@ export function buildNationalHomeViewModel(input: {
     lowerCourts: {
       pendingDisplay: formatLakh(aggregatedPendingCases),
       flaggedDistricts: aggregatedFlaggedDistricts,
-      publicStateCount: input.publicStateCount,
+      publicStateCount: lowerCourtEntries.length,
       topStateName: topState?.profile.stateName ?? "N/A",
       topStateHref: topState ? buildPublicStateRoutes(topState.profile).home : null,
       topStateSummary: topState
@@ -219,13 +218,7 @@ export function describePileTrend(institutedCases: number, disposedCases: number
   return { tone: "neutral", label: "Steady" };
 }
 
-export function describeReferenceDate(
-  snapshot: HighCourtPublishedSnapshot["snapshot"] | SupremeCourtPublishedSnapshot["snapshot"],
-) {
-  return snapshot.referenceDateKind === "captured_at"
-    ? `Captured ${formatDate(snapshot.referenceDateAt)}`
-    : `Source snapshot ${formatDate(snapshot.referenceDateAt)}`;
-}
+export { describeReferenceDate };
 
 function calculateMonthlyGap(institutedCases: number, disposedCases: number) {
   return institutedCases - disposedCases;

@@ -13,8 +13,6 @@ export interface HomeViewModel {
   allDistricts: DistrictSnapshot[];
   trendsOldestFirst: PublishedSnapshot["trends"];
   sourceDateLabel: string;
-  methodologyVersion: string;
-  sourceAttribution: string;
 }
 
 export function buildViewModel(snapshot: PublishedSnapshot): HomeViewModel {
@@ -35,8 +33,6 @@ export function buildViewModel(snapshot: PublishedSnapshot): HomeViewModel {
     allDistricts: districtsByRank,
     trendsOldestFirst: trends,
     sourceDateLabel: formatDate(snapshot.snapshot.referenceDateAt),
-    methodologyVersion: snapshot.snapshot.methodologyVersion,
-    sourceAttribution: snapshot.snapshot.sourceAttribution,
   };
 }
 
@@ -52,13 +48,15 @@ export function formatDate(iso: string): string {
   });
 }
 
-export function describeLowerCourtReferenceDate(
+export function describeReferenceDate(
   snapshot: Pick<PublishedSnapshot["snapshot"], "referenceDateAt" | "referenceDateKind">,
 ): string {
   return snapshot.referenceDateKind === "captured_at"
     ? `Captured ${formatDate(snapshot.referenceDateAt)}`
     : `Source snapshot ${formatDate(snapshot.referenceDateAt)}`;
 }
+
+export { describeReferenceDate as describeLowerCourtReferenceDate };
 
 export function formatMonth(iso: string): string {
   const parsed = new Date(iso);

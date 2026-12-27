@@ -1,12 +1,13 @@
-import { createServer, type Server } from "node:http";
+import { createServer } from "node:http";
 
 import request from "supertest";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
+import { createVerificationContext, listen } from "./fixtures/verification.js";
 import { PublishedSnapshotSchema, type PublishedSnapshot } from "../src/domain/snapshot-schema.js";
 import { verifyPublicRelease } from "../src/dev/release-verification.js";
 import type { SupportedStateCode } from "../src/geographies.js";
-import { createTestApp, createTestContext, insertPublishedSnapshot, seedTestSnapshot } from "./helpers.js";
+import { createTestApp, insertPublishedSnapshot, seedTestSnapshot } from "./helpers.js";
 import { SYNTHETIC_STATE_PRESSURE_STATS } from "./fixtures/state.js";
 
 interface PublicPrepCase {
@@ -110,25 +111,8 @@ function buildPublishedSnapshot(input: PublicPrepCase): PublishedSnapshot {
 }
 
 describe("supported state public route coverage", () => {
-  const pools: Array<{ end: () => Promise<void> }> = [];
-  const servers: Server[] = [];
-
-  afterEach(async () => {
-    while (servers.length > 0) {
-      await new Promise<void>((resolve, reject) => {
-        const server = servers.pop();
-        server?.close((error) => (error ? reject(error) : resolve()));
-      });
-    }
-
-    while (pools.length > 0) {
-      await pools.pop()?.end();
-    }
-  });
-
   async function createPublicApp(input: PublicPrepCase) {
-    const context = await createTestContext();
-    pools.push(context.pool);
+    const context = await createVerificationContext();
     await seedTestSnapshot(context.service);
     await insertPublishedSnapshot(context.pool, {
       runId: `run_${input.stateCode.toLowerCase()}_public`,
@@ -164,16 +148,9 @@ describe("supported state public route coverage", () => {
       expect(statsResponse.body.snapshot.stateName).toBe(rolloutCase.stateName);
       expect(statsResponse.body.stats.pendingCases).toBe(rolloutCase.pendingCases);
 
-      const server = createServer(app);
-      servers.push(server);
+      const baseUrl = await listen(createServer(app));
 
-      await new Promise<void>((resolve) => server.listen(0, resolve));
-      const address = server.address();
-      if (!address || typeof address === "string") {
-        throw new Error("Expected an ephemeral TCP port.");
-      }
-
-      const result = await verifyPublicRelease(`http://127.0.0.1:${address.port}`, { stateSlug: rolloutCase.stateSlug });
+      const result = await verifyPublicRelease(baseUrl, { stateSlug: rolloutCase.stateSlug });
 
       expect(result.target.stateCode).toBe(rolloutCase.stateCode);
       expect(result.target.stateSlug).toBe(rolloutCase.stateSlug);

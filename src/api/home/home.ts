@@ -1,5 +1,5 @@
 import type { PublishedSnapshot } from "../../domain/snapshot-schema.js";
-import { renderPageShell } from "../design/shell.js";
+import { renderPageShell, snapshotFooter } from "../design/shell.js";
 import type { PublicPageContext } from "../public-state.js";
 import { infoIcon, renderSectionHead, renderStatTile } from "../design/ui.js";
 import { buildCopy } from "./copy.js";
@@ -241,12 +241,7 @@ export function renderHome(snapshot: PublishedSnapshot, context: PublicPageConte
     stateLinks: context.stateLinks,
     ticker: copy.ticker,
     pageCss: HOME_PAGE_CSS + INVESTIGATION_WORKFLOW_CSS,
-    footer: {
-      publishedAt: snapshot.snapshot.publishedAt,
-      sourceDateLabel: model.sourceDateLabel,
-      methodologyVersion: model.methodologyVersion,
-      sourceAttribution: model.sourceAttribution,
-    },
+    footer: snapshotFooter(snapshot.snapshot, model.sourceDateLabel),
     og: {
       title: copy.headline,
       description: ogDescription,

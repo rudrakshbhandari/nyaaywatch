@@ -44,6 +44,7 @@ import { renderSupremeCourtMethodologyPage } from "./pages/supreme-court-methodo
 import { renderSupremeCourtOverviewPage } from "./pages/supreme-court-overview.js";
 import { PublishedHighCourtSnapshotService } from "../services/published-high-court-snapshot-service.js";
 import { PublishedSupremeCourtSnapshotService } from "../services/published-supreme-court-snapshot-service.js";
+import type { PublishedSnapshot } from "../domain/snapshot-schema.js";
 import { PublishedSnapshotService } from "../services/published-snapshot-service.js";
 import { NewsletterService } from "../services/newsletter-service.js";
 import { buildPublicHighCourtPageContext, buildPublicHighCourtRoutes } from "./public-high-court.js";
@@ -433,7 +434,7 @@ export function createApp(
         return;
       }
 
-      const stateMapEntries = await listAvailablePublicStateMapEntries(publicServices);
+      const stateMapEntries = await listAvailablePublicStateMapEntries(publicServices, snapshot.payload);
       const availableProfiles = stateMapEntries.map((entry) => entry.profile);
       const supremeCourtSnapshot = await supremeCourtService?.getPublishedSnapshot();
       const highCourtEntries = await listAvailablePublicHighCourtEntries(highCourtServices);
@@ -444,7 +445,6 @@ export function createApp(
           highCourtEntries,
           lowerCourtSnapshot: snapshot.payload,
           lowerCourtContext: buildPublicPageContext(currentProfile, availableProfiles, "national"),
-          availableStateProfiles: availableProfiles,
           stateMapEntries,
         }),
       );
@@ -1635,21 +1635,16 @@ function resolvePublicSupremeCourtRequest(service: SupremeCourtService) {
   return { profile, service };
 }
 
-async function listAvailablePublicStateMapEntries(publicServices: PublicServiceMap) {
+async function listAvailablePublicStateMapEntries(publicServices: PublicServiceMap, defaultSnapshot: PublishedSnapshot) {
   const entries = await Promise.all(
     listPublicStateProfiles().map(async (profile) => {
-      const service = publicServices[profile.stateCode];
-      if (!service) return null;
-      const snapshot = await service.getPublishedSnapshot();
-      if (!snapshot) return null;
-      return {
-        profile,
-        stats: snapshot.payload.stats,
-        districtCount: snapshot.payload.districts.length,
-      };
+      const snapshot = profile.stateCode === DEFAULT_PUBLIC_STATE_CODE
+        ? defaultSnapshot
+        : (await publicServices[profile.stateCode]?.getPublishedSnapshot())?.payload;
+      return snapshot ? { profile, stats: snapshot.stats, districtCount: snapshot.districts.length } : null;
     }),
   );
-  return entries.filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+  return entries.filter((entry) => entry !== null);
 }
 
 async function listAvailablePublicProfiles(publicServices: PublicServiceMap, currentProfile: NjdgStateProfile) {

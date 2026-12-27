@@ -20,7 +20,7 @@ it("keeps unranked states linked without treating missing filings as zero cleara
   expect(html).toContain('href="/states/punjab"');
   const model = buildNationalHomeViewModel({
     supremeCourtSnapshot: null, highCourtEntries: [], lowerCourtSnapshot: snapshot,
-    lowerCourtProfile: punjab.profile, stateMapEntries: [missing], publicStateCount: 1,
+    lowerCourtProfile: punjab.profile, stateMapEntries: [missing],
   });
   expect(model.lowerCourts.topStateHref).toBeNull();
   expect(model.lowerCourts.topStateName).toBe("N/A");

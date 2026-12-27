@@ -255,7 +255,7 @@ export class PgWarehouseStore {
     return mapArtifact(result.rows[0]);
   }
 
-  async insertPublishedSnapshot(input: SnapshotInsert<PublishedSnapshot>): Promise<PublishedSnapshotRecord> {
+  private async insertSnapshotRow(input: SnapshotInsert<unknown>): Promise<QueryResultRow> {
     const identity = resolveScopeIdentity(input.stateCode, input.scopeType, input.scopeCode);
     const result = await this.db.query(
       `INSERT INTO published_snapshots (
@@ -274,51 +274,19 @@ export class PgWarehouseStore {
       ],
     );
 
-    return mapPublishedSnapshot(result.rows[0]);
+    return result.rows[0];
+  }
+
+  async insertPublishedSnapshot(input: SnapshotInsert<PublishedSnapshot>): Promise<PublishedSnapshotRecord> {
+    return mapPublishedSnapshot(await this.insertSnapshotRow(input));
   }
 
   async insertHighCourtPublishedSnapshot(input: SnapshotInsert<HighCourtPublishedSnapshot>): Promise<HighCourtPublishedSnapshotRecord> {
-    const identity = resolveScopeIdentity(input.stateCode, input.scopeType, input.scopeCode);
-    const result = await this.db.query(
-      `INSERT INTO published_snapshots (
-        id, run_id, scope_type, scope_code, state_code, payload_version, payload, checksum_sha256
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)
-      RETURNING *`,
-      [
-        input.id,
-        input.runId,
-        identity.scopeType,
-        identity.scopeCode,
-        input.stateCode,
-        input.payloadVersion,
-        JSON.stringify(input.payload),
-        input.checksumSha256,
-      ],
-    );
-
-    return mapHighCourtPublishedSnapshot(result.rows[0]);
+    return mapHighCourtPublishedSnapshot(await this.insertSnapshotRow(input));
   }
 
   async insertSupremeCourtPublishedSnapshot(input: SnapshotInsert<SupremeCourtPublishedSnapshot>): Promise<SupremeCourtPublishedSnapshotRecord> {
-    const identity = resolveScopeIdentity(input.stateCode, input.scopeType, input.scopeCode);
-    const result = await this.db.query(
-      `INSERT INTO published_snapshots (
-        id, run_id, scope_type, scope_code, state_code, payload_version, payload, checksum_sha256
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)
-      RETURNING *`,
-      [
-        input.id,
-        input.runId,
-        identity.scopeType,
-        identity.scopeCode,
-        input.stateCode,
-        input.payloadVersion,
-        JSON.stringify(input.payload),
-        input.checksumSha256,
-      ],
-    );
-
-    return mapSupremeCourtPublishedSnapshot(result.rows[0]);
+    return mapSupremeCourtPublishedSnapshot(await this.insertSnapshotRow(input));
   }
 
   async insertPublication(input: PublicationInsert): Promise<PublicationRecord> {
@@ -398,7 +366,7 @@ export class PgWarehouseStore {
     return result.rows[0] ? mapHighCourtPublishedSnapshot(result.rows[0]) : null;
   }
 
-  async getLatestPublishedSnapshot(scopeCode: string, scopeType: ScopeType = inferScopeType(scopeCode)): Promise<PublishedSnapshotRecord | null> {
+  private async latestSnapshotRow(scopeCode: string, scopeType: ScopeType): Promise<QueryResultRow | undefined> {
     const result = await this.db.query(
       `SELECT ps.*
       FROM publication_history ph
@@ -409,35 +377,22 @@ export class PgWarehouseStore {
       [scopeType, scopeCode],
     );
 
-    return result.rows[0] ? mapPublishedSnapshot(result.rows[0]) : null;
+    return result.rows[0];
+  }
+
+  async getLatestPublishedSnapshot(scopeCode: string, scopeType: ScopeType = inferScopeType(scopeCode)): Promise<PublishedSnapshotRecord | null> {
+    const row = await this.latestSnapshotRow(scopeCode, scopeType);
+    return row ? mapPublishedSnapshot(row) : null;
   }
 
   async getLatestHighCourtPublishedSnapshot(scopeCode: string, scopeType: ScopeType = inferScopeType(scopeCode)): Promise<HighCourtPublishedSnapshotRecord | null> {
-    const result = await this.db.query(
-      `SELECT ps.*
-      FROM publication_history ph
-      JOIN published_snapshots ps ON ps.id = ph.published_snapshot_id
-      WHERE ph.scope_type = $1 AND ph.scope_code = $2
-      ORDER BY ph.created_at DESC
-      LIMIT 1`,
-      [scopeType, scopeCode],
-    );
-
-    return result.rows[0] ? mapHighCourtPublishedSnapshot(result.rows[0]) : null;
+    const row = await this.latestSnapshotRow(scopeCode, scopeType);
+    return row ? mapHighCourtPublishedSnapshot(row) : null;
   }
 
   async getLatestSupremeCourtPublishedSnapshot(scopeCode: string, scopeType: ScopeType = inferScopeType(scopeCode)): Promise<SupremeCourtPublishedSnapshotRecord | null> {
-    const result = await this.db.query(
-      `SELECT ps.*
-      FROM publication_history ph
-      JOIN published_snapshots ps ON ps.id = ph.published_snapshot_id
-      WHERE ph.scope_type = $1 AND ph.scope_code = $2
-      ORDER BY ph.created_at DESC
-      LIMIT 1`,
-      [scopeType, scopeCode],
-    );
-
-    return result.rows[0] ? mapSupremeCourtPublishedSnapshot(result.rows[0]) : null;
+    const row = await this.latestSnapshotRow(scopeCode, scopeType);
+    return row ? mapSupremeCourtPublishedSnapshot(row) : null;
   }
 
   async getLatestPublication(scopeCode: string, scopeType: ScopeType = inferScopeType(scopeCode)): Promise<PublicationRecord | null> {
@@ -626,7 +581,10 @@ function mapArtifact(row: QueryResultRow): ArtifactRecord {
 }
 
 function mapPublishedSnapshot(row: QueryResultRow): PublishedSnapshotRecord {
-  const payload = materializeLowerCourtPayload(row);
+  return snapshotRecord(row, materializeLowerCourtPayload(row));
+}
+
+function snapshotRecord<Payload>(row: QueryResultRow, payload: Payload): SnapshotRecord<Payload> {
   const scopeType = parseScopeType(row.scope_type, row.state_code);
   const scopeCode = row.scope_code ?? row.state_code;
   return {
@@ -669,36 +627,12 @@ function materializeLowerCourtPayload(row: QueryResultRow): PublishedSnapshot {
 
 function mapHighCourtPublishedSnapshot(row: QueryResultRow): HighCourtPublishedSnapshotRecord {
   const payload = typeof row.payload === "string" ? JSON.parse(row.payload) : row.payload;
-  const scopeType = parseScopeType(row.scope_type, row.state_code);
-  const scopeCode = row.scope_code ?? row.state_code;
-  return {
-    id: row.id,
-    runId: row.run_id,
-    scopeType,
-    scopeCode,
-    stateCode: row.state_code,
-    payloadVersion: Number(row.payload_version),
-    payload: HighCourtPublishedSnapshotSchema.parse(payload),
-    checksumSha256: row.checksum_sha256,
-    createdAt: toIsoString(row.created_at),
-  };
+  return snapshotRecord(row, HighCourtPublishedSnapshotSchema.parse(payload));
 }
 
 function mapSupremeCourtPublishedSnapshot(row: QueryResultRow): SupremeCourtPublishedSnapshotRecord {
   const payload = typeof row.payload === "string" ? JSON.parse(row.payload) : row.payload;
-  const scopeType = parseScopeType(row.scope_type, row.state_code);
-  const scopeCode = row.scope_code ?? row.state_code;
-  return {
-    id: row.id,
-    runId: row.run_id,
-    scopeType,
-    scopeCode,
-    stateCode: row.state_code,
-    payloadVersion: Number(row.payload_version),
-    payload: SupremeCourtPublishedSnapshotSchema.parse(payload),
-    checksumSha256: row.checksum_sha256,
-    createdAt: toIsoString(row.created_at),
-  };
+  return snapshotRecord(row, SupremeCourtPublishedSnapshotSchema.parse(payload));
 }
 
 function mapPublication(row: QueryResultRow): PublicationRecord {
