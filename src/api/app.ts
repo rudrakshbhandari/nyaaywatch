@@ -106,11 +106,7 @@ export function createApp(
     }
 
     const protocol = request.get("x-forwarded-proto") ?? request.protocol;
-    const queryIndex = request.originalUrl.indexOf("?");
-    const path = queryIndex >= 0 ? request.originalUrl.slice(0, queryIndex) : request.originalUrl;
-    const query = queryIndex >= 0 ? request.originalUrl.slice(queryIndex) : "";
-
-    response.redirect(301, `${protocol}://${config.CANONICAL_HOST}${path}${query}`);
+    response.redirect(301, `${protocol}://${config.CANONICAL_HOST}${request.originalUrl}`);
   });
 
   app.use((request, response, next) => {
@@ -228,41 +224,31 @@ export function createApp(
     }),
   );
 
-  app.get(
-    "/v1/stats/himachal",
-    asyncRoute(async (_request, response) => {
-      const payload = await getRequiredPublicService(DEFAULT_PUBLIC_STATE_CODE, publicServices).getStats();
-      if (!payload) {
-        response.status(404).json({ error: "No published snapshot available." });
-        return;
-      }
-      response.json(payload);
-    }),
-  );
+  const stateEndpoints = [
+    ["/v1/stats/himachal", "/v1/states/:stateSlug/stats", "getStats"],
+    ["/v1/districts", "/v1/states/:stateSlug/districts", "listDistricts"],
+    ["/v1/trends", "/v1/states/:stateSlug/trends", "getTrends"],
+  ] as const;
 
-  app.get(
-    "/v1/districts",
-    asyncRoute(async (_request, response) => {
-      const payload = await getRequiredPublicService(DEFAULT_PUBLIC_STATE_CODE, publicServices).listDistricts();
-      if (!payload) {
-        response.status(404).json({ error: "No published snapshot available." });
-        return;
-      }
-      response.json(payload);
-    }),
-  );
+  for (const [alias, path, method] of stateEndpoints) {
+    app.get(
+      [alias, path],
+      asyncRoute(async (request, response) => {
+        const resolved = resolvePublicStateRequest(request, publicServices);
+        if (!resolved) {
+          response.status(404).json({ error: LOWER_COURT_GEOGRAPHY_NOT_FOUND_JSON });
+          return;
+        }
 
-  app.get(
-    "/v1/trends",
-    asyncRoute(async (_request, response) => {
-      const payload = await getRequiredPublicService(DEFAULT_PUBLIC_STATE_CODE, publicServices).getTrends();
-      if (!payload) {
-        response.status(404).json({ error: "No published snapshot available." });
-        return;
-      }
-      response.json(payload);
-    }),
-  );
+        const payload = await resolved.service[method]();
+        if (!payload) {
+          response.status(404).json({ error: "No published snapshot available." });
+          return;
+        }
+        response.json(payload);
+      }),
+    );
+  }
 
   app.get(
     "/v1/archive",
@@ -280,60 +266,6 @@ export function createApp(
       }
       applyPublishedDataCacheHeaders(response);
       response.json(buildArchiveResponse({ type: "lower_court_state", code: profile.stateCode, name: profile.stateName }, archive));
-    }),
-  );
-
-  app.get(
-    "/v1/states/:stateSlug/stats",
-    asyncRoute(async (request, response) => {
-      const resolved = resolvePublicStateRequest(request, publicServices);
-      if (!resolved) {
-        response.status(404).json({ error: LOWER_COURT_GEOGRAPHY_NOT_FOUND_JSON });
-        return;
-      }
-
-      const payload = await resolved.service.getStats();
-      if (!payload) {
-        response.status(404).json({ error: "No published snapshot available." });
-        return;
-      }
-      response.json(payload);
-    }),
-  );
-
-  app.get(
-    "/v1/states/:stateSlug/districts",
-    asyncRoute(async (request, response) => {
-      const resolved = resolvePublicStateRequest(request, publicServices);
-      if (!resolved) {
-        response.status(404).json({ error: LOWER_COURT_GEOGRAPHY_NOT_FOUND_JSON });
-        return;
-      }
-
-      const payload = await resolved.service.listDistricts();
-      if (!payload) {
-        response.status(404).json({ error: "No published snapshot available." });
-        return;
-      }
-      response.json(payload);
-    }),
-  );
-
-  app.get(
-    "/v1/states/:stateSlug/trends",
-    asyncRoute(async (request, response) => {
-      const resolved = resolvePublicStateRequest(request, publicServices);
-      if (!resolved) {
-        response.status(404).json({ error: LOWER_COURT_GEOGRAPHY_NOT_FOUND_JSON });
-        return;
-      }
-
-      const payload = await resolved.service.getTrends();
-      if (!payload) {
-        response.status(404).json({ error: "No published snapshot available." });
-        return;
-      }
-      response.json(payload);
     }),
   );
 
@@ -483,71 +415,6 @@ export function createApp(
   );
 
   app.get(
-    "/data/districts.csv",
-    asyncRoute(async (_request, response) => {
-      applyPublishedDataCacheHeaders(response);
-      const csv = await getRequiredPublicService(DEFAULT_PUBLIC_STATE_CODE, publicServices).renderDistrictCsv();
-      if (!csv) {
-        response.status(404).type("text/plain").send("No published snapshot available.");
-        return;
-      }
-
-      response.type("text/csv").send(csv);
-    }),
-  );
-
-  app.get(
-    "/data/districts/:districtId.csv",
-    asyncRoute(async (request, response) => {
-      applyPublishedDataCacheHeaders(response);
-      const csv = await getRequiredPublicService(DEFAULT_PUBLIC_STATE_CODE, publicServices).renderDistrictHistoryCsv(
-        readRouteParam(request.params.districtId),
-      );
-      if (!csv) {
-        response.status(404).type("text/plain").send("District export not available.");
-        return;
-      }
-
-      response.type("text/csv").send(csv);
-    }),
-  );
-
-  app.get(
-    "/data/evidence/state.json",
-    asyncRoute(async (_request, response) => {
-      applyPublishedDataCacheHeaders(response);
-      const currentProfile = getStateProfile(DEFAULT_PUBLIC_STATE_CODE);
-      const currentService = getRequiredPublicService(currentProfile.stateCode, publicServices);
-      const snapshot = await currentService.getPublishedSnapshot();
-      if (!snapshot) {
-        response.status(404).json({ error: "No published snapshot available." });
-        return;
-      }
-
-      const context = buildPublicPageContext(currentProfile, await listAvailablePublicProfiles(publicServices, currentProfile));
-      response.json(buildStateEvidencePack(snapshot.payload, context));
-    }),
-  );
-
-  app.get(
-    "/data/evidence/districts/:districtId.json",
-    asyncRoute(async (request, response) => {
-      applyPublishedDataCacheHeaders(response);
-      const districtId = readRouteParam(request.params.districtId);
-      const currentProfile = getStateProfile(DEFAULT_PUBLIC_STATE_CODE);
-      const currentService = getRequiredPublicService(currentProfile.stateCode, publicServices);
-      const payload = await currentService.getDistrictDetail(districtId);
-      if (!payload) {
-        response.status(404).json({ error: "District evidence pack not available." });
-        return;
-      }
-
-      const context = buildPublicPageContext(currentProfile, await listAvailablePublicProfiles(publicServices, currentProfile));
-      response.json(buildDistrictEvidencePack(payload.snapshot, payload.district, payload.history, context));
-    }),
-  );
-
-  app.get(
     "/",
     asyncRoute(async (_request, response) => {
       const currentProfile = getStateProfile(DEFAULT_PUBLIC_STATE_CODE);
@@ -576,85 +443,16 @@ export function createApp(
     }),
   );
 
-  app.get(
-    "/districts",
-    asyncRoute(async (_request, response) => {
-      const currentProfile = getStateProfile(DEFAULT_PUBLIC_STATE_CODE);
-      const currentService = getRequiredPublicService(currentProfile.stateCode, publicServices);
-      const snapshot = await currentService.getPublishedSnapshot();
-      if (!snapshot) {
-        response.status(503).send(renderEmptyState("Districts", "No published snapshot is available yet."));
-        return;
-      }
-
-      response.send(
-        renderDistrictsPage(
-          snapshot.payload,
-          parseDistrictsQuery(_request.query),
-          buildPublicPageContext(currentProfile, await listAvailablePublicProfiles(publicServices, currentProfile)),
-        ),
-      );
-    }),
-  );
-
-  app.get(
-    "/districts/:districtId",
-    asyncRoute(async (request, response) => {
-      const districtId = readRouteParam(request.params.districtId);
-      const currentProfile = getStateProfile(DEFAULT_PUBLIC_STATE_CODE);
-      const currentService = getRequiredPublicService(currentProfile.stateCode, publicServices);
-      const payload = await currentService.getDistrictDetail(districtId);
-      if (!payload) {
-        response.status(404).send(renderEmptyState("District Not Found", "This district isn't in the latest data."));
-        return;
-      }
-
-      response.send(
-        renderDistrictPage(
-          payload.snapshot,
-          payload.district,
-          payload.history,
-          buildPublicPageContext(currentProfile, await listAvailablePublicProfiles(publicServices, currentProfile)),
-        ),
-      );
-    }),
-  );
-
   // ── Comparator (/compare/:a-vs-:b) ───────────────────────────────────────
   app.get(
-    "/compare/:slug",
+    ["/compare/:slug", "/states/:stateSlug/compare/:slug"],
     asyncRoute(async (request, response) => {
       const slug = readRouteParam(request.params.slug);
       const vsIndex = slug.indexOf("-vs-");
-      if (vsIndex === -1) {
+      if (vsIndex === -1 && request.params.stateSlug === undefined) {
         response.status(404).send(renderEmptyState("Comparison Not Found", "Use /compare/district-a-vs-district-b"));
         return;
       }
-      const idA = slug.slice(0, vsIndex);
-      const idB = slug.slice(vsIndex + 4);
-      const currentProfile = getStateProfile(DEFAULT_PUBLIC_STATE_CODE);
-      const currentService = getRequiredPublicService(currentProfile.stateCode, publicServices);
-      const context = buildPublicPageContext(currentProfile, await listAvailablePublicProfiles(publicServices, currentProfile));
-      const snapshot = await currentService.getPublishedSnapshot();
-      if (!snapshot) {
-        response.status(503).send(renderCompareNotFound(context));
-        return;
-      }
-      const districtA = snapshot.payload.districts.find((d) => d.districtId === idA);
-      const districtB = snapshot.payload.districts.find((d) => d.districtId === idB);
-      if (!districtA || !districtB) {
-        response.status(404).send(renderCompareNotFound(context));
-        return;
-      }
-      response.send(renderComparePage(snapshot.payload, districtA, districtB, context));
-    }),
-  );
-
-  app.get(
-    "/states/:stateSlug/compare/:slug",
-    asyncRoute(async (request, response) => {
-      const slug = readRouteParam(request.params.slug);
-      const vsIndex = slug.indexOf("-vs-");
       const resolved = resolvePublicStateRequest(request, publicServices);
       if (!resolved) {
         response.status(404).send(renderEmptyState(LOWER_COURT_GEOGRAPHY_NOT_FOUND_TITLE, LOWER_COURT_GEOGRAPHY_NOT_FOUND_BODY));
@@ -688,23 +486,7 @@ export function createApp(
 
   // ── Movers (/movers) ──────────────────────────────────────────────────────
   app.get(
-    "/movers",
-    asyncRoute(async (_request, response) => {
-      const currentProfile = getStateProfile(DEFAULT_PUBLIC_STATE_CODE);
-      const currentService = getRequiredPublicService(currentProfile.stateCode, publicServices);
-      const context = buildPublicPageContext(currentProfile, await listAvailablePublicProfiles(publicServices, currentProfile));
-      const result = await currentService.listMovers();
-      if (!result) {
-        response.send(renderMoversUnavailable(context));
-        return;
-      }
-      response.send(renderMoversPage(result, context));
-    }),
-  );
-
-  // State-scoped movers
-  app.get(
-    "/states/:stateSlug/movers",
+    ["/movers", "/states/:stateSlug/movers"],
     asyncRoute(async (request, response) => {
       const resolved = resolvePublicStateRequest(request, publicServices);
       if (!resolved) {
@@ -722,42 +504,25 @@ export function createApp(
   );
 
   // ── Embed widgets (/embed/district/:id, /states/:slug/embed/district/:id, /embed/state/:slug) ──
-  const serveDistrictEmbed = async (
-    profile: NjdgStateProfile,
-    currentService: PublishedSnapshotService,
-    districtId: string,
-    response: Response,
-  ) => {
-    const context = buildPublicPageContext(profile, await listAvailablePublicProfiles(publicServices, profile));
-    const detail = await currentService.getDistrictDetail(districtId);
-    if (!detail) {
-      response.status(404).end();
-      return;
-    }
-    response.removeHeader("X-Frame-Options");
-    response.setHeader("Content-Security-Policy", "frame-ancestors *");
-    response.send(renderDistrictEmbedWidget(detail.snapshot, detail.district, context.routes.district(districtId)));
-  };
-
   app.get(
-    "/states/:stateSlug/embed/district/:districtId",
+    ["/embed/district/:districtId", "/states/:stateSlug/embed/district/:districtId"],
     asyncRoute(async (request, response) => {
       const resolved = resolvePublicStateRequest(request, publicServices);
       if (!resolved) {
         response.status(404).end();
         return;
       }
-      await serveDistrictEmbed(resolved.profile, resolved.service, readRouteParam(request.params.districtId), response);
-    }),
-  );
 
-  app.get(
-    "/embed/district/:districtId",
-    asyncRoute(async (request, response) => {
       const districtId = readRouteParam(request.params.districtId);
-      const currentProfile = getStateProfile(DEFAULT_PUBLIC_STATE_CODE);
-      const currentService = getRequiredPublicService(currentProfile.stateCode, publicServices);
-      await serveDistrictEmbed(currentProfile, currentService, districtId, response);
+      const context = buildPublicPageContext(resolved.profile, await listAvailablePublicProfiles(publicServices, resolved.profile));
+      const detail = await resolved.service.getDistrictDetail(districtId);
+      if (!detail) {
+        response.status(404).end();
+        return;
+      }
+      response.removeHeader("X-Frame-Options");
+      response.setHeader("Content-Security-Policy", "frame-ancestors *");
+      response.send(renderDistrictEmbedWidget(detail.snapshot, detail.district, context.routes.district(districtId)));
     }),
   );
 
@@ -773,44 +538,6 @@ export function createApp(
       response.removeHeader("X-Frame-Options");
       response.setHeader("Content-Security-Policy", "frame-ancestors *");
       response.send(renderStateEmbedWidget(record.payload.snapshot, model, routes.home));
-    }),
-  );
-
-  app.get(
-    "/data",
-    asyncRoute(async (_request, response) => {
-      applyPublishedDataCacheHeaders(response);
-      const currentProfile = getStateProfile(DEFAULT_PUBLIC_STATE_CODE);
-      const currentService = getRequiredPublicService(currentProfile.stateCode, publicServices);
-      const snapshot = await currentService.getPublishedSnapshot();
-      if (!snapshot) {
-        response.status(503).send(renderEmptyState("Data Downloads", "No published snapshot is available yet."));
-        return;
-      }
-
-      response.send(
-        renderDataPage(
-          snapshot.payload,
-          buildPublicPageContext(currentProfile, await listAvailablePublicProfiles(publicServices, currentProfile)),
-        ),
-      );
-    }),
-  );
-
-  app.get(
-    "/methodology",
-    asyncRoute(async (_request, response) => {
-      const currentProfile = getStateProfile(DEFAULT_PUBLIC_STATE_CODE);
-      const currentService = getRequiredPublicService(currentProfile.stateCode, publicServices);
-      const snapshot = await currentService.getPublishedSnapshot();
-      const history = await currentService.listPublicationHistory();
-      response.send(
-        renderMethodologyPage(
-          snapshot?.payload.snapshot ?? null,
-          history,
-          buildPublicPageContext(currentProfile, await listAvailablePublicProfiles(publicServices, currentProfile)),
-        ),
-      );
     }),
   );
 
@@ -835,57 +562,27 @@ export function createApp(
     response.send(renderLearnPage());
   });
 
-  app.get(
-    "/watch",
-    asyncRoute(async (_request, response) => {
-      const entries = await listWatchroomEntries(publicServices);
-      if (entries.length === 0) {
-        response.status(503).send(renderEmptyState("Watchrooms", "No lower-court public data is available yet."));
-        return;
-      }
+  const watchrooms = [
+    ["/watch", "Watchrooms", renderWatchIndexPage],
+    ["/watch/old-case-burden", "Old-Case Burden Watchroom", renderOldCaseWatchroomPage],
+    ["/watch/backlog-concentration", "Backlog Concentration Watchroom", renderBacklogConcentrationWatchroomPage],
+    ["/watch/persistent-pressure", "Persistent Pressure Watchroom", renderPersistentPressureWatchroomPage],
+  ] as const;
 
-      response.send(renderWatchIndexPage(entries));
-    }),
-  );
+  for (const [path, title, render] of watchrooms) {
+    app.get(
+      path,
+      asyncRoute(async (_request, response) => {
+        const entries = await listWatchroomEntries(publicServices);
+        if (entries.length === 0) {
+          response.status(503).send(renderEmptyState(title, "No lower-court public data is available yet."));
+          return;
+        }
 
-  app.get(
-    "/watch/old-case-burden",
-    asyncRoute(async (_request, response) => {
-      const entries = await listWatchroomEntries(publicServices);
-      if (entries.length === 0) {
-        response.status(503).send(renderEmptyState("Old-Case Burden Watchroom", "No lower-court public data is available yet."));
-        return;
-      }
-
-      response.send(renderOldCaseWatchroomPage(entries));
-    }),
-  );
-
-  app.get(
-    "/watch/backlog-concentration",
-    asyncRoute(async (_request, response) => {
-      const entries = await listWatchroomEntries(publicServices);
-      if (entries.length === 0) {
-        response.status(503).send(renderEmptyState("Backlog Concentration Watchroom", "No lower-court public data is available yet."));
-        return;
-      }
-
-      response.send(renderBacklogConcentrationWatchroomPage(entries));
-    }),
-  );
-
-  app.get(
-    "/watch/persistent-pressure",
-    asyncRoute(async (_request, response) => {
-      const entries = await listWatchroomEntries(publicServices);
-      if (entries.length === 0) {
-        response.status(503).send(renderEmptyState("Persistent Pressure Watchroom", "No lower-court public data is available yet."));
-        return;
-      }
-
-      response.send(renderPersistentPressureWatchroomPage(entries));
-    }),
-  );
+        response.send(render(entries));
+      }),
+    );
+  }
 
   app.get("/press/logo-light.svg", (_request, response) => {
     response.setHeader("Content-Type", "image/svg+xml");
@@ -924,7 +621,7 @@ export function createApp(
   );
 
   app.get(
-    "/states/:stateSlug/districts",
+    ["/districts", "/states/:stateSlug/districts"],
     asyncRoute(async (request, response) => {
       const resolved = resolvePublicStateRequest(request, publicServices);
       if (!resolved) {
@@ -949,7 +646,7 @@ export function createApp(
   );
 
   app.get(
-    "/states/:stateSlug/districts/:districtId",
+    ["/districts/:districtId", "/states/:stateSlug/districts/:districtId"],
     asyncRoute(async (request, response) => {
       const resolved = resolvePublicStateRequest(request, publicServices);
       if (!resolved) {
@@ -975,7 +672,7 @@ export function createApp(
   );
 
   app.get(
-    "/states/:stateSlug/data",
+    ["/data", "/states/:stateSlug/data"],
     asyncRoute(async (request, response) => {
       applyPublishedDataCacheHeaders(response);
       const resolved = resolvePublicStateRequest(request, publicServices);
@@ -1000,7 +697,7 @@ export function createApp(
   );
 
   app.get(
-    "/states/:stateSlug/data/districts.csv",
+    ["/data/districts.csv", "/states/:stateSlug/data/districts.csv"],
     asyncRoute(async (request, response) => {
       applyPublishedDataCacheHeaders(response);
       const resolved = resolvePublicStateRequest(request, publicServices);
@@ -1020,7 +717,7 @@ export function createApp(
   );
 
   app.get(
-    "/states/:stateSlug/data/districts/:districtId.csv",
+    ["/data/districts/:districtId.csv", "/states/:stateSlug/data/districts/:districtId.csv"],
     asyncRoute(async (request, response) => {
       applyPublishedDataCacheHeaders(response);
       const resolved = resolvePublicStateRequest(request, publicServices);
@@ -1040,7 +737,7 @@ export function createApp(
   );
 
   app.get(
-    "/states/:stateSlug/data/evidence/state.json",
+    ["/data/evidence/state.json", "/states/:stateSlug/data/evidence/state.json"],
     asyncRoute(async (request, response) => {
       applyPublishedDataCacheHeaders(response);
       const resolved = resolvePublicStateRequest(request, publicServices);
@@ -1061,7 +758,7 @@ export function createApp(
   );
 
   app.get(
-    "/states/:stateSlug/data/evidence/districts/:districtId.json",
+    ["/data/evidence/districts/:districtId.json", "/states/:stateSlug/data/evidence/districts/:districtId.json"],
     asyncRoute(async (request, response) => {
       applyPublishedDataCacheHeaders(response);
       const resolved = resolvePublicStateRequest(request, publicServices);
@@ -1082,7 +779,7 @@ export function createApp(
   );
 
   app.get(
-    "/states/:stateSlug/methodology",
+    ["/methodology", "/states/:stateSlug/methodology"],
     asyncRoute(async (request, response) => {
       const resolved = resolvePublicStateRequest(request, publicServices);
       if (!resolved) {
@@ -1639,13 +1336,13 @@ export function createApp(
       "/operator/runs/:runId",
       operatorOnly(config),
       asyncRoute(async (request, response) => {
-        const inspection = await findRunInspectionAcrossServices(readRouteParam(request.params.runId), serviceMap);
-        if (!inspection) {
+        const resolved = await findRunServiceAcrossServices(readRouteParam(request.params.runId), serviceMap);
+        if (!resolved) {
           response.status(404).json({ error: "Run not found." });
           return;
         }
 
-        response.json(inspection);
+        response.json(resolved.inspection);
       }),
     );
 
@@ -1916,6 +1613,11 @@ function getRequiredPublicService(stateCode: SupportedStateCode, publicServices:
 }
 
 function resolvePublicStateRequest(request: Request, publicServices: PublicServiceMap) {
+  if (request.params.stateSlug === undefined) {
+    const profile = getStateProfile(DEFAULT_PUBLIC_STATE_CODE);
+    return { profile, service: getRequiredPublicService(profile.stateCode, publicServices) };
+  }
+
   const stateSlug = readRouteParam(request.params.stateSlug);
   const profile = resolvePublicStateProfile(stateSlug);
   if (!profile) {
@@ -2115,21 +1817,6 @@ function readOperatorRequestedProfile(request: Request) {
   }
 
   return selected;
-}
-
-async function findRunInspectionAcrossServices(runId: string, services: PublicServiceMap) {
-  for (const service of Object.values(services)) {
-    if (!service) {
-      continue;
-    }
-
-    const inspection = await service.inspectRun(runId);
-    if (inspection) {
-      return inspection;
-    }
-  }
-
-  return null;
 }
 
 async function findRunServiceAcrossServices(runId: string, services: PublicServiceMap) {

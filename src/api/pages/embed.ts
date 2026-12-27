@@ -3,7 +3,7 @@ import { escapeHtml } from "../../lib/html.js";
 import { SITE_ORIGIN } from "../share/site-origin.js";
 import { formatDate } from "../home/view-model.js";
 import type { HomeViewModel } from "../home/view-model.js";
-import { formatClearancePer100, type MonthlyActivityInputs } from "./metric-insights.js";
+import { formatClearancePer100, monthlyActivityInputs } from "./metric-insights.js";
 
 /**
  * Embeddable iFrame widgets. Minimal HTML — no shared shell, no masthead,
@@ -216,11 +216,3 @@ const EMBED_CSS = `
   }
   .embed-footer__link:hover { text-decoration: underline; }
 `;
-
-function monthlyActivityInputs(district: DistrictSnapshot): MonthlyActivityInputs {
-  return {
-    pendingCases: district.backlogCases,
-    filedLastMonthCases: district.filedLastMonthCases,
-    clearedLastMonthCases: district.clearedLastMonthCases,
-  };
-}

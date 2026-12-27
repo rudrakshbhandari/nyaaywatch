@@ -4,8 +4,13 @@ import { escapeHtml } from "../../lib/html.js";
 import { renderPageShell } from "../design/shell.js";
 import { renderBadge, renderSectionHead, renderStatTile } from "../design/ui.js";
 import type { PublicHighCourtPageContext } from "../public-high-court.js";
-import { describeClearanceTrend, describePileTrend } from "../home/national-view-model.js";
-import { formatDate } from "../home/view-model.js";
+import {
+  describeClearanceTrend,
+  describePileChange,
+  describePileTrend,
+  describeReferenceDate,
+  formatClearanceRateDisplay,
+} from "../home/national-view-model.js";
 import {
   calculateBacklogMovementShare,
   calculateBreakEvenClearancesNeeded,
@@ -101,28 +106,24 @@ export function renderHighCourtOverviewPage(
         "Compare this court with other High Courts on their own pages. Lower-court pages report a different court tier.",
       steps: [
         {
-          eyebrow: "01",
           title: "Start with this court",
           body: "Review pending cases, clearance pace, backlog change, and case ages for this High Court.",
           href: context.routes.methodology,
           cta: "Read methodology",
         },
         {
-          eyebrow: "02",
           title: "Scan High Courts",
           body: "Compare High Court figures alongside each court's coverage and source notes.",
           href: "/high-courts",
           cta: "Open High Courts",
         },
         {
-          eyebrow: "03",
           title: "Move to lower courts",
           body: "Use the map to open state, Union Territory, and district pages. They report lower-court figures.",
           href: "/#map",
           cta: "Open map",
         },
         {
-          eyebrow: "04",
           title: "Cite or reuse",
           body: "Use the data and API pages for figures, or the press kit for citation wording.",
           href: context.routes.data,
@@ -274,7 +275,6 @@ export function renderHighCourtOverviewPage(
     title: `${profile.courtName} — NyaayWatch`,
     body,
     activeNav: "home",
-    brandHref: context.brandHref,
     brandTag: context.brandTag,
     navLinks: context.navLinks,
     stateLinks: context.highCourtLinks,
@@ -287,12 +287,6 @@ export function renderHighCourtOverviewPage(
       sourceAttribution: snapshot.snapshot.sourceAttribution,
     },
   });
-}
-
-function describeReferenceDate(snapshot: HighCourtPublishedSnapshot["snapshot"]) {
-  return snapshot.referenceDateKind === "captured_at"
-    ? `Captured ${formatDate(snapshot.referenceDateAt)}`
-    : `Source snapshot ${formatDate(snapshot.referenceDateAt)}`;
 }
 
 function renderAgeBucket(
@@ -315,36 +309,6 @@ function calculateFivePlusShare(ageBuckets: HighCourtPublishedSnapshot["ageBucke
     return 0;
   }
   return ((ageBuckets.fiveToTenYears + ageBuckets.aboveTenYears) / total) * 100;
-}
-
-function formatClearanceRateDisplay(disposedCases: number, institutedCases: number) {
-  if (institutedCases <= 0) {
-    return "—";
-  }
-
-  return ((disposedCases / institutedCases) * 100).toFixed(1);
-}
-
-function describePileChange(institutedCases: number, disposedCases: number) {
-  const difference = institutedCases - disposedCases;
-  if (difference === 0) {
-    return {
-      display: "0",
-      note: "Filings and clearances matched last month.",
-    };
-  }
-
-  if (difference > 0) {
-    return {
-      display: `+${difference.toLocaleString("en-IN")}`,
-      note: "More cases were filed than cleared last month.",
-    };
-  }
-
-  return {
-    display: `−${Math.abs(difference).toLocaleString("en-IN")}`,
-    note: "More cases were cleared than filed last month.",
-  };
 }
 
 const HIGH_COURT_OVERVIEW_CSS = `

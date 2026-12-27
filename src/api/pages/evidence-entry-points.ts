@@ -31,8 +31,9 @@ export function renderEvidenceEntryPoints(options: EvidenceEntryPointsOptions): 
 }
 
 function renderEvidenceEntryPoint(entry: EvidenceEntryPoint): string {
-  const code = entry.codeLabel
-    ? `<code class="evidence-entry-points__code">${escapeHtml(entry.codeLabel)}</code>`
+  const codeLabel = entry.codeLabel ?? entry.href;
+  const code = codeLabel
+    ? `<code class="evidence-entry-points__code">${escapeHtml(codeLabel)}</code>`
     : "";
   const citation = entry.citationText
     ? `<div class="evidence-entry-points__citation">

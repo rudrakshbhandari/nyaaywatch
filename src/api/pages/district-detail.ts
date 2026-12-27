@@ -20,7 +20,7 @@ import {
   formatFileClearGap,
   formatShare,
   sourceReportsMissingMonthlyActivity,
-  type MonthlyActivityInputs,
+  monthlyActivityInputs,
 } from "./metric-insights.js";
 import { EVIDENCE_ENTRY_POINTS_CSS, renderEvidenceEntryPoints } from "./evidence-entry-points.js";
 import { INVESTIGATION_WORKFLOW_CSS, renderInvestigationWorkflow } from "./investigation-workflow.js";
@@ -175,28 +175,24 @@ export function renderDistrictPage(
         `Check ${district.districtName}'s history, compare it with other districts, or download its data.`,
       steps: [
         {
-          eyebrow: "01",
           title: "Go back to the workspace",
           body: "Compare this district with others in the same geography.",
           href: context.routes.districts,
           cta: "Open all districts",
         },
         {
-          eyebrow: "02",
           title: "Check movement",
           body: "Movers compares this district with the previous reading when enough history is available.",
           href: context.routes.movers,
           cta: "Open movers",
         },
         {
-          eyebrow: "03",
           title: "Export evidence",
           body: "Download this district's history CSV or copy its citation.",
           href: context.routes.districtCsv(district.districtId),
           cta: "Download CSV",
         },
         {
-          eyebrow: "04",
           title: "Press kit",
           body: "Find suggested captions and embed code.",
           href: "/press",
@@ -215,21 +211,18 @@ export function renderDistrictPage(
           body: "District metrics, history, dates, and caveats in JSON.",
           href: context.routes.districtEvidencePack(district.districtId),
           cta: "Download JSON",
-          codeLabel: context.routes.districtEvidencePack(district.districtId),
         },
         {
           title: "District history CSV",
           body: "This district's history, one row per reading.",
           href: context.routes.districtCsv(district.districtId),
           cta: "Download CSV",
-          codeLabel: context.routes.districtCsv(district.districtId),
         },
         {
           title: "State evidence pack",
           body: "State or Union Territory totals and district rows.",
           href: context.routes.stateEvidencePack,
           cta: "Download state JSON",
-          codeLabel: context.routes.stateEvidencePack,
         },
       ],
     })}
@@ -354,7 +347,6 @@ export function renderDistrictPage(
     title: `${district.districtName} — NyaayWatch`,
     body,
     activeNav: "districts",
-    brandHref: context.brandHref,
     brandTag: context.brandTag,
     navLinks: context.navLinks,
     stateLinks: context.stateLinks,
@@ -373,18 +365,6 @@ export function renderDistrictPage(
       imageAlt: `NyaayWatch district evidence for ${district.districtName}`,
     },
   });
-}
-
-function monthlyActivityInputs(district: {
-  backlogCases: number;
-  filedLastMonthCases: number;
-  clearedLastMonthCases: number;
-}): MonthlyActivityInputs {
-  return {
-    pendingCases: district.backlogCases,
-    filedLastMonthCases: district.filedLastMonthCases,
-    clearedLastMonthCases: district.clearedLastMonthCases,
-  };
 }
 
 function renderWaitingClock(months: number, districtName: string): string {

@@ -205,6 +205,34 @@ describe("API contract stability", () => {
     }
   });
 
+  it("keeps Himachal aliases separate from unknown geographies", async () => {
+    const context = await createTestContext();
+    pools.push(context.pool);
+    await seedTestSnapshot(context.service);
+    const app = createTestApp(context.config, context.service, context.publicServices);
+
+    for (const [alias, endpoint] of [
+      ["/v1/stats/himachal", "stats"],
+      ["/v1/districts", "districts"],
+      ["/v1/trends", "trends"],
+    ]) {
+      const legacy = await request(app).get(alias).expect(200);
+      const scoped = await request(app).get(`/v1/states/himachal/${endpoint}`).expect(200);
+      expect(scoped.body).toEqual(legacy.body);
+      await request(app).get(`/v1/states/unknown/${endpoint}`).expect(404, { error: "Lower-court geography not found." });
+    }
+
+    for (const [path, type] of [
+      ["/data", "text/html"],
+      ["/data/districts.csv", "text/plain"],
+      ["/data/evidence/state.json", "application/json"],
+    ]) {
+      const missing = await request(app).get(`/states/unknown${path}`).expect(404);
+      expect(missing.type).toBe(type);
+      expect(missing.headers["cache-control"]).toContain("no-store");
+    }
+  });
+
   it("serves a stable contract for /v1/stats/himachal", async () => {
     const context = await createTestContext();
     pools.push(context.pool);

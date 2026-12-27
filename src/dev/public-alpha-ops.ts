@@ -24,7 +24,7 @@ interface OperatorRunRecord {
 
 type PublicAlphaOpsTier = "lower_court_state" | "high_court" | "supreme_court";
 
-interface PublicAlphaOpsTargetDescriptor {
+interface PublicAlphaTargetIdentity {
   tier: PublicAlphaOpsTier;
   identifier: string;
   label: string;
@@ -34,6 +34,9 @@ interface PublicAlphaOpsTargetDescriptor {
   courtCode?: string;
   courtName?: string;
   courtSlug?: string;
+}
+
+interface PublicAlphaOpsTargetDescriptor extends PublicAlphaTargetIdentity {
   verifyOptions: {
     stateSlug?: string;
     highCourtSlug?: string;
@@ -42,16 +45,7 @@ interface PublicAlphaOpsTargetDescriptor {
   runsPath: string;
 }
 
-export interface PublicAlphaOpsTargetSummary {
-  tier: PublicAlphaOpsTier;
-  identifier: string;
-  label: string;
-  stateCode?: string;
-  stateName?: string;
-  stateSlug?: string;
-  courtCode?: string;
-  courtName?: string;
-  courtSlug?: string;
+export interface PublicAlphaOpsTargetSummary extends PublicAlphaTargetIdentity {
   ok: boolean;
   qualityState: ReleaseVerificationSummary["snapshot"]["qualityState"] | null;
   sourceSnapshotAt: string | null;
@@ -111,6 +105,17 @@ export async function verifyPublicAlphaOperations(
   const targets: PublicAlphaOpsTargetSummary[] = [];
 
   for (const target of buildPublicReleaseTargets(targetSet)) {
+    const identity: PublicAlphaTargetIdentity = {
+      tier: target.tier,
+      identifier: target.identifier,
+      label: target.label,
+      stateCode: target.stateCode,
+      stateName: target.stateName,
+      stateSlug: target.stateSlug,
+      courtCode: target.courtCode,
+      courtName: target.courtName,
+      courtSlug: target.courtSlug,
+    };
     try {
       const verification = await verifyPublicRelease(baseUrl, {
         ...target.verifyOptions,
@@ -124,15 +129,7 @@ export async function verifyPublicAlphaOperations(
       const dailyFetchLagDetected =
         latestSuccessfulRunLagDays === null || latestSuccessfulRunLagDays > dailyFetchLagThresholdDays;
       targets.push({
-        tier: target.tier,
-        identifier: target.identifier,
-        label: target.label,
-        stateCode: target.stateCode,
-        stateName: target.stateName,
-        stateSlug: target.stateSlug,
-        courtCode: target.courtCode,
-        courtName: target.courtName,
-        courtSlug: target.courtSlug,
+        ...identity,
         ok: !staleSnapshotDetected && !dailyFetchLagDetected,
         qualityState: verification.snapshot.qualityState,
         sourceSnapshotAt: verification.snapshot.sourceSnapshotAt,
@@ -148,15 +145,7 @@ export async function verifyPublicAlphaOperations(
       });
     } catch (error) {
       targets.push({
-        tier: target.tier,
-        identifier: target.identifier,
-        label: target.label,
-        stateCode: target.stateCode,
-        stateName: target.stateName,
-        stateSlug: target.stateSlug,
-        courtCode: target.courtCode,
-        courtName: target.courtName,
-        courtSlug: target.courtSlug,
+        ...identity,
         ok: false,
         qualityState: null,
         sourceSnapshotAt: null,

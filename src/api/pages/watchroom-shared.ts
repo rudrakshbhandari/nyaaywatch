@@ -1,3 +1,8 @@
+import type { PublishedSnapshot } from "../../domain/snapshot-schema.js";
+import { escapeHtml } from "../../lib/html.js";
+import { formatDate } from "../home/view-model.js";
+import type { PageShellOptions } from "../design/shell.js";
+
 type WatchroomId = "old-case-burden" | "persistent-pressure" | "backlog-concentration";
 
 const WATCHROOM_LINKS: Array<{ id: WatchroomId; href: string; label: string; question: string }> = [
@@ -36,6 +41,53 @@ export function renderWatchroomSiblingNav(activeId: WatchroomId): string {
       <div class="watchroom-switcher__links">${links}</div>
     </nav>
   `;
+}
+
+export function watchroomShell(
+  entries: { snapshot: PublishedSnapshot }[],
+  watchHref = "/watch",
+): Pick<PageShellOptions, "activeNav" | "navLinks" | "footer"> {
+  const latestReferenceDate = entries
+    .map((entry) => entry.snapshot.snapshot.referenceDateAt)
+    .sort()
+    .at(-1);
+  const sourceDateLabel = latestReferenceDate ? formatDate(latestReferenceDate) : null;
+
+  return {
+    activeNav: "watch",
+    navLinks: [
+      { id: "districts", href: "/districts", label: "Districts" },
+      { id: "watch", href: watchHref, label: "Watch" },
+      { id: "data", href: "/data", label: "Data" },
+      { id: "methodology", href: "/methodology", label: "Method" },
+      { id: "api", href: "/api", label: "API" },
+      { id: "learn", href: "/learn", label: "Learn" },
+    ],
+    footer: {
+      sourceDateLabel,
+      methodologyVersion: entries[0]?.snapshot.snapshot.methodologyVersion ?? null,
+      sourceAttribution: "National Judicial Data Grid public district dashboards",
+    },
+  };
+}
+
+export function renderWatchroomTable(headers: string[], rows: string): string {
+  return `
+    <div class="watchroom-table-wrap">
+      <table class="data-table watchroom-table">
+        <thead>
+          <tr>
+            ${headers.map((header) => `<th>${escapeHtml(header)}</th>`).join("\n            ")}
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+export function formatPercent(value: number): string {
+  return `${(Math.round(value * 10) / 10).toLocaleString("en-IN", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 }
 
 export const WATCHROOM_PAGE_CSS = `
@@ -275,9 +327,6 @@ export const WATCHROOM_PAGE_CSS = `
     display: inline-flex;
     margin-top: 14px;
     font-weight: 800;
-  }
-  .watchroom-card-grid .watchroom-card--muted {
-    background: var(--rule-soft);
   }
   .watchroom-missing {
     margin-top: 18px;
