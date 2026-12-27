@@ -5,8 +5,7 @@ import { escapeHtml } from "../../lib/html.js";
 import { renderPageShell } from "../design/shell.js";
 import { renderAnchorLink, renderSectionHead } from "../design/ui.js";
 import type { PublicHighCourtPageContext } from "../public-high-court.js";
-import { formatDate } from "../home/view-model.js";
-import { dedupeLineageByReferenceDate } from "./lineage-dedup.js";
+import { describeReferenceDate, METHODOLOGY_PAGE_CSS, renderCourtHistoryTable } from "./methodology-shared.js";
 
 export function renderHighCourtMethodologyPage(
   profile: HighCourtProfile,
@@ -136,11 +135,7 @@ export function renderHighCourtMethodologyPage(
         headline: "Published snapshot lineage",
         lede: "One row per High Court reference date, newest first. The table shows the snapshot selected for each date. Rollbacks and same-day republishes appear in operator publication history.",
       })}
-      ${history.length > 0 ? renderHistoryTable(dedupeLineageByReferenceDate(history, {
-        referenceDateLabel: (entry) => describeReferenceDate(entry.snapshot),
-        publicationTimestamp: (entry) => entry.publication.createdAt,
-        referenceDateSortKey: (entry) => entry.snapshot.referenceDateAt,
-      })) : `<article class="card"><p>No published High Court history is available yet.</p></article>`}
+      ${history.length > 0 ? renderCourtHistoryTable(history, "Disposed last month") : `<article class="card"><p>No published High Court history is available yet.</p></article>`}
     </section>
   `;
 
@@ -152,7 +147,7 @@ export function renderHighCourtMethodologyPage(
     navLinks: context.navLinks,
     stateLinks: context.highCourtLinks,
     ticker: snapshot ? `${profile.courtName.toUpperCase()} · ${snapshot.methodologyVersion}` : `${profile.courtName.toUpperCase()} · METHOD`,
-    pageCss: HIGH_COURT_METHODOLOGY_CSS,
+    pageCss: METHODOLOGY_PAGE_CSS,
     footer: {
       publishedAt: snapshot?.publishedAt,
       sourceDateLabel: snapshot ? describeReferenceDate(snapshot) : null,
@@ -161,49 +156,3 @@ export function renderHighCourtMethodologyPage(
     },
   });
 }
-
-function renderHistoryTable(history: HighCourtPublicationHistoryEntry[]) {
-  const rows = history
-    .map(
-      (entry) => `
-        <tr>
-          <td>${escapeHtml(describeReferenceDate(entry.snapshot))}</td>
-          <td><code>${escapeHtml(entry.snapshot.methodologyVersion)}</code></td>
-          <td>${escapeHtml(entry.snapshot.qualityState)}</td>
-          <td>${escapeHtml(entry.publication.action)}</td>
-          <td class="num">${entry.stats.pendingTotalCases.toLocaleString("en-IN")}</td>
-          <td class="num">${entry.stats.disposedLastMonthTotalCases.toLocaleString("en-IN")}</td>
-        </tr>
-      `,
-    )
-    .join("");
-
-  return `
-    <div class="method__table-wrap">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>Reference date</th>
-            <th>Methodology</th>
-            <th>Quality</th>
-            <th>Action</th>
-            <th>Pending</th>
-            <th>Disposed last month</th>
-          </tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>
-    </div>
-  `;
-}
-
-function describeReferenceDate(snapshot: Pick<HighCourtPublishedSnapshot["snapshot"], "referenceDateAt" | "referenceDateKind">) {
-  return snapshot.referenceDateKind === "captured_at"
-    ? `Captured ${formatDate(snapshot.referenceDateAt)}`
-    : `Source snapshot ${formatDate(snapshot.referenceDateAt)}`;
-}
-
-const HIGH_COURT_METHODOLOGY_CSS = `
-  .method { margin-bottom: 64px; }
-  .method__table-wrap { overflow-x: auto; }
-`;
