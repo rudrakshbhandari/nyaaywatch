@@ -25,7 +25,7 @@ describe("Subscribe and RSS routes", () => {
     }
   });
 
-  it("GET /subscribe renders the subscription form", async () => {
+  async function createSubscriptionApp() {
     const context = await createTestContext();
     pools.push(context.pool);
     await seedTestSnapshot(context.service);
@@ -37,6 +37,11 @@ describe("Subscribe and RSS routes", () => {
       context.supremeCourtService,
       context.pool,
     );
+    return { app, context };
+  }
+
+  it("GET /subscribe renders the subscription form", async () => {
+    const { app } = await createSubscriptionApp();
 
     const res = await request(app).get("/subscribe");
     expect(res.status).toBe(200);
@@ -46,17 +51,7 @@ describe("Subscribe and RSS routes", () => {
   });
 
   it("POST /subscribe with a valid email shows pending-confirmation page", async () => {
-    const context = await createTestContext();
-    pools.push(context.pool);
-    await seedTestSnapshot(context.service);
-    const app = createTestApp(
-      { ...context.config, ...mailConfig },
-      context.service,
-      context.publicServices,
-      context.highCourtServices,
-      context.supremeCourtService,
-      context.pool,
-    );
+    const { app } = await createSubscriptionApp();
 
     const res = await request(app)
       .post("/subscribe")
@@ -117,17 +112,7 @@ describe("Subscribe and RSS routes", () => {
   });
 
   it("POST /subscribe with an invalid email shows an inline error", async () => {
-    const context = await createTestContext();
-    pools.push(context.pool);
-    await seedTestSnapshot(context.service);
-    const app = createTestApp(
-      { ...context.config, ...mailConfig },
-      context.service,
-      context.publicServices,
-      context.highCourtServices,
-      context.supremeCourtService,
-      context.pool,
-    );
+    const { app } = await createSubscriptionApp();
 
     const res = await request(app)
       .post("/subscribe")
@@ -139,17 +124,7 @@ describe("Subscribe and RSS routes", () => {
   });
 
   it("POST /subscribe with an empty email shows an inline error", async () => {
-    const context = await createTestContext();
-    pools.push(context.pool);
-    await seedTestSnapshot(context.service);
-    const app = createTestApp(
-      { ...context.config, ...mailConfig },
-      context.service,
-      context.publicServices,
-      context.highCourtServices,
-      context.supremeCourtService,
-      context.pool,
-    );
+    const { app } = await createSubscriptionApp();
 
     const res = await request(app)
       .post("/subscribe")
@@ -161,32 +136,19 @@ describe("Subscribe and RSS routes", () => {
   });
 
   it("POST /subscribe twice with the same email returns already-confirmed page", async () => {
-    const context = await createTestContext();
-    pools.push(context.pool);
-    await seedTestSnapshot(context.service);
-    const app = createTestApp(
-      { ...context.config, ...mailConfig },
-      context.service,
-      context.publicServices,
-      context.highCourtServices,
-      context.supremeCourtService,
-      context.pool,
-    );
+    const { app, context } = await createSubscriptionApp();
 
-    // First subscribe
     const first = await request(app)
       .post("/subscribe")
       .type("form")
       .send({ email: "dup@example.com", scope: "HP" });
     expect(first.status).toBe(200);
 
-    // Manually confirm the subscription so second subscribe sees alreadyConfirmed=true
     await context.pool.query(
       `UPDATE newsletter_subscriptions SET confirmed = TRUE, confirmed_at = NOW() WHERE email = $1`,
       ["dup@example.com"],
     );
 
-    // Second subscribe
     const second = await request(app)
       .post("/subscribe")
       .type("form")
@@ -196,25 +158,13 @@ describe("Subscribe and RSS routes", () => {
   });
 
   it("GET and HEAD confirmation are safe; POST confirms a pending subscription", async () => {
-    const context = await createTestContext();
-    pools.push(context.pool);
-    await seedTestSnapshot(context.service);
-    const app = createTestApp(
-      { ...context.config, ...mailConfig },
-      context.service,
-      context.publicServices,
-      context.highCourtServices,
-      context.supremeCourtService,
-      context.pool,
-    );
+    const { app, context } = await createSubscriptionApp();
 
-    // Create a subscription
     await request(app)
       .post("/subscribe")
       .type("form")
       .send({ email: "confirm@example.com", scope: "HP" });
 
-    // Fetch the token from DB
     const row = await context.pool.query<{ token: string }>(
       `SELECT token FROM newsletter_subscriptions WHERE email = $1`,
       ["confirm@example.com"],
@@ -232,7 +182,6 @@ describe("Subscribe and RSS routes", () => {
     expect(confirmRes.status).toBe(200);
     expect(confirmRes.text).toContain("Subscription confirmed");
 
-    // Confirm the DB row is now confirmed
     const check = await context.pool.query<{ confirmed: boolean }>(
       `SELECT confirmed FROM newsletter_subscriptions WHERE email = $1`,
       ["confirm@example.com"],
@@ -241,17 +190,7 @@ describe("Subscribe and RSS routes", () => {
   });
 
   it("GET and HEAD unsubscribe are safe; POST unsubscribes", async () => {
-    const context = await createTestContext();
-    pools.push(context.pool);
-    await seedTestSnapshot(context.service);
-    const app = createTestApp(
-      { ...context.config, ...mailConfig },
-      context.service,
-      context.publicServices,
-      context.highCourtServices,
-      context.supremeCourtService,
-      context.pool,
-    );
+    const { app, context } = await createSubscriptionApp();
 
     await request(app)
       .post("/subscribe")
@@ -274,7 +213,6 @@ describe("Subscribe and RSS routes", () => {
     expect(unsubRes.status).toBe(200);
     expect(unsubRes.text).toContain("removed");
 
-    // Confirm the DB row is unsubscribed
     const check = await context.pool.query<{ unsubscribed_at: string | null }>(
       `SELECT unsubscribed_at FROM newsletter_subscriptions WHERE email = $1`,
       ["unsub@example.com"],
@@ -283,17 +221,7 @@ describe("Subscribe and RSS routes", () => {
   });
 
   it("requires a new confirmation before reactivating an unsubscribed email", async () => {
-    const context = await createTestContext();
-    pools.push(context.pool);
-    await seedTestSnapshot(context.service);
-    const app = createTestApp(
-      { ...context.config, ...mailConfig },
-      context.service,
-      context.publicServices,
-      context.highCourtServices,
-      context.supremeCourtService,
-      context.pool,
-    );
+    const { app, context } = await createSubscriptionApp();
 
     await request(app)
       .post("/subscribe")
@@ -333,17 +261,7 @@ describe("Subscribe and RSS routes", () => {
   });
 
   it("redacts newsletter tokens from structured request logs", async () => {
-    const context = await createTestContext();
-    pools.push(context.pool);
-    await seedTestSnapshot(context.service);
-    const app = createTestApp(
-      { ...context.config, ...mailConfig },
-      context.service,
-      context.publicServices,
-      context.highCourtServices,
-      context.supremeCourtService,
-      context.pool,
-    );
+    const { app, context } = await createSubscriptionApp();
     const infoSpy = vi.spyOn(console, "log").mockImplementation(() => {});
 
     try {
