@@ -49,18 +49,14 @@ export interface NationalHomeViewModel {
   supremeCourt: {
     snapshot: SupremeCourtPublishedSnapshot | null;
     referenceLabel: string | null;
-    freshnessLabel: string | null;
     pendingTotalDisplay: string | null;
     clearanceRateDisplay: string | null;
     disposedLastMonthDisplay: string | null;
     monthlyGapDisplay: string | null;
-    monthlyGapNote: string | null;
   };
   highCourts: {
-    count: number;
     entries: Array<{
       profile: HighCourtProfile;
-      snapshot: HighCourtPublishedSnapshot;
       referenceLabel: string;
       pendingDisplay: string;
       clearanceRateDisplay: string;
@@ -109,9 +105,6 @@ export function buildNationalHomeViewModel(input: {
       referenceLabel: input.supremeCourtSnapshot
         ? describeSupremeCourtReference(input.supremeCourtSnapshot.snapshot)
         : null,
-      freshnessLabel: input.supremeCourtSnapshot
-        ? describeFreshness(input.supremeCourtSnapshot.snapshot.freshnessDays)
-        : null,
       pendingTotalDisplay: input.supremeCourtSnapshot
         ? input.supremeCourtSnapshot.stats.pendingTotalCases.toLocaleString("en-IN")
         : null,
@@ -131,21 +124,12 @@ export function buildNationalHomeViewModel(input: {
             "so far this month",
           ).display
         : null,
-      monthlyGapNote: input.supremeCourtSnapshot
-        ? describePileChange(
-            input.supremeCourtSnapshot.stats.institutedLastMonthTotalCases,
-            input.supremeCourtSnapshot.stats.disposedLastMonthTotalCases,
-            "so far this month",
-          ).note
-        : null,
     },
     highCourts: {
-      count: input.highCourtEntries.length,
       entries: [...input.highCourtEntries]
         .sort(compareHighCourtPressure)
         .map(({ profile, snapshot }) => ({
         profile,
-        snapshot,
         referenceLabel:
           snapshot.snapshot.referenceDateKind === "captured_at"
             ? `Captured ${formatDate(snapshot.snapshot.referenceDateAt)}`
@@ -242,18 +226,6 @@ function describeSupremeCourtReference(snapshot: SupremeCourtPublishedSnapshot["
   return snapshot.referenceDateKind === "captured_at"
     ? `Captured ${formatDate(snapshot.referenceDateAt)}`
     : `Source snapshot ${formatDate(snapshot.referenceDateAt)}`;
-}
-
-function describeFreshness(freshnessDays: number) {
-  if (freshnessDays === 0) {
-    return "Same-day source window";
-  }
-
-  if (freshnessDays === 1) {
-    return "1 day old";
-  }
-
-  return `${freshnessDays} days old`;
 }
 
 function calculateMonthlyGap(institutedCases: number, disposedCases: number) {
