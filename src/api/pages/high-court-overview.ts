@@ -101,28 +101,24 @@ export function renderHighCourtOverviewPage(
         "Compare this court with other High Courts on their own pages. Lower-court pages report a different court tier.",
       steps: [
         {
-          eyebrow: "01",
           title: "Start with this court",
           body: "Review pending cases, clearance pace, backlog change, and case ages for this High Court.",
           href: context.routes.methodology,
           cta: "Read methodology",
         },
         {
-          eyebrow: "02",
           title: "Scan High Courts",
           body: "Compare High Court figures alongside each court's coverage and source notes.",
           href: "/high-courts",
           cta: "Open High Courts",
         },
         {
-          eyebrow: "03",
           title: "Move to lower courts",
           body: "Use the map to open state, Union Territory, and district pages. They report lower-court figures.",
           href: "/#map",
           cta: "Open map",
         },
         {
-          eyebrow: "04",
           title: "Cite or reuse",
           body: "Use the data and API pages for figures, or the press kit for citation wording.",
           href: context.routes.data,

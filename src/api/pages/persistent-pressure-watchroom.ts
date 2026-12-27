@@ -105,28 +105,24 @@ export function renderPersistentPressureWatchroomPage(entries: PersistentPressur
         "The count shows how often a district met the pressure criteria. Check the pending case count and caveats; the flag does not explain the cause.",
       steps: [
         {
-          eyebrow: "01",
           title: "Start with persistence",
           body: "Read the count as 3 of 6: the second number shows how many snapshots were available.",
           href: "#district-table",
           cta: "See districts",
         },
         {
-          eyebrow: "02",
           title: "Check pending load",
           body: "Read the pending case count beside the flag count to see the size of the caseload.",
           href: "#district-table",
           cta: "Check scale",
         },
         {
-          eyebrow: "03",
           title: "Open the district",
           body: "The district page shows its rank, changes, age profile, and caveats.",
           href: topDistrictRoutes && topDistrict ? topDistrictRoutes.district(topDistrict.district.districtId) : "/districts",
           cta: "Open top district",
         },
         {
-          eyebrow: "04",
           title: "Cite evidence",
           body: "Check the source date, method, and caveats in the evidence pack.",
           href: "#evidence",
@@ -146,7 +142,6 @@ export function renderPersistentPressureWatchroomPage(entries: PersistentPressur
           body: "Use this for the persistent-pressure page itself.",
           href: "/watch/persistent-pressure",
           cta: "Open watchroom",
-          codeLabel: "/watch/persistent-pressure",
           citationText: citation,
         },
         {
@@ -156,7 +151,6 @@ export function renderPersistentPressureWatchroomPage(entries: PersistentPressur
             : "No district evidence pack is available.",
           href: topDistrict && topDistrictRoutes ? topDistrictRoutes.districtEvidencePack(topDistrict.district.districtId) : "/districts",
           cta: topDistrict ? "Download district JSON" : "Open districts",
-          codeLabel: topDistrict && topDistrictRoutes ? topDistrictRoutes.districtEvidencePack(topDistrict.district.districtId) : "/districts",
         },
         {
           title: "Top geography pack",
@@ -165,7 +159,6 @@ export function renderPersistentPressureWatchroomPage(entries: PersistentPressur
             : "No state evidence pack is available.",
           href: topGeography ? buildPublicStateRoutes(topGeography.entry.profile).stateEvidencePack : "/data",
           cta: topGeography ? "Download state JSON" : "Open data",
-          codeLabel: topGeography ? buildPublicStateRoutes(topGeography.entry.profile).stateEvidencePack : "/data",
         },
       ],
     })}

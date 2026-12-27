@@ -95,7 +95,6 @@ export function renderComparePage(
           body: "Citation for this comparison.",
           href: comparePath,
           cta: "Open comparison",
-          codeLabel: comparePath,
           citationText: compareCitation,
         },
         {
@@ -103,7 +102,6 @@ export function renderComparePage(
           body: "Metrics, history, citation, and data links for the first district.",
           href: context.routes.districtEvidencePack(a.districtId),
           cta: "Download JSON",
-          codeLabel: context.routes.districtEvidencePack(a.districtId),
           citationText: aCitation,
         },
         {
@@ -111,7 +109,6 @@ export function renderComparePage(
           body: "Metrics, history, citation, and data links for the second district.",
           href: context.routes.districtEvidencePack(b.districtId),
           cta: "Download JSON",
-          codeLabel: context.routes.districtEvidencePack(b.districtId),
           citationText: bCitation,
         },
         {
@@ -119,7 +116,6 @@ export function renderComparePage(
           body: "State or Union Territory totals and district rows.",
           href: context.routes.stateEvidencePack,
           cta: "Download state JSON",
-          codeLabel: context.routes.stateEvidencePack,
         },
       ],
     })}
@@ -130,28 +126,24 @@ export function renderComparePage(
         "The comparison covers two districts in one lower-court geography. Check each district page for history and caveats.",
       steps: [
         {
-          eyebrow: "01",
           title: `${a.districtName} evidence`,
           body: "See the district's history, caveats, citation, and CSV export.",
           href: context.routes.district(a.districtId),
           cta: "Open evidence",
         },
         {
-          eyebrow: "02",
           title: `${b.districtName} evidence`,
           body: "See the same details for the second district.",
           href: context.routes.district(b.districtId),
           cta: "Open evidence",
         },
         {
-          eyebrow: "03",
           title: "Check movement",
           body: "See how either district changed between the two most recent readings.",
           href: context.routes.movers,
           cta: "Open movers",
         },
         {
-          eyebrow: "04",
           title: "Cite the method",
           body: "Check the method and source dates behind the comparison.",
           href: context.routes.methodology,

@@ -96,28 +96,24 @@ export function renderSupremeCourtOverviewPage(
         "Supreme Court totals are separate from High Court and district figures, which use different measures.",
       steps: [
         {
-          eyebrow: "01",
           title: "Read the aggregate",
           body: "Start with Supreme Court backlog pressure, clearance pace, and registered or unregistered pending totals.",
           href: context.routes.methodology,
           cta: "Read methodology",
         },
         {
-          eyebrow: "02",
           title: "Move to High Courts",
           body: "Open the High Court index for court-by-court pages with their own source boundaries and coverage labels.",
           href: "/high-courts",
           cta: "Browse High Courts",
         },
         {
-          eyebrow: "03",
           title: "Open lower courts",
           body: "Use the national map to reach state and district pages, movers, comparisons, and district evidence.",
           href: "/#map",
           cta: "Open map",
         },
         {
-          eyebrow: "04",
           title: "Data and citations",
           body: "Use the data, API, and press pages to cite these figures.",
           href: context.routes.data,
