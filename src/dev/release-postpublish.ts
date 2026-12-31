@@ -11,7 +11,7 @@ function parseArgs() {
 
   if (!publicationId || !baseUrl) {
     throw new Error(
-      "Usage: tsx src/dev/release-postpublish.ts [--state <HP|PB> | --state-slug <state-slug>] --publication-id <publication-id> --base-url <https://nyaaywatch.in> [--output <path>]",
+      "Usage: tsx src/dev/release-postpublish.ts [--state <state-code> | --state-slug <state-slug>] --publication-id <publication-id> --base-url <https://nyaaywatch.in> [--output <path>]",
     );
   }
 
