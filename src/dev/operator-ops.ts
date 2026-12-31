@@ -41,7 +41,7 @@ export function parseOperatorInvocation(args: string[]): OperatorInvocation {
 
   if (!rawCommand) {
     throw new Error(
-      "Usage: operator [--state <STATE_CODE> | --high-court <court-slug>] fetch [note] | inspect <run-id> | publications | publish <run-id> [note] | replay <run-id> [note] | rollback <publication-id> [note]",
+      "Usage: operator [--state <STATE_CODE> | --high-court <court-slug> | --supreme-court] fetch [note] | inspect <run-id> | publications | publish <run-id> [note] | replay <run-id> [note] | rollback <publication-id> [note]",
     );
   }
 
