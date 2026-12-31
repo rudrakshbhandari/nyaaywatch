@@ -23,9 +23,7 @@ async function main() {
   const connectPortStr = readFlag(args, "--connect-port");
   const baseUrl = readFlag(args, "--base-url") ?? process.env.OPERATOR_BASE_URL ?? process.env.BASE_URL;
   const operatorToken = process.env.OPERATOR_API_TOKEN;
-  const stateCode = resolveRemoteOperatorStateCode(
-    readFlag(args, "--state-slug") ?? readFlag(args, "--state") ?? process.env.STATE_SLUG,
-  );
+  const stateCode = resolveRemoteOperatorStateCode(args, process.env.STATE_SLUG);
   const highCourtSlug = resolveRemoteOperatorHighCourtSlug(readFlag(args, "--high-court") ?? process.env.HIGH_COURT_SLUG);
   const supremeCourt = resolveRemoteOperatorSupremeCourtSelection(
     hasFlag(args, "--supreme-court") ? readBooleanFlag(args, "--supreme-court") : process.env.SUPREME_COURT_ENABLED,
@@ -36,7 +34,7 @@ async function main() {
 
   if (!baseUrl || !operatorToken) {
     throw new Error(
-      "Usage: tsx src/dev/operator-remote.ts --base-url <https://nyaaywatch.in> [--state <HP|PB|HR|UK|RJ|UP> | --state-slug <state-slug> | --high-court <court-slug>] [--connect-host <alb-dns>] [--connect-port <443>] [--timeout-ms <900000>] <fetch|inspect|publications|publish|replay|rollback> [target-id] [note]",
+      "Usage: tsx src/dev/operator-remote.ts --base-url <https://nyaaywatch.in> [--state <state-code> | --state-slug <state-slug> | --high-court <court-slug> | --supreme-court] [--connect-host <origin-host>] [--connect-port <443>] [--timeout-ms <900000>] <fetch|inspect|publications|publish|replay|rollback> [target-id] [note]",
     );
   }
 

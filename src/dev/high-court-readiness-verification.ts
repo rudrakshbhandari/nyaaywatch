@@ -183,7 +183,7 @@ export async function verifyHighCourtInternalReadiness(
   const activePublication = publicationsResponse.publications.find((entry) => entry.isActive) ?? null;
   const publishCount = publicationsResponse.publications.filter((entry) => entry.publication.action === "publish").length;
   const rollbackCount = publicationsResponse.publications.filter((entry) => entry.publication.action === "rollback").length;
-  const replayedRunCount = runsResponse.runs.filter((run) => run.replayOfRunId !== null).length;
+  const replayedRunCount = runsResponse.runs.filter((run) => run.replayOfRunId !== null && run.status === "replayed").length;
   const hasPublishedSnapshot = detail.snapshot !== null && activePublication !== null;
   const referenceDateContractDefensible =
     detail.snapshot !== null &&

@@ -185,9 +185,6 @@ export function createApp(
       const origin = config.CANONICAL_HOST ? `https://${config.CANONICAL_HOST}` : "https://nyaaywatch.in";
       const urls: string[] = [
         origin + "/",
-        origin + "/districts",
-        origin + "/data",
-        origin + "/methodology",
         origin + "/api",
         origin + "/learn",
         origin + "/press",

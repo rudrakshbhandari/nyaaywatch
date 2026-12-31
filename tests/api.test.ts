@@ -418,6 +418,11 @@ describe("HTTP routes", () => {
 
     const sitemap = await request(app).get("/sitemap.xml");
     expect(sitemap.status).toBe(200);
+    const locations = [...sitemap.text.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
+    expect(new Set(locations).size).toBe(locations.length);
+    for (const path of ["/districts", "/data", "/methodology", "/api", "/states/himachal/api"]) {
+      expect(locations).toContain(`https://nyaaywatch.in${path}`);
+    }
     expect(sitemap.text).toContain("<loc>https://nyaaywatch.in/learn</loc>");
     expect(sitemap.text).toContain("<loc>https://nyaaywatch.in/watch</loc>");
     expect(sitemap.text).toContain("<loc>https://nyaaywatch.in/watch/backlog-concentration</loc>");
