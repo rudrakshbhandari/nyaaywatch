@@ -65,7 +65,7 @@ test.describe("public layout overflow", () => {
         { width: 390, height: 844 },
       ]) {
         await page.setViewportSize(viewport);
-        await page.goto(route);
+        expect((await page.goto(route))?.status()).toBe(200);
 
         const fitsViewport = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
         expect(fitsViewport).toBe(true);
@@ -168,7 +168,7 @@ test.describe("accessibility smoke", () => {
 
   for (const route of TRUST_ROUTES) {
     test(`has no critical axe violations on ${route}`, async ({ page }) => {
-      await page.goto(route);
+      expect((await page.goto(route))?.status()).toBe(200);
 
       const results = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa"])
