@@ -68,6 +68,7 @@ export function renderHome(snapshot: PublishedSnapshot, context: PublicPageConte
     })
     .join("");
 
+  const stateSlug = context.profile.stateSlug;
   const waitingRoom = renderWaitingRoom(snapshot);
 
   const body = `
@@ -79,6 +80,7 @@ export function renderHome(snapshot: PublishedSnapshot, context: PublicPageConte
       <div class="hero__cta">
         <a class="btn btn--primary" href="${context.routes.districts}">${escapeHtml(copy.ctaPrimary)} \u2192</a>
         <a class="btn btn--ghost" href="${context.routes.methodology}">${escapeHtml(copy.ctaSecondary)}</a>
+        <a class="btn btn--ghost" href="/subscribe?state=${encodeURIComponent(stateSlug)}">Get email updates</a>
       </div>
     </section>
 
@@ -229,7 +231,6 @@ export function renderHome(snapshot: PublishedSnapshot, context: PublicPageConte
     </section>
   `;
 
-  const stateSlug = context.profile.stateSlug;
   const ogDescription = `${model.pendingLakh} cases are waiting in ${context.profile.stateName}'s courts. The typical case has been waiting about ${model.typicalWaitMonths} months. NyaayWatch — court transparency for India.`;
 
   return renderPageShell({
