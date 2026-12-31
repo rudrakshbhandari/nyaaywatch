@@ -25,13 +25,21 @@ for (const mode of ["disabled scripts", "reduced motion", "missing observer"] as
   });
 }
 
-test("printing hides the active waiting room without dismissing it", async ({ page }) => {
+test("printing during the intro shows all four numbers before scrolling", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 300 });
   await page.goto("/states/himachal", { waitUntil: "domcontentloaded" });
   const intro = page.locator("#wr");
   await expect(intro).toBeVisible();
+  const cells = page.locator(".numbers__cell");
+  await expect(cells.first()).toHaveCSS("opacity", "0");
   await page.emulateMedia({ media: "print" });
   await expect(intro).toBeHidden();
   await expect(page.locator("main")).toBeVisible();
+  await expect(page.locator("body")).toHaveCSS("overflow", "visible");
+  await expect(cells).toHaveCount(4);
+  for (const cell of await cells.all()) {
+    await expect(cell).toHaveCSS("opacity", "1");
+  }
   await page.emulateMedia({ media: "screen" });
   await expect(intro).toBeVisible();
 });

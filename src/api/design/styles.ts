@@ -702,6 +702,7 @@ export const BASE_CSS = `
   @media print {
     @page { margin: 18mm; }
     body {
+      overflow: visible !important; /* Override the waiting room’s inline scroll lock. */
       background: #fff; color: #000;
       font-size: 10.5pt; line-height: 1.45;
       -webkit-print-color-adjust: exact; print-color-adjust: exact;

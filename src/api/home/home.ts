@@ -387,14 +387,16 @@ const HOME_PAGE_CSS = `
     border-top: 2px solid var(--accent);
     color: var(--accent-dark);
   }
-  .numbers__cell--reveal {
-    opacity: 0;
-    transform: translateY(12px);
-    transition: opacity 0.4s ease, transform 0.4s ease;
-  }
-  .numbers__cell--visible {
-    opacity: 1;
-    transform: translateY(0);
+  @media screen {
+    .numbers__cell--reveal {
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+    .numbers__cell--visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 
   /* --- watchlist cards --- */
