@@ -24,3 +24,14 @@ for (const mode of ["disabled scripts", "reduced motion", "missing observer"] as
     });
   });
 }
+
+test("printing hides the active waiting room without dismissing it", async ({ page }) => {
+  await page.goto("/states/himachal", { waitUntil: "domcontentloaded" });
+  const intro = page.locator("#wr");
+  await expect(intro).toBeVisible();
+  await page.emulateMedia({ media: "print" });
+  await expect(intro).toBeHidden();
+  await expect(page.locator("main")).toBeVisible();
+  await page.emulateMedia({ media: "screen" });
+  await expect(intro).toBeVisible();
+});
