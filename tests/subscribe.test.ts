@@ -83,15 +83,14 @@ describe("Subscribe and RSS routes", () => {
   });
 
   it("rejects invalid, used and expired links and renews only expired pending tokens", async () => {
-    const context = await createTestContext();
-    pools.push(context.pool);
+    const { app, context } = await createSubscriptionApp();
+    await seedTestSnapshot(context.publicServices.PB!);
     const service = new NewsletterService(context.pool, mailConfig);
-    const app = createTestApp(context.config, context.service, context.publicServices, context.highCourtServices, context.supremeCourtService, context.pool);
     const email = "renew@example.com";
-    const { token } = await service.subscribe(email, "HP");
+    const { token } = await service.subscribe(email, "PB");
     await context.pool.query("UPDATE newsletter_subscriptions SET token_issued_at = NOW() - INTERVAL '167 hours'");
     const issued = await context.pool.query("SELECT token_issued_at FROM newsletter_subscriptions");
-    expect((await service.subscribe(email, "HP")).token).toBe(token);
+    expect((await service.subscribe(email, "PB")).token).toBe(token);
     expect((await context.pool.query("SELECT token_issued_at FROM newsletter_subscriptions")).rows).toEqual(issued.rows);
     await context.pool.query("UPDATE newsletter_subscriptions SET token_issued_at = NOW() - INTERVAL '168 hours'");
     for (const badToken of ["unknown", token]) {
@@ -99,15 +98,27 @@ describe("Subscribe and RSS routes", () => {
       expect(invalid.status).toBe(400);
       expect(invalid.text).toContain("invalid, expired or already used");
       expect(invalid.text).not.toContain("already subscribed");
+      expect(invalid.text).toContain('href="/#lower-court-pages"');
+      expect(invalid.text).not.toContain(token);
     }
-    expect(await service.getConfirmedSubscribers("HP")).toEqual([]);
-    const next = await service.subscribe(email, "HP");
+    expect(await service.getConfirmedSubscribers("PB")).toEqual([]);
+    const home = await request(app).get("/").expect(200);
+    expect(home.text).toContain('id="lower-court-pages"');
+    expect(home.text).toContain('href="/states/punjab"');
+    const state = await request(app).get("/states/punjab").expect(200);
+    expect(state.text).toContain('href="/subscribe?state=punjab"');
+    const form = await request(app).get("/subscribe?state=punjab").expect(200);
+    expect(form.text).toContain('type="hidden" name="scope" value="punjab"');
+    await request(app).post("/subscribe").type("form").send({ email, scope: "punjab" }).expect(200);
+    const { rows } = await context.pool.query("SELECT scope, token FROM newsletter_subscriptions");
+    expect(rows.map((row) => row.scope)).toEqual(["PB"]);
+    const next = rows[0];
     expect(next.token).not.toBe(token);
     expect(await service.confirm(token)).toBe(false);
     await request(app).post(`/subscribe/confirm/${next.token}`).expect(200);
     await request(app).post(`/subscribe/confirm/${next.token}`).expect(400);
     await context.pool.query("UPDATE newsletter_subscriptions SET token_issued_at = NOW() - INTERVAL '170 hours'");
-    expect(await service.subscribe(email, "HP")).toEqual({ token: next.token, alreadyConfirmed: true });
+    expect(await service.subscribe(email, "PB")).toEqual({ token: next.token, alreadyConfirmed: true });
     expect(await service.unsubscribe(next.token)).toBe(true);
   });
 
