@@ -65,18 +65,23 @@ export async function runRemoteOperatorCommand(
   return text.length === 0 ? null : JSON.parse(text);
 }
 
-export function resolveRemoteOperatorStateCode(selected?: string) {
-  const trimmed = selected?.trim();
-  if (!trimmed) {
-    return undefined;
+export function resolveRemoteOperatorStateCode(args: string[], fallback?: string) {
+  const selectors: string[] = [];
+  for (const [index, arg] of args.entries()) {
+    const match = /^--state(?:-slug)?(?:=(.*))?$/s.exec(arg);
+    if (match) selectors.push((match[1] ?? args[index + 1] ?? "").trim());
   }
+  if (!selectors.length && fallback?.trim()) selectors.push(fallback.trim());
 
-  const profile = getStateProfileByCodeOrSlug(trimmed);
-  if (!profile) {
-    throw new Error(`Unsupported state selector: ${trimmed}`);
+  let stateCode: string | undefined;
+  for (const selector of selectors) {
+    if (!selector) throw new Error("A state selector cannot be blank.");
+    const profile = getStateProfileByCodeOrSlug(selector);
+    if (!profile) throw new Error(`Unsupported state selector: ${selector}`);
+    if (stateCode && stateCode !== profile.stateCode) throw new Error("Conflicting state selectors.");
+    stateCode = profile.stateCode;
   }
-
-  return profile.stateCode;
+  return stateCode;
 }
 
 export function resolveRemoteOperatorHighCourtSlug(selected?: string) {
