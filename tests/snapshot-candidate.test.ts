@@ -4,7 +4,6 @@ import { runAutoPublish } from "../src/ops/auto-publish-runner.js";
 import { PublishedSnapshotSchema, type PublishedSnapshot } from "../src/domain/snapshot-schema.js";
 import type { ExtractedNjdgMetrics, ExtractedNjdgSnapshot } from "../src/extract/njdg-html.js";
 import { buildSnapshotCandidate } from "../src/normalize/snapshot-candidate.js";
-import { evaluateAutoPublish } from "../src/ops/auto-publish-gate.js";
 
 function singleDistrictCapture(input: {
   capturedAt: string;
@@ -285,15 +284,15 @@ describe("snapshot candidate normalization", () => {
       pendingField: "pendingCases",
     } as const;
     const deps = { runOperator: vi.fn(), onReview: vi.fn() };
-    const scheduled = await runAutoPublish(request, deps);
-    expect(scheduled.action).toBe("skipped_review");
-    expect(scheduled.decision).toMatchObject({ previousPending: 7708, reason: "outlier_pending_delta" });
-    expect(scheduled.decision?.deltaFraction).toBeCloseTo(0.248, 3);
+    const firstCandidate = await runAutoPublish(request, deps);
+    expect(firstCandidate.action).toBe("skipped_review");
+    expect(firstCandidate.decision).toMatchObject({ previousPending: 7708, reason: "outlier_pending_delta" });
+    expect(firstCandidate.decision?.deltaFraction).toBeCloseTo(0.248, 3);
     expect(deps.runOperator).not.toHaveBeenCalled();
 
-    const sweep = await runAutoPublish({ ...request, previousPendingOverride: 8063 }, deps);
-    expect(sweep.action).toBe("published");
-    expect(sweep.decision?.deltaFraction).toBeCloseTo(0.193, 3);
+    const afterPriorPublish = await runAutoPublish({ ...request, previousPendingOverride: 8063 }, deps);
+    expect(afterPriorPublish.action).toBe("published");
+    expect(afterPriorPublish.decision?.deltaFraction).toBeCloseTo(0.193, 3);
     expect(deps.runOperator).toHaveBeenCalledOnce();
   });
 
@@ -344,21 +343,39 @@ describe("snapshot candidate normalization", () => {
     expect(candidate.trends.map((point) => point.pendingCases)).toEqual([7677, 7677, 7655, 7739, 7800]);
   });
 
-  it("keeps a same-date published pending as the auto-publish baseline", () => {
-    const previousSnapshots = [
-      historySnapshot({ referenceDateAt: "2026-04-20T00:00:00.000Z", pendingCases: 7655 }),
-      historySnapshot({ referenceDateAt: "2026-04-22T00:00:00.000Z", pendingCases: 7739 }),
-      historySnapshot({ referenceDateAt: "2026-07-08T02:44:02.606Z", pendingCases: 8063 }),
-    ];
-
+  it.each([
+    {
+      scenario: "identical timestamps",
+      capturedAt: "2026-07-08T02:44:02.606Z",
+      sourceSnapshotAt: null,
+      previousSnapshots: [
+        historySnapshot({ referenceDateAt: "2026-04-20T00:00:00.000Z", pendingCases: 7655 }),
+        historySnapshot({ referenceDateAt: "2026-04-22T00:00:00.000Z", pendingCases: 7739 }),
+        historySnapshot({ referenceDateAt: "2026-07-08T02:44:02.606Z", pendingCases: 8063 }),
+      ],
+      baseline: 7739,
+    },
+    {
+      scenario: "a shift from capture time to source midnight",
+      capturedAt: "2026-07-12T03:10:00.000Z",
+      sourceSnapshotAt: "2026-07-12T00:00:00.000Z",
+      previousSnapshots: [
+        historySnapshot({ referenceDateAt: "2026-07-11T02:44:00.000Z", pendingCases: 8000 }),
+        historySnapshot({ referenceDateAt: "2026-07-12T02:44:00.000Z", pendingCases: 8063 }),
+      ],
+      baseline: 8031.5,
+    },
+  ])("includes the same-day publish in the first baseline with $scenario", async ({
+    capturedAt, sourceSnapshotAt, previousSnapshots, baseline,
+  }) => {
     const candidate = buildSnapshotCandidate(
       singleDistrictCapture({
-        capturedAt: "2026-07-08T02:44:02.606Z",
+        capturedAt,
         stateCode: "MZ",
         stateName: "Mizoram",
         districtCode: "aizawl",
         districtName: "Aizawl",
-        sourceSnapshotAt: null,
+        sourceSnapshotAt,
         state: {
           pendingCases: 12000,
           institutedLastMonth: 968,
@@ -375,59 +392,23 @@ describe("snapshot candidate normalization", () => {
       previousSnapshots,
     );
 
-    expect(candidate.trends.at(-1)?.pendingCases).toBe(12000);
-    expect(candidate.trends.at(-2)?.pendingCases).toBe(8063);
-    expect(candidate.trends.at(-1)?.snapshotDate).toBe(candidate.trends.at(-2)?.snapshotDate);
-
-    const decision = evaluateAutoPublish({
-      qualityState: candidate.snapshot.qualityState,
-      currentPending: candidate.stats.pendingCases,
-      previousPending: candidate.trends.at(-2)?.pendingCases,
-    });
-    expect(decision.publish).toBe(false);
-    expect(decision.reason).toBe("outlier_pending_delta");
-  });
-
-  it("keeps a same-calendar-day captured_at publish when the new run uses source midnight", () => {
-    const previousSnapshots = [
-      historySnapshot({ referenceDateAt: "2026-07-11T02:44:00.000Z", pendingCases: 8000 }),
-      historySnapshot({ referenceDateAt: "2026-07-12T02:44:00.000Z", pendingCases: 8063 }),
-    ];
-
-    const candidate = buildSnapshotCandidate(
-      singleDistrictCapture({
-        capturedAt: "2026-07-12T03:10:00.000Z",
-        stateCode: "MZ",
-        stateName: "Mizoram",
-        districtCode: "aizawl",
-        districtName: "Aizawl",
-        sourceSnapshotAt: "2026-07-12T00:00:00.000Z",
-        state: {
-          pendingCases: 12000,
-          institutedLastMonth: 968,
-          disposedLastMonth: 814,
-          ageBuckets: {
-            lessThanOneYear: 7000,
-            oneToThreeYears: 3000,
-            threeToFiveYears: 1000,
-            fiveToTenYears: 900,
-            aboveTenYears: 100,
-          },
-        },
-      }),
-      previousSnapshots,
-    );
-
-    expect(candidate.snapshot.referenceDateAt).toBe("2026-07-12T00:00:00.000Z");
+    expect(candidate.snapshot.referenceDateAt).toBe(sourceSnapshotAt ?? capturedAt);
+    expect(candidate.trends.at(-1)?.snapshotDate).toBe(sourceSnapshotAt ?? capturedAt);
+    expect(candidate.trends.at(-2)?.snapshotDate).toBe(previousSnapshots.at(-1)?.snapshot.referenceDateAt);
     expect(candidate.trends.at(-1)?.pendingCases).toBe(12000);
     expect(candidate.trends.at(-2)?.pendingCases).toBe(8063);
 
-    const decision = evaluateAutoPublish({
-      qualityState: candidate.snapshot.qualityState,
-      currentPending: candidate.stats.pendingCases,
-      previousPending: candidate.trends.at(-2)?.pendingCases,
+    const result = await runAutoPublish({
+      scopeLabel: "Mizoram",
+      selector: { stateCode: "MZ" },
+      fetchResult: { run: { id: "mz-run" }, candidate },
+      pendingField: "pendingCases",
+    }, { runOperator: vi.fn(), onReview: vi.fn() });
+    expect(result.action).toBe("skipped_review");
+    expect(result.decision).toMatchObject({
+      publish: false,
+      previousPending: baseline,
+      reason: "outlier_pending_delta",
     });
-    expect(decision.publish).toBe(false);
-    expect(decision.reason).toBe("outlier_pending_delta");
   });
 });

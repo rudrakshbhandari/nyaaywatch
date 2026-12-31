@@ -33,13 +33,9 @@ describe("dedupeLineageByReferenceDate", () => {
     expect(dedupeLineageByReferenceDate(input, opts).map((e) => e.id)).toEqual(["a", "b", "c"]);
   });
 
-  it("re-sorts by reference date DESC even when input is shuffled by publication time", () => {
-    // Mirrors the post-backfill case: late orphans (24 April) were published
-    // after early orphans (21 April) in operator history, so DESC-by-publish
-    // would interleave them. Output should still read newest-reference-date
-    // first regardless of when the publish events fired.
+  it("sorts backfills by reference date even when the oldest date was published last", () => {
     const input: Entry[] = [
-      { id: "publish_21_today", refDate: "21 April 2026", publishedAt: "2026-04-25T21:00:00Z", refDateIso: "2026-04-21T00:00:00Z" },
+      { id: "publish_21_today", refDate: "21 April 2026", publishedAt: "2026-04-25T21:45:00Z", refDateIso: "2026-04-21T00:00:00Z" },
       { id: "publish_24_today", refDate: "24 April 2026", publishedAt: "2026-04-25T21:30:00Z", refDateIso: "2026-04-24T00:00:00Z" },
       { id: "publish_22_today", refDate: "22 April 2026", publishedAt: "2026-04-25T21:15:00Z", refDateIso: "2026-04-22T00:00:00Z" },
     ];
@@ -64,7 +60,6 @@ describe("dedupeLineageByReferenceDate", () => {
   });
 
   it("keeps the latest publication when the same reference date appears multiple times (ASC input)", () => {
-    // Mirrors the state lineage where loadHistoricalSnapshots returns ASC by sourceSnapshotAt.
     const iso = "2026-04-23T00:00:00Z";
     const input: Entry[] = [
       { id: "oldest", refDate: "23 April 2026", publishedAt: "2026-04-23T03:00:00Z", refDateIso: iso },
