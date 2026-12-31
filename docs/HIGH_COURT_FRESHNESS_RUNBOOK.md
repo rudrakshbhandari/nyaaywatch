@@ -33,6 +33,8 @@ npm run high-court:readiness -- --base-url=https://nyaaywatch.in --court-slug=<s
 npm run high-court:wave-readiness -- --base-url=https://nyaaywatch.in --court-slugs=<slug1>,<slug2>,<slug3>
 ```
 
+Only runs with a replay source and status `replayed` count towards replay readiness. A replay must finish publication before it counts, even if a separate rollback has already succeeded.
+
 ## Decision Tree
 
 ### A. Daily-fetch lag, public snapshot still fresh (`< 14 days`)

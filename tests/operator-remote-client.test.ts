@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   parseRemoteOperatorCommand,
   resolveRemoteOperatorHighCourtSlug,
+  resolveRemoteOperatorStateCode,
   runRemoteOperatorCommand,
 } from "../src/dev/operator-remote-client.js";
 
@@ -63,6 +64,24 @@ describe("remote operator client", () => {
       name: "fetch",
       note: "Internal Punjab proof fetch",
     });
+  });
+
+  it.each([
+    ["fetch", "--state=PB", "--state-slug=himachal-pradesh"],
+    ["publications", "--state", "PB", "--state=HP"],
+    ["--state-slug=punjab", "--state-slug", "himachal-pradesh", "fetch"],
+    ["fetch", "--state=", "--state-slug=punjab"],
+    ["publications", "--state-slug", "  "],
+    ["fetch", "--state"],
+    ["--state=unknown", "--state-slug=punjab", "publications"],
+  ])("rejects inconsistent or invalid remote state flags for %s", (...args) => {
+    expect(() => resolveRemoteOperatorStateCode(args, "punjab")).toThrow(/state selector/i);
+  });
+
+  it("uses the environment only when no explicit state flags are present", () => {
+    expect(resolveRemoteOperatorStateCode(["fetch"])).toBeUndefined();
+    expect(resolveRemoteOperatorStateCode(["publications"], "punjab")).toBe("PB");
+    expect(resolveRemoteOperatorStateCode(["--state=HP", "--state-slug", "himachal-pradesh", "fetch"], "punjab")).toBe("HP");
   });
 
   it("resolves the internal Punjab and Haryana pilot slug", () => {

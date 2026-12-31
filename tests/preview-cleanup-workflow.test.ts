@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -6,9 +7,9 @@ const reconcileWorkflow = readFileSync(".github/workflows/preview-reconcile.yml"
 const buildWorkflow = readFileSync(".github/workflows/azure-preview-build.yml", "utf8");
 const deployWorkflow = readFileSync(".github/workflows/azure-preview-deploy.yml", "utf8");
 
-function stepBody(name: string): string {
+function stepBody(name: string, source = workflow): string {
   const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const match = workflow.match(
+  const match = source.match(
     new RegExp(`- name: ${escapedName}\\n([\\s\\S]*?)(?=\\n      - name:|\\n?$)`),
   );
 
@@ -60,10 +61,27 @@ describe("preview cleanup workflow", () => {
     expect(reconcileWorkflow).toContain("schedule:");
     expect(reconcileWorkflow).toContain("AZURE_PREVIEW_CLIENT_ID");
     expect(reconcileWorkflow).toContain("az containerapp delete");
-    expect(reconcileWorkflow).toContain("Retry deletion of registry images for closed pull requests");
     expect(reconcileWorkflow).toContain("az acr repository list");
     expect(reconcileWorkflow).toContain("az acr repository delete");
-    expect(reconcileWorkflow).not.toContain("show-tags --name \"$AZURE_CONTAINER_REGISTRY\" --repository nyaaywatch --query \"[?starts_with(@, 'pr-$number-')]\" --output tsv 2>/dev/null || true");
     expect(reconcileWorkflow).not.toContain("pull_request:");
+  });
+
+  it("fails reconciliation when registry tags cannot be listed", () => {
+    const step = stepBody("Retry deletion of registry images for closed pull requests", reconcileWorkflow);
+    const script = step.split("run: |\n")[1];
+    expect(script).toBeTruthy();
+
+    const result = spawnSync("bash", ["-e", "-c", `
+      az() {
+        case "$1 $2 $3" in
+          "acr repository list") echo nyaaywatch ;;
+          "acr repository show-tags") return 42 ;;
+          *) return 1 ;;
+        esac
+      }
+      ${script}
+    `], { env: { PATH: "/usr/bin:/bin", AZURE_CONTAINER_REGISTRY: "test", OPEN_PR_NUMBERS: "" } });
+
+    expect(result.status).toBe(42);
   });
 });
