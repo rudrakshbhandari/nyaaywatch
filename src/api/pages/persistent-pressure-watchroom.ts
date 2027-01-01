@@ -1,5 +1,4 @@
-import type { DistrictSnapshot, PublishedSnapshot } from "../../domain/snapshot-schema.js";
-import type { NjdgStateProfile } from "../../geographies.js";
+import type { DistrictSnapshot } from "../../domain/snapshot-schema.js";
 import { escapeHtml } from "../../lib/html.js";
 import { renderPageShell } from "../design/shell.js";
 import { renderStatTile } from "../design/ui.js";
@@ -7,20 +6,15 @@ import { buildPublicStateRoutes } from "../public-state.js";
 import { SITE_ORIGIN } from "../share/site-origin.js";
 import { EVIDENCE_ENTRY_POINTS_CSS, EVIDENCE_ENTRY_POINTS_SCRIPT, renderEvidenceEntryPoints } from "./evidence-entry-points.js";
 import { INVESTIGATION_WORKFLOW_CSS, renderInvestigationWorkflow } from "./investigation-workflow.js";
-import { watchroomShell, WATCHROOM_PAGE_CSS, renderWatchroomSiblingNav, renderWatchroomTable } from "./watchroom-shared.js";
-
-export interface PersistentPressureWatchroomEntry {
-  profile: NjdgStateProfile;
-  snapshot: PublishedSnapshot;
-}
+import { type WatchroomEntry, watchroomShell, WATCHROOM_PAGE_CSS, renderWatchroomSiblingNav, renderWatchroomTable } from "./watchroom-shared.js";
 
 interface RankedDistrictEntry {
-  entry: PersistentPressureWatchroomEntry;
+  entry: WatchroomEntry;
   district: DistrictSnapshot;
 }
 
 interface RankedGeographyEntry {
-  entry: PersistentPressureWatchroomEntry;
+  entry: WatchroomEntry;
   flaggedDistricts: DistrictSnapshot[];
   topDistrict: DistrictSnapshot;
 }
@@ -30,7 +24,7 @@ function hasRepeatSignal(district: DistrictSnapshot): boolean {
   return flaggedInLastSix >= 2 && flaggedInLastSix <= lastSixWindow;
 }
 
-export function rankRepeatDistricts(entries: PersistentPressureWatchroomEntry[]) {
+export function rankRepeatDistricts(entries: WatchroomEntry[]) {
   return entries
     .flatMap((entry) =>
       entry.snapshot.districts
@@ -40,7 +34,7 @@ export function rankRepeatDistricts(entries: PersistentPressureWatchroomEntry[])
     .sort((a, b) => compareDistrictsByPersistence(a.district, b.district));
 }
 
-export function renderPersistentPressureWatchroomPage(entries: PersistentPressureWatchroomEntry[]): string {
+export function renderPersistentPressureWatchroomPage(entries: WatchroomEntry[]): string {
   const rankedDistricts = rankRepeatDistricts(entries);
   const shownDistricts = rankedDistricts.slice(0, 15);
 
@@ -275,11 +269,11 @@ function compareDistrictsByPersistence(a: DistrictSnapshot, b: DistrictSnapshot)
 
 function persistenceRate(district: DistrictSnapshot): number {
   const { flaggedInLastSix, lastSixWindow } = district.watchlistPersistence;
-  return lastSixWindow > 0 ? flaggedInLastSix / lastSixWindow : 0;
+  return flaggedInLastSix / lastSixWindow;
 }
 
 function formatPersistence(flagged: number, window: number): string {
-  return window > 0 ? `${flagged.toLocaleString("en-IN")} of ${window.toLocaleString("en-IN")}` : "N/A";
+  return `${flagged.toLocaleString("en-IN")} of ${window.toLocaleString("en-IN")}`;
 }
 
 function formatPersistenceShare(district: DistrictSnapshot): string {

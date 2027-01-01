@@ -1,5 +1,4 @@
 import type { PublishedSnapshot } from "../../domain/snapshot-schema.js";
-import type { NjdgStateProfile } from "../../geographies.js";
 import { escapeHtml } from "../../lib/html.js";
 import { renderPageShell } from "../design/shell.js";
 import { renderStatTile } from "../design/ui.js";
@@ -7,14 +6,9 @@ import { SITE_ORIGIN } from "../share/site-origin.js";
 import { rankOldCaseGeographies } from "./old-case-watchroom.js";
 import { rankRepeatDistricts } from "./persistent-pressure-watchroom.js";
 import { hasComparableTopFive, rankConcentrationGeographies } from "./backlog-concentration-watchroom.js";
-import { watchroomShell, WATCHROOM_PAGE_CSS, formatPercent } from "./watchroom-shared.js";
+import { type WatchroomEntry, watchroomShell, WATCHROOM_PAGE_CSS, formatPercent } from "./watchroom-shared.js";
 
-export interface WatchIndexEntry {
-  profile: NjdgStateProfile;
-  snapshot: PublishedSnapshot;
-}
-
-export function renderWatchIndexPage(entries: WatchIndexEntry[]): string {
+export function renderWatchIndexPage(entries: WatchroomEntry[]): string {
   const oldCaseSignals = rankOldCaseGeographies(entries);
   const persistentDistricts = rankRepeatDistricts(entries);
   const concentrationSignals = rankConcentrationGeographies(entries);
@@ -162,7 +156,7 @@ function describeOldCaseSignal(signal: ReturnType<typeof rankOldCaseGeographies>
   return `${signal.entry.profile.stateName}: ${formatPercent(signal.burden.threePlusYearsShare)} of pending cases are older than 3 years.`;
 }
 
-function describePersistentSignal(signal: { entry: WatchIndexEntry; district: PublishedSnapshot["districts"][number] } | null): string {
+function describePersistentSignal(signal: { entry: WatchroomEntry; district: PublishedSnapshot["districts"][number] } | null): string {
   if (!signal) {
     return "No repeat district signal is available right now.";
   }

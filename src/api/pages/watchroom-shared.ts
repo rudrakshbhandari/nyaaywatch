@@ -1,7 +1,13 @@
 import type { PublishedSnapshot } from "../../domain/snapshot-schema.js";
+import type { NjdgStateProfile } from "../../geographies.js";
 import { escapeHtml } from "../../lib/html.js";
 import { formatDate } from "../home/view-model.js";
 import type { PageShellOptions } from "../design/shell.js";
+
+export interface WatchroomEntry {
+  profile: NjdgStateProfile;
+  snapshot: PublishedSnapshot;
+}
 
 type WatchroomId = "old-case-burden" | "persistent-pressure" | "backlog-concentration";
 
@@ -44,7 +50,7 @@ export function renderWatchroomSiblingNav(activeId: WatchroomId): string {
 }
 
 export function watchroomShell(
-  entries: { snapshot: PublishedSnapshot }[],
+  entries: WatchroomEntry[],
   watchHref = "/watch",
 ): Pick<PageShellOptions, "activeNav" | "navLinks" | "footer"> {
   const latestReferenceDate = entries

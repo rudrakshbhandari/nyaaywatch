@@ -1,5 +1,4 @@
-import type { DistrictSnapshot, OldCaseBurden, PublishedSnapshot } from "../../domain/snapshot-schema.js";
-import type { NjdgStateProfile } from "../../geographies.js";
+import type { DistrictSnapshot, OldCaseBurden } from "../../domain/snapshot-schema.js";
 import { escapeHtml } from "../../lib/html.js";
 import { renderPageShell } from "../design/shell.js";
 import { renderStatTile } from "../design/ui.js";
@@ -8,25 +7,20 @@ import { SITE_ORIGIN } from "../share/site-origin.js";
 import { formatDate } from "../home/view-model.js";
 import { EVIDENCE_ENTRY_POINTS_CSS, EVIDENCE_ENTRY_POINTS_SCRIPT, renderEvidenceEntryPoints } from "./evidence-entry-points.js";
 import { INVESTIGATION_WORKFLOW_CSS, renderInvestigationWorkflow } from "./investigation-workflow.js";
-import { watchroomShell, WATCHROOM_PAGE_CSS, renderWatchroomSiblingNav, renderWatchroomTable, formatPercent } from "./watchroom-shared.js";
-
-export interface OldCaseWatchroomEntry {
-  profile: NjdgStateProfile;
-  snapshot: PublishedSnapshot;
-}
+import { type WatchroomEntry, watchroomShell, WATCHROOM_PAGE_CSS, renderWatchroomSiblingNav, renderWatchroomTable, formatPercent } from "./watchroom-shared.js";
 
 interface RankedStateEntry {
-  entry: OldCaseWatchroomEntry;
+  entry: WatchroomEntry;
   burden: OldCaseBurden;
 }
 
 interface RankedDistrictEntry {
-  entry: OldCaseWatchroomEntry;
+  entry: WatchroomEntry;
   district: DistrictSnapshot;
   burden: OldCaseBurden;
 }
 
-export function rankOldCaseGeographies(entries: OldCaseWatchroomEntry[]) {
+export function rankOldCaseGeographies(entries: WatchroomEntry[]) {
   return entries
     .flatMap((entry) =>
       entry.snapshot.stats.oldCaseBurden.state === "ok"
@@ -36,7 +30,7 @@ export function rankOldCaseGeographies(entries: OldCaseWatchroomEntry[]) {
     .sort((a, b) => b.burden.threePlusYearsShare - a.burden.threePlusYearsShare || b.burden.threePlusYearsCases - a.burden.threePlusYearsCases);
 }
 
-export function renderOldCaseWatchroomPage(entries: OldCaseWatchroomEntry[]): string {
+export function renderOldCaseWatchroomPage(entries: WatchroomEntry[]): string {
   const rankedStates = rankOldCaseGeographies(entries);
 
   const rankedDistricts = rankedStates
@@ -260,7 +254,7 @@ function renderDistrictTable(entries: RankedDistrictEntry[]): string {
   );
 }
 
-function renderMissingList(entries: OldCaseWatchroomEntry[]): string {
+function renderMissingList(entries: WatchroomEntry[]): string {
   const names = entries
     .map((entry) => entry.profile.stateName)
     .sort((a, b) => a.localeCompare(b, "en"))
