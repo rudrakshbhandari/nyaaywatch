@@ -257,15 +257,25 @@ export function createApp(
   }
 
   app.get(
-    "/v1/archive",
+    ["/v1/archive", "/v1/states/:stateSlug/archive"],
     async (request, response) => {
+      // Scoped routes check geography first. The legacy alias validates pagination before requiring HP.
+      const scoped = request.params.stateSlug !== undefined;
+      const resolved = scoped ? resolvePublicStateRequest(request, publicServices) : null;
+      if (scoped && !resolved) {
+        response.status(404).json({ error: LOWER_COURT_GEOGRAPHY_NOT_FOUND_JSON });
+        return;
+      }
       const pagination = readArchivePagination(request.query);
       if (!pagination) {
         response.status(400).json({ error: "Use a non-negative integer offset and a limit from 1 to 100." });
         return;
       }
-      const profile = getStateProfile(DEFAULT_PUBLIC_STATE_CODE);
-      const archive = await getRequiredPublicService(DEFAULT_PUBLIC_STATE_CODE, publicServices).listSnapshotArchive(pagination.offset, pagination.limit);
+      const { profile, service } = resolved ?? {
+        profile: getStateProfile(DEFAULT_PUBLIC_STATE_CODE),
+        service: getRequiredPublicService(DEFAULT_PUBLIC_STATE_CODE, publicServices),
+      };
+      const archive = await service.listSnapshotArchive(pagination.offset, pagination.limit);
       if (archive.total === 0) {
         response.status(404).json({ error: "No published snapshot history available." });
         return;
@@ -275,66 +285,31 @@ export function createApp(
     },
   );
 
-  app.get(
-    "/v1/states/:stateSlug/archive",
-    async (request, response) => {
-      const resolved = resolvePublicStateRequest(request, publicServices);
-      if (!resolved) {
-        response.status(404).json({ error: LOWER_COURT_GEOGRAPHY_NOT_FOUND_JSON });
-        return;
-      }
-      const pagination = readArchivePagination(request.query);
-      if (!pagination) {
-        response.status(400).json({ error: "Use a non-negative integer offset and a limit from 1 to 100." });
-        return;
-      }
-      const archive = await resolved.service.listSnapshotArchive(pagination.offset, pagination.limit);
-      if (archive.total === 0) {
-        response.status(404).json({ error: "No published snapshot history available." });
-        return;
-      }
-      applyPublishedDataCacheHeaders(response);
-      response.json(buildArchiveResponse({ type: "lower_court_state", code: resolved.profile.stateCode, name: resolved.profile.stateName }, archive));
-    },
-  );
+  const courtEndpoints = [
+    ["stats", "getStats"],
+    ["trends", "getTrends"],
+  ] as const;
 
-  app.get(
-    "/v1/high-courts/:courtSlug/stats",
-    async (request, response) => {
-      const resolved = resolvePublicHighCourtRequest(request, highCourtServices);
-      if (!resolved) {
-        response.status(404).json({ error: "High Court not found." });
-        return;
-      }
+  for (const [path, method] of courtEndpoints) {
+    app.get(
+      `/v1/high-courts/:courtSlug/${path}`,
+      async (request, response) => {
+        const resolved = resolvePublicHighCourtRequest(request, highCourtServices);
+        if (!resolved) {
+          response.status(404).json({ error: "High Court not found." });
+          return;
+        }
 
-      const payload = await resolved.service.getStats();
-      if (!payload) {
-        response.status(404).json({ error: "No published High Court snapshot available." });
-        return;
-      }
+        const payload = await resolved.service[method]();
+        if (!payload) {
+          response.status(404).json({ error: "No published High Court snapshot available." });
+          return;
+        }
 
-      response.json(payload);
-    },
-  );
-
-  app.get(
-    "/v1/high-courts/:courtSlug/trends",
-    async (request, response) => {
-      const resolved = resolvePublicHighCourtRequest(request, highCourtServices);
-      if (!resolved) {
-        response.status(404).json({ error: "High Court not found." });
-        return;
-      }
-
-      const payload = await resolved.service.getTrends();
-      if (!payload) {
-        response.status(404).json({ error: "No published High Court snapshot available." });
-        return;
-      }
-
-      response.json(payload);
-    },
-  );
+        response.json(payload);
+      },
+    );
+  }
 
   app.get(
     "/v1/high-courts/:courtSlug/archive",
@@ -359,43 +334,26 @@ export function createApp(
     },
   );
 
-  app.get(
-    "/v1/supreme-court/stats",
-    async (_request, response) => {
-      const resolved = resolvePublicSupremeCourtRequest(supremeCourtService);
-      if (!resolved) {
-        response.status(404).json({ error: "Supreme Court not found." });
-        return;
-      }
+  for (const [path, method] of courtEndpoints) {
+    app.get(
+      `/v1/supreme-court/${path}`,
+      async (_request, response) => {
+        const resolved = resolvePublicSupremeCourtRequest(supremeCourtService);
+        if (!resolved) {
+          response.status(404).json({ error: "Supreme Court not found." });
+          return;
+        }
 
-      const payload = await resolved.service.getStats();
-      if (!payload) {
-        response.status(404).json({ error: "No published Supreme Court snapshot available." });
-        return;
-      }
+        const payload = await resolved.service[method]();
+        if (!payload) {
+          response.status(404).json({ error: "No published Supreme Court snapshot available." });
+          return;
+        }
 
-      response.json(payload);
-    },
-  );
-
-  app.get(
-    "/v1/supreme-court/trends",
-    async (_request, response) => {
-      const resolved = resolvePublicSupremeCourtRequest(supremeCourtService);
-      if (!resolved) {
-        response.status(404).json({ error: "Supreme Court not found." });
-        return;
-      }
-
-      const payload = await resolved.service.getTrends();
-      if (!payload) {
-        response.status(404).json({ error: "No published Supreme Court snapshot available." });
-        return;
-      }
-
-      response.json(payload);
-    },
-  );
+        response.json(payload);
+      },
+    );
+  }
 
   app.get(
     "/v1/supreme-court/archive",
@@ -1399,13 +1357,13 @@ export function createApp(
       operatorOnly(config),
       async (request, response) => {
         const publicationId = readRouteParam(request.params.publicationId);
-        const resolved = await findPublicationServiceAcrossServices(publicationId, serviceMap);
-        if (!resolved) {
+        const service = await findPublicationServiceAcrossServices(publicationId, serviceMap);
+        if (!service) {
           response.status(404).json({ error: "Publication not found." });
           return;
         }
 
-        const result = await resolved.service.rollbackPublication(publicationId, request.body?.note);
+        const result = await service.rollbackPublication(publicationId, request.body?.note);
         response.status(201).json(result);
       },
     );
@@ -1802,9 +1760,8 @@ async function findPublicationServiceAcrossServices(publicationId: string, servi
       continue;
     }
 
-    const publication = (await service.listPublicationHistory()).find((entry) => entry.publication.id === publicationId);
-    if (publication) {
-      return { service, publication };
+    if ((await service.listPublicationHistory()).some((entry) => entry.publication.id === publicationId)) {
+      return service;
     }
   }
 
