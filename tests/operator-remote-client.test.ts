@@ -1,6 +1,6 @@
-import { createServer, type Server } from "node:http";
+import { createServer } from "node:http";
 
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import {
   parseRemoteOperatorCommand,
@@ -8,19 +8,9 @@ import {
   resolveRemoteOperatorStateCode,
   runRemoteOperatorCommand,
 } from "../src/dev/operator-remote-client.js";
+import { listen } from "./fixtures/verification.js";
 
 describe("remote operator client", () => {
-  const servers: Server[] = [];
-
-  afterEach(async () => {
-    while (servers.length > 0) {
-      await new Promise<void>((resolve, reject) => {
-        const server = servers.pop();
-        server?.close((error) => (error ? reject(error) : resolve()));
-      });
-    }
-  });
-
   it("sends state-scoped fetch requests through the base URL", async () => {
     let receivedBody = "";
     let receivedToken = "";
@@ -35,18 +25,12 @@ describe("remote operator client", () => {
         response.end(JSON.stringify({ ok: true }));
       });
     });
-    servers.push(server);
-
-    await new Promise<void>((resolve) => server.listen(0, resolve));
-    const address = server.address();
-    if (!address || typeof address === "string") {
-      throw new Error("Expected a TCP address.");
-    }
+    const baseUrl = await listen(server);
 
     const result = await runRemoteOperatorCommand(
       { name: "fetch", note: "UP fetch", stateCode: "UP" },
       {
-        baseUrl: `http://127.0.0.1:${address.port}`,
+        baseUrl,
         operatorToken: "remote-operator-token",
       },
     );
@@ -111,19 +95,13 @@ describe("remote operator client", () => {
         body: receivedBody,
       }));
     });
-    servers.push(server);
-
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-    const address = server.address();
-    if (!address || typeof address === "string") {
-      throw new Error("Expected a TCP address.");
-    }
+    const baseUrl = await listen(server);
 
     const result = await runRemoteOperatorCommand(command, {
       baseUrl: "http://nyaaywatch.in/",
       operatorToken: "remote-operator-token",
       connectHost: "127.0.0.1",
-      connectPort: address.port,
+      connectPort: Number(new URL(baseUrl).port),
     });
 
     expect(result).toEqual({ host: "nyaaywatch.in", path, method, token: "remote-operator-token", body });

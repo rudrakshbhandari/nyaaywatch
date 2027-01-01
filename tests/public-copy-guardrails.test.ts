@@ -1,11 +1,11 @@
 import request from "supertest";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
+import { createVerificationContext } from "./fixtures/verification.js";
 import {
   buildHaryanaTestSnapshot,
   buildPunjabTestSnapshot,
   createTestApp,
-  createTestContext,
   insertPublishedSnapshot,
   seedTestHighCourtSnapshot,
   seedTestSupremeCourtSnapshot,
@@ -28,17 +28,8 @@ const disallowedPublicPhrases = [
 ];
 
 describe("public copy guardrails", () => {
-  const pools: Array<{ end: () => Promise<void> }> = [];
-
-  afterEach(async () => {
-    while (pools.length > 0) {
-      await pools.pop()?.end();
-    }
-  });
-
   it("keeps public routes inside the published-snapshot and citation posture", async () => {
-    const context = await createTestContext();
-    pools.push(context.pool);
+    const context = await createVerificationContext();
     await seedTestSnapshot(context.service);
     await seedTestSupremeCourtSnapshot(context.supremeCourtService);
     await seedTestHighCourtSnapshot(context.highCourtServices.HPHC!);
@@ -146,8 +137,7 @@ describe("public copy guardrails", () => {
   });
 
   it("keeps Punjab state-scoped public routes inside the same trust posture", async () => {
-    const context = await createTestContext();
-    pools.push(context.pool);
+    const context = await createVerificationContext();
     await seedTestSnapshot(context.service);
     await insertPublishedSnapshot(context.pool, {
       publicationId: "publication_pb_guardrails",

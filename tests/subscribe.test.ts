@@ -1,8 +1,9 @@
 import request from "supertest";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { NewsletterService } from "../src/services/newsletter-service.js";
-import { createTestApp, createTestContext, insertHistoricalPublishedSnapshot, seedTestSnapshot } from "./helpers.js";
+import { createVerificationContext } from "./fixtures/verification.js";
+import { createTestApp, insertHistoricalPublishedSnapshot, seedTestSnapshot } from "./helpers.js";
 
 const beginSend = vi.fn(async () => ({ pollUntilDone: async () => ({ status: "Succeeded" }) }));
 vi.mock("@azure/communication-email", () => ({
@@ -17,17 +18,8 @@ const mailConfig = {
 };
 
 describe("Subscribe and RSS routes", () => {
-  const pools: Array<{ end: () => Promise<void> }> = [];
-
-  afterEach(async () => {
-    while (pools.length > 0) {
-      await pools.pop()?.end();
-    }
-  });
-
   async function createSubscriptionApp() {
-    const context = await createTestContext();
-    pools.push(context.pool);
+    const context = await createVerificationContext();
     await seedTestSnapshot(context.service);
     const app = createTestApp(
       { ...context.config, ...mailConfig },
@@ -64,8 +56,7 @@ describe("Subscribe and RSS routes", () => {
   });
 
   it("returns 503 instead of claiming delivery when email is disabled or fails", async () => {
-    const context = await createTestContext();
-    pools.push(context.pool);
+    const context = await createVerificationContext();
     const args = [context.service, context.publicServices, context.highCourtServices, context.supremeCourtService, context.pool] as const;
     const input = { email: "disabled@example.com", scope: "HP" };
     const disabled = await request(createTestApp(context.config, ...args)).post("/subscribe").type("form").send(input);
@@ -169,8 +160,7 @@ describe("Subscribe and RSS routes", () => {
   });
 
   it("keeps newsletter tokens private on redirects, parser errors and frozen writes", async () => {
-    const context = await createTestContext();
-    pools.push(context.pool);
+    const context = await createVerificationContext();
     const app = createTestApp({ ...context.config, MIGRATION_WRITE_FREEZE: true }, context.service);
     const confirm = "/subscribe/confirm/example";
     await request(app).get(confirm).set("Host", "nyaaywatch.com").expect(301)
@@ -183,8 +173,7 @@ describe("Subscribe and RSS routes", () => {
 
   it.each(["/subscribe/confirm/unavailable", "/unsubscribe/unavailable"])(
     "keeps token responses private even without a newsletter service at %s", async (path) => {
-      const context = await createTestContext();
-      pools.push(context.pool);
+      const context = await createVerificationContext();
       const app = createTestApp(context.config, context.service);
       await request(app).post(path).expect(503).expect("Cache-Control", "no-store").expect("Referrer-Policy", "no-referrer");
     },
@@ -326,8 +315,7 @@ describe("Subscribe and RSS routes", () => {
   });
 
   it("GET /states/himachal-pradesh/feed.xml returns valid RSS 2.0", async () => {
-    const context = await createTestContext();
-    pools.push(context.pool);
+    const context = await createVerificationContext();
     await seedTestSnapshot(context.service);
     const app = createTestApp(
       context.config,
@@ -348,8 +336,7 @@ describe("Subscribe and RSS routes", () => {
   });
 
   it("reports each publication's own headline figures in the RSS feed", async () => {
-    const context = await createTestContext();
-    pools.push(context.pool);
+    const context = await createVerificationContext();
     await insertHistoricalPublishedSnapshot(context.pool, {
       runId: "rss-older-run",
       snapshotId: "rss-older-snapshot",
@@ -395,8 +382,7 @@ describe("Subscribe and RSS routes", () => {
   });
 
   it("GET /states/unknown-state/feed.xml returns 404", async () => {
-    const context = await createTestContext();
-    pools.push(context.pool);
+    const context = await createVerificationContext();
     const app = createTestApp(
       context.config,
       context.service,

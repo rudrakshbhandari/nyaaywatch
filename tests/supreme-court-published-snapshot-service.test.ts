@@ -1,20 +1,11 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { PublicCacheInvalidationService } from "../src/services/public-cache-invalidation.js";
-import { createTestContext } from "./helpers.js";
+import { createVerificationContext } from "./fixtures/verification.js";
 
 describe("PublishedSupremeCourtSnapshotService", () => {
-  const pools: Array<{ end: () => Promise<void> }> = [];
-
-  afterEach(async () => {
-    while (pools.length > 0) {
-      await pools.pop()?.end();
-    }
-  });
-
   it("keeps a committed replay published when the cache purge fails", async () => {
-    const { pool, supremeCourtService: service } = await createTestContext();
-    pools.push(pool);
+    const { supremeCourtService: service } = await createVerificationContext();
     const captured = await service.captureRun();
     await service.publishRun(captured.run.id);
     const purge = vi.spyOn(PublicCacheInvalidationService.prototype, "invalidateSupremeCourtRoutes")
@@ -31,8 +22,7 @@ describe("PublishedSupremeCourtSnapshotService", () => {
   });
 
   it("captures and publishes a Supreme Court snapshot candidate through the internal lifecycle", async () => {
-    const { pool, supremeCourtService: service } = await createTestContext();
-    pools.push(pool);
+    const { supremeCourtService: service } = await createVerificationContext();
 
     const capture = await service.captureRun("Test Supreme Court capture.");
     expect(capture.run.scopeType).toBe("supreme_court");
