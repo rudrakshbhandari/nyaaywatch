@@ -501,6 +501,27 @@ describe("HTTP routes", () => {
     expect(punjabStats.body.snapshot.stateName).toBe("Punjab");
   });
 
+  it("keeps district previews and evidence independent of unrelated states", async () => {
+    const { pool, config, service, publicServices } = await createTestContext();
+    pools.push(pool);
+    await seedTestSnapshot(service);
+    const app = createTestApp(config, service, publicServices);
+    const unrelated = vi.spyOn(publicServices.PB!, "getPublishedSnapshot").mockRejectedValue(new Error("Punjab offline"));
+    const detail = vi.spyOn(service, "getDistrictDetail");
+
+    await request(app).get("/api").expect(200);
+    await request(app).get("/embed/district/kangra").expect(200);
+    await request(app).get("/embed/district/missing").expect(404);
+    await request(app).get("/og/district/kangra-square.png").expect(200);
+    await request(app).get("/og/district/missing.png").expect(404);
+    expect(detail).not.toHaveBeenCalled();
+
+    await request(app).get("/data/evidence/state.json").expect(200);
+    await request(app).get("/data/evidence/districts/kangra.json").expect(200);
+    expect(detail).toHaveBeenCalledWith("kangra");
+    expect(unrelated).not.toHaveBeenCalled();
+  });
+
   it("identifies each watchroom when no states have published data", async () => {
     const context = await createTestContext();
     pools.push(context.pool);

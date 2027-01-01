@@ -519,15 +519,15 @@ export function createApp(
       }
 
       const districtId = readRouteParam(request.params.districtId);
-      const context = buildPublicPageContext(resolved.profile, await listAvailablePublicProfiles(publicServices, resolved.profile));
-      const detail = await resolved.service.getDistrictDetail(districtId);
+      const routes = buildPublicStateRoutes(resolved.profile);
+      const detail = await resolved.service.getDistrict(districtId);
       if (!detail) {
         response.status(404).end();
         return;
       }
       response.removeHeader("X-Frame-Options");
       response.setHeader("Content-Security-Policy", "frame-ancestors *");
-      response.send(renderDistrictEmbedWidget(detail.snapshot, detail.district, context.routes.district(districtId)));
+      response.send(renderDistrictEmbedWidget(detail.snapshot, detail.district, routes.district(districtId)));
     },
   );
 
@@ -546,18 +546,10 @@ export function createApp(
     },
   );
 
-  app.get(
-    "/api",
-    async (_request, response) => {
-      const currentProfile = getStateProfile(DEFAULT_PUBLIC_STATE_CODE);
-      response.send(
-        renderApiPage(
-          buildPublicPageContext(currentProfile, await listAvailablePublicProfiles(publicServices, currentProfile)),
-          "national",
-        ),
-      );
-    },
-  );
+  app.get("/api", (_request, response) => {
+    const currentProfile = getStateProfile(DEFAULT_PUBLIC_STATE_CODE);
+    response.send(renderApiPage(buildPublicPageContext(currentProfile, []), "national"));
+  });
 
   app.get("/press", (_request, response) => {
     response.send(renderPressPage());
@@ -757,7 +749,7 @@ export function createApp(
         return;
       }
 
-      const context = buildPublicPageContext(resolved.profile, await listAvailablePublicProfiles(publicServices, resolved.profile));
+      const context = buildPublicPageContext(resolved.profile, []);
       response.json(buildStateEvidencePack(snapshot.payload, context));
     },
   );
@@ -778,7 +770,7 @@ export function createApp(
         return;
       }
 
-      const context = buildPublicPageContext(resolved.profile, await listAvailablePublicProfiles(publicServices, resolved.profile));
+      const context = buildPublicPageContext(resolved.profile, []);
       response.json(buildDistrictEvidencePack(payload.snapshot, payload.district, payload.history, context));
     },
   );

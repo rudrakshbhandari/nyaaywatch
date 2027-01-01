@@ -104,7 +104,7 @@ export function registerOgRoutes(
         const code = stateSlug === undefined ? DEFAULT_STATE_CODE : getPublicStateProfileBySlug(stateSlug)?.stateCode;
         const service = code && publicServices[code];
         if (!service) { res.status(404).end(); return; }
-        const detail = await service.getDistrictDetail(districtId);
+        const detail = await service.getDistrict(districtId);
         if (!detail) { res.status(404).end(); return; }
 
         const { district, snapshot } = detail;
