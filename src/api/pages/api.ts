@@ -2,11 +2,7 @@ import { renderPageShell } from "../design/shell.js";
 import type { PublicPageContext } from "../public-state.js";
 import { renderSectionHead } from "../design/ui.js";
 
-/**
- * /api — developer reference for the three public JSON endpoints. No snapshot
- * required; the page is static narrative + route documentation. CSV downloads
- * are linked from the applicable state-scoped data page rather than duplicated here.
- */
+/** Static API reference. No published snapshot is required. */
 export function renderApiPage(context: PublicPageContext, scope: "national" | "state"): string {
   const aggregateAdjective =
     scope === "national" ? "state or Union Territory-wide" : context.lowerCourtCopy.aggregateAdjective;

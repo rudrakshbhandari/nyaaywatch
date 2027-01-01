@@ -2,7 +2,7 @@ import type { DistrictSnapshot, PublishedSnapshot } from "../../domain/snapshot-
 import { escapeHtml, safeJsonForHtmlScript } from "../../lib/html.js";
 import { renderPageShell, snapshotFooter } from "../design/shell.js";
 import type { PublicPageContext } from "../public-state.js";
-import { infoIcon, renderBadge, renderSectionHead, renderStatTile } from "../design/ui.js";
+import { infoIcon, renderSectionHead, renderStatTile } from "../design/ui.js";
 import { formatDate } from "../home/view-model.js";
 import {
   canComputeClearancePace,
@@ -59,7 +59,7 @@ export function renderDistrictsPage(
   const highestBacklog = sortedByBacklog[0];
   const slowestClearance = findSlowestClearance(snapshot.districts);
   const comparisonHref =
-    highestBacklog && slowestClearance && highestBacklog.districtId !== slowestClearance.districtId
+    slowestClearance && highestBacklog.districtId !== slowestClearance.districtId
       ? context.routes.compare(highestBacklog.districtId, slowestClearance.districtId)
       : null;
   const districtSuggestions = safeJsonForHtmlScript(
@@ -89,10 +89,8 @@ export function renderDistrictsPage(
     <section class="stat-grid">
       ${renderStatTile({
         label: "Biggest backlog",
-        value: highestBacklog?.districtName ?? "—",
-        note: highestBacklog
-          ? `${highestBacklog.backlogCases.toLocaleString("en-IN")} cases waiting.`
-          : "No district data.",
+        value: highestBacklog.districtName,
+        note: `${highestBacklog.backlogCases.toLocaleString("en-IN")} cases waiting.`,
         tone: "accent",
       })}
       ${renderStatTile({
@@ -111,10 +109,8 @@ export function renderDistrictsPage(
       })}
       ${renderStatTile({
         label: "5+ year share in the biggest backlog",
-        value: highestBacklog ? formatShare(highestBacklog.oldCaseBurden.fivePlusYearsShare) : "—",
-        note: highestBacklog
-          ? `${highestBacklog.districtName}: share of pending cases older than 5 years.`
-          : "No district data.",
+        value: formatShare(highestBacklog.oldCaseBurden.fivePlusYearsShare),
+        note: `${highestBacklog.districtName}: share of pending cases older than 5 years.`,
         tone: "accent",
       })}
       ${renderStatTile({
@@ -139,7 +135,7 @@ export function renderDistrictsPage(
         {
           title: "Open a district",
           body: "Each district row links to its page with history, caveats, citation text, and CSV downloads.",
-          href: highestBacklog ? context.routes.district(highestBacklog.districtId) : context.routes.districts,
+          href: context.routes.district(highestBacklog.districtId),
           cta: "Inspect biggest backlog",
         },
         ...(comparisonHref ? [{
@@ -243,7 +239,7 @@ function renderControls(options: DistrictsPageOptions, context: PublicPageContex
       </form>
       <div class="controls__links">
         <a href="${context.routes.districts}">Reset filters</a>
-        <a href="${context.routes.districts}${escapeHtml(buildDistrictsHref({ ...options, view: "flagged" }))}">Only districts to watch</a>
+        <a href="${context.routes.districts}${escapeHtml(buildFlaggedDistrictsQuery(options))}">Only districts to watch</a>
         <a href="${context.routes.movers}">Snapshot movers</a>
         <a href="${context.routes.districtsCsv}">Download ${escapeHtml(context.lowerCourtCopy.aggregateAdjective)} CSV</a>
       </div>
@@ -368,19 +364,16 @@ function compareDistricts(
   return left.rank - right.rank;
 }
 
-function buildDistrictsHref(options: DistrictsPageOptions): string {
+function buildFlaggedDistrictsQuery(options: DistrictsPageOptions): string {
   const params = new URLSearchParams();
   if (options.search) {
     params.set("q", options.search);
   }
-  if (options.view !== "all") {
-    params.set("view", options.view);
-  }
+  params.set("view", "flagged");
   if (options.sort !== "rank") {
     params.set("sort", options.sort);
   }
-  const query = params.toString();
-  return query ? `?${query}` : "";
+  return `?${params}`;
 }
 
 const DISTRICTS_PAGE_CSS = `
