@@ -80,10 +80,9 @@ jobs:
               while IFS= read -r failure; do failures+=("$job_name: $failure"); done < <(printf '%s' "$validation" | node -e 'let d=""; process.stdin.on("data",c=>d+=c); process.stdin.on("end",()=>JSON.parse(d).failures.forEach(f=>console.log(f)))')
             fi
           done
-          TIER_JSON="$tier_json" FAILURES="$(printf '%s\n' "${failures[@]}" | jq -Rsc 'split("\n") | map(select(length > 0))')" node - <<'NODE'
+          TIER_JSON="$tier_json" node - <<'NODE'
           const fs = require("node:fs");
           const tiers = JSON.parse(process.env.TIER_JSON).map(({ failures, ...tier }) => ({ ...tier, failing: failures.length > 0 }));
-          const failures = JSON.parse(process.env.FAILURES);
           fs.writeFileSync("internal-fetch-schedule-summary.json", JSON.stringify({
             provider: "azure",
             tiers,
