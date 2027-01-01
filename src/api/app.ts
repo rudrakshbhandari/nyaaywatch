@@ -839,7 +839,6 @@ export function createApp(
 
       response.send(
         renderSupremeCourtOverviewPage(
-          resolved.profile,
           snapshot.payload,
           buildPublicSupremeCourtPageContext(resolved.profile),
         ),

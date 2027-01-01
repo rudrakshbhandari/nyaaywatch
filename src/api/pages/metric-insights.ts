@@ -2,8 +2,6 @@ import type { HighCourtPublishedSnapshot } from "../../domain/high-court-snapsho
 import type {
   BacklogConcentrationMetric,
   DistrictSnapshot,
-  MetricValue,
-  MissingMetricReason,
   OldCaseBurdenMetric,
 } from "../../domain/snapshot-schema.js";
 import type { SupremeCourtPublishedSnapshot } from "../../domain/supreme-court-snapshot-schema.js";
@@ -29,7 +27,7 @@ export function sourceReportsMissingMonthlyActivity(input: MonthlyActivityInputs
 }
 
 export function canComputeClearancePace(input: MonthlyActivityInputs): boolean {
-  return input.filedLastMonthCases > 0 && !sourceReportsMissingMonthlyActivity(input);
+  return input.filedLastMonthCases > 0;
 }
 
 export function findSlowestClearance(districts: DistrictSnapshot[]) {
@@ -134,37 +132,6 @@ export function describeBacklogMovement(share: number, windowLabel = "last month
   return `Filings and clearances did not move the pending pile ${windowLabel}.`;
 }
 
-export function formatBacklogMovementValue(metric: MetricValue): string {
-  if (metric.state === "missing") {
-    return "N/A";
-  }
-  const sign = metric.value > 0 ? "+" : "";
-  return `${sign}${metric.value.toFixed(1)}%`;
-}
-
-export function describeBacklogMovementMetric(metric: MetricValue, windowLabel = "last month"): string {
-  if (metric.state === "missing") {
-    if (metric.reason === "not-applicable") {
-      return "No pending cases on file, so backlog movement can't be computed.";
-    }
-    return "NJDG hasn't published last month's filings and clearances.";
-  }
-  return describeBacklogMovement(metric.value, windowLabel);
-}
-
-export function describeMissingMetric(reason: MissingMetricReason, inputLabel: string): string {
-  switch (reason) {
-    case "source-not-published":
-      return `NJDG hasn't published ${inputLabel}.`;
-    case "insufficient-history":
-      return `Need data from another month to start tracking ${inputLabel}.`;
-    case "incomplete-breakdown":
-      return `NJDG hasn't published a full ${inputLabel} breakdown.`;
-    case "not-applicable":
-      return `No pending cases on file, so ${inputLabel} can't be computed.`;
-  }
-}
-
 export function formatOldCaseBurdenValue(metric: OldCaseBurdenMetric): string {
   if (metric.state === "missing") {
     return "N/A";
@@ -201,20 +168,6 @@ export function describeBreakEven(clearancesNeeded: number, windowLabel = "last 
   return `Needed ${clearancesNeeded.toLocaleString("en-IN")} more clearances ${windowLabel} to break even.`;
 }
 
-export function formatBreakEvenValue(metric: MetricValue): string {
-  if (metric.state === "missing") {
-    return "N/A";
-  }
-  return metric.value.toLocaleString("en-IN");
-}
-
-export function describeBreakEvenMetric(metric: MetricValue, windowLabel = "last month"): string {
-  if (metric.state === "missing") {
-    return "NJDG hasn't published last month's filings and clearances.";
-  }
-  return describeBreakEven(metric.value, windowLabel);
-}
-
 export function calculateCatchUpClearancesPerMonth(
   pendingCases: number,
   filedCases: number,
@@ -229,23 +182,6 @@ export function describeCatchUp(clearancesPerMonth: number, period = "last month
     return `At the pace recorded ${period}, the 10% reduction scenario needed no extra clearances.`;
   }
   return `A 10% backlog cut in a year would need about ${clearancesPerMonth.toLocaleString("en-IN")} extra clearances per month.`;
-}
-
-export function formatCatchUpValue(metric: MetricValue): string {
-  if (metric.state === "missing") {
-    return "N/A";
-  }
-  return metric.value.toLocaleString("en-IN");
-}
-
-export function describeCatchUpMetric(metric: MetricValue): string {
-  if (metric.state === "missing") {
-    if (metric.reason === "not-applicable") {
-      return "No pending cases on file, so the 10% reduction scenario can't be computed.";
-    }
-    return "NJDG hasn't published last month's filings and clearances.";
-  }
-  return describeCatchUp(metric.value);
 }
 
 export function formatShare(value: number): string {
@@ -298,18 +234,9 @@ export function describeWatchlistPersistence(flagged: number, window: number): s
   return describeWatchlistPersistenceMetric(buildWatchlistPersistenceMetric(flagged, window));
 }
 
-export function calculateHighCourtOldCaseShare(snapshot: HighCourtPublishedSnapshot): number {
-  const total = Object.values(snapshot.ageBuckets).reduce((sum, value) => sum + value, 0);
-  if (total <= 0) {
-    return 0;
-  }
-  const fivePlus = snapshot.ageBuckets.fiveToTenYears + snapshot.ageBuckets.aboveTenYears;
-  return roundTo1((fivePlus / total) * 100);
-}
-
 export function summarizeHighCourtCaseTypeConcentration(snapshot: HighCourtPublishedSnapshot): {
   topFiveShare: number;
-  topCaseType: string | null;
+  topCaseType: string;
   topCaseShare: number;
 } | null {
   if (!snapshot.caseTypeBreakdown || snapshot.caseTypeBreakdown.length === 0 || snapshot.stats.pendingTotalCases <= 0) {
@@ -318,11 +245,11 @@ export function summarizeHighCourtCaseTypeConcentration(snapshot: HighCourtPubli
 
   const sortedCaseTypes = [...snapshot.caseTypeBreakdown].sort((left, right) => right.totalCases - left.totalCases);
   const topFiveCases = sortedCaseTypes.slice(0, 5).reduce((sum, item) => sum + item.totalCases, 0);
-  const topCase = sortedCaseTypes[0] ?? null;
+  const topCase = sortedCaseTypes[0];
   return {
     topFiveShare: roundTo1((topFiveCases / snapshot.stats.pendingTotalCases) * 100),
-    topCaseType: topCase?.caseType ?? null,
-    topCaseShare: topCase ? roundTo1((topCase.totalCases / snapshot.stats.pendingTotalCases) * 100) : 0,
+    topCaseType: topCase.caseType,
+    topCaseShare: roundTo1((topCase.totalCases / snapshot.stats.pendingTotalCases) * 100),
   };
 }
 
