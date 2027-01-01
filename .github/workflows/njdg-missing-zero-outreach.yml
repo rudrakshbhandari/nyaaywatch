@@ -61,7 +61,6 @@ jobs:
 
       - name: Sync NJDG outreach issue
         if: always()
-        id: sync_issue
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
         env:
           OUTREACH_OUTCOME: ${{ steps.outreach.outcome }}
@@ -95,56 +94,22 @@ jobs:
             });
 
             const existing = issues.find((issue) => issue.title === title || issue.body?.includes(marker));
-            let action = "noop";
-            let issueNumber = existing?.number ?? "";
-
+            const issuesApi = github.rest.issues;
             if (failed) {
+              const report = { ...context.repo, title, body };
               if (existing) {
-                await github.rest.issues.update({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  issue_number: existing.number,
-                  title,
-                  body,
-                });
-                action = "updated";
+                await issuesApi.update({ ...report, issue_number: existing.number });
               } else {
-                const created = await github.rest.issues.create({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  title,
-                  body,
-                });
-                action = "created";
-                issueNumber = String(created.data.number);
+                await issuesApi.create(report);
               }
             } else if (existing) {
-              action = "recovery-pending";
-              issueNumber = String(existing.number);
+              const issue = { ...context.repo, issue_number: existing.number };
+              await issuesApi.createComment({
+                ...issue,
+                body: `NJDG outreach recovered at ${new Date().toISOString()}.`,
+              });
+              await issuesApi.update({ ...issue, state: "closed" });
             }
-
-            core.setOutput("action", action);
-            core.setOutput("issue-number", issueNumber);
-
-      - name: Close recovered NJDG outreach issue
-        if: always() && steps.sync_issue.outputs.action == 'recovery-pending' && steps.outreach.outcome == 'success'
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          script: |
-            const issueNumber = Number("${{ steps.sync_issue.outputs.issue-number }}");
-            await github.rest.issues.createComment({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: issueNumber,
-              body: `NJDG outreach recovered at ${new Date().toISOString()}.`,
-            });
-            await github.rest.issues.update({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: issueNumber,
-              state: "closed",
-            });
 
       - name: Fail when NJDG outreach failed
         if: always()
