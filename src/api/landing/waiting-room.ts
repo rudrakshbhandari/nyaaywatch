@@ -1,6 +1,6 @@
 import type { PublishedSnapshot } from "../../domain/snapshot-schema.js";
 import { escapeHtml } from "../../lib/html.js";
-import { describeLowerCourtReferenceDate } from "../home/view-model.js";
+import { describeReferenceDate } from "../home/view-model.js";
 import { sourceReportsMissingMonthlyActivity } from "../pages/metric-insights.js";
 
 export function renderWaitingRoom(snapshot: PublishedSnapshot): string {
@@ -14,7 +14,7 @@ export function renderWaitingRoom(snapshot: PublishedSnapshot): string {
   <div class="wr__inner">
     <p class="wr__eyebrow">THE WAITING ROOM</p>
     <p class="wr__line" id="wr-l1">District courts in ${escapeHtml(meta.stateName)}</p>
-    <p class="wr__line" id="wr-l2">Pending cases · <strong>${stats.pendingCases.toLocaleString("en-IN")}</strong><br>NJDG · ${escapeHtml(describeLowerCourtReferenceDate(meta))}</p>
+    <p class="wr__line" id="wr-l2">Pending cases · <strong>${stats.pendingCases.toLocaleString("en-IN")}</strong><br>NJDG · ${escapeHtml(describeReferenceDate(meta))}</p>
     <p class="wr__line" id="wr-l3">${activity}</p>
     <button class="wr__skip" id="wr-skip" aria-label="Skip intro">Skip →</button>
   </div>

@@ -16,13 +16,7 @@ export function renderNationalHome(input: {
   lowerCourtContext: PublicPageContext;
   stateMapEntries: IndiaMapStateEntry[];
 }): string {
-  const model = buildNationalHomeViewModel({
-    supremeCourtSnapshot: input.supremeCourtSnapshot,
-    highCourtEntries: input.highCourtEntries,
-    lowerCourtSnapshot: input.lowerCourtSnapshot,
-    lowerCourtProfile: input.lowerCourtContext.profile,
-    stateMapEntries: input.stateMapEntries,
-  });
+  const model = buildNationalHomeViewModel(input);
   const supremeRoutes = buildPublicSupremeCourtRoutes();
   const lowerCourtSelectorHref = "#lower-court-pages";
 
@@ -109,8 +103,6 @@ export function renderNationalHome(input: {
   const scThroughSentence = scReferenceIso ? `Through ${formatDate(scReferenceIso)}.` : "";
   const scTrendLineSentence = scFinalized.length >= 2 ? "Trend line compares finalized months." : "";
   const scFlowInfoBody = [scThroughSentence, scTrendLineSentence].filter(Boolean).join(" ");
-  const scGapDirectionSentence = describeMtdGapDirection(input.supremeCourtSnapshot);
-  const scGapSignal = describeMtdGapSignal(input.supremeCourtSnapshot);
 
   const tocItems = [
     { id: "hero", index: "01", label: "At a glance" },
@@ -201,14 +193,17 @@ export function renderNationalHome(input: {
               ${renderStatTile({
                 label: "Backlog change this month",
                 value: model.supremeCourt.monthlyGapDisplay ?? "—",
-                note: scGapDirectionSentence,
+                note: describeMtdGapDirection(model.supremeCourt.snapshot),
                 infoDetail: scFlowInfoBody
                   ? { term: "Backlog change", body: scFlowInfoBody }
                   : undefined,
                 series: scGapSeries,
                 seriesLabel: "Backlog change across finalized months",
                 deltaDirectionHint: "up-is-bad",
-                trendSignal: scGapSignal,
+                trendSignal: describePileTrend(
+                  model.supremeCourt.snapshot.stats.institutedLastMonthTotalCases,
+                  model.supremeCourt.snapshot.stats.disposedLastMonthTotalCases,
+                ),
               })}
             `
             : `
@@ -373,11 +368,8 @@ export function renderNationalHome(input: {
 }
 
 function describeMtdGapDirection(
-  snapshot: import("../../domain/supreme-court-snapshot-schema.js").SupremeCourtPublishedSnapshot | null,
+  snapshot: import("../../domain/supreme-court-snapshot-schema.js").SupremeCourtPublishedSnapshot,
 ): string {
-  if (!snapshot) {
-    return "Filed minus cleared this month.";
-  }
   const gap = snapshot.stats.institutedLastMonthTotalCases - snapshot.stats.disposedLastMonthTotalCases;
   if (gap > 0) {
     return "More cases have been filed than cleared this month.";
@@ -386,15 +378,6 @@ function describeMtdGapDirection(
     return "More cases have been cleared than filed this month.";
   }
   return "Filings and clearances have matched this month.";
-}
-
-function describeMtdGapSignal(
-  snapshot: import("../../domain/supreme-court-snapshot-schema.js").SupremeCourtPublishedSnapshot | null,
-) {
-  if (!snapshot) {
-    return { tone: "neutral" as const, label: "Steady" };
-  }
-  return describePileTrend(snapshot.stats.institutedLastMonthTotalCases, snapshot.stats.disposedLastMonthTotalCases);
 }
 
 function buildPendingTrendSeries(

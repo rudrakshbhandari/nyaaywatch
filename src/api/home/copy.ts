@@ -123,8 +123,6 @@ export function buildCopy(
   } as const;
 }
 
-export type HomeCopy = ReturnType<typeof buildCopy>;
-
 function buildHeroLede(
   model: HomeViewModel,
   longWaitCount: number,
