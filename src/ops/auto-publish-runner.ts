@@ -132,12 +132,7 @@ async function hasPublishedRun(
 ): Promise<boolean> {
   try {
     const result = await runOperator({ ...selector, command: "publications" }, rawEnv);
-    const entries: unknown[] = Array.isArray(result)
-      ? result
-      : result && typeof result === "object" && Array.isArray((result as Record<string, unknown>).publications)
-        ? (result as Record<string, unknown>).publications as unknown[]
-        : [];
-    const latest = entries[0];
+    const latest: unknown = Array.isArray(result) ? result[0] : undefined;
     if (!latest || typeof latest !== "object") {
       return false;
     }

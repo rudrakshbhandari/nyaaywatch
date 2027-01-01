@@ -30,6 +30,11 @@ export async function runScheduledSupremeCourtFetch(
   rawEnv: NodeJS.ProcessEnv = process.env,
 ): Promise<ScheduledSupremeCourtFetchSummary> {
   const profile = getReviewedSupremeCourtProfileForScheduledFetch();
+  const target = {
+    courtCode: profile.courtCode,
+    courtSlug: profile.courtSlug,
+    courtName: profile.courtName,
+  };
   const normalizedNotePrefix = normalizeScheduledSupremeCourtFetchNotePrefix(notePrefix);
   const note = buildScheduledSupremeCourtFetchNote(profile, normalizedNotePrefix);
 
@@ -50,11 +55,7 @@ export async function runScheduledSupremeCourtFetch(
 
     return {
       notePrefix: normalizedNotePrefix,
-      target: {
-        courtCode: profile.courtCode,
-        courtSlug: profile.courtSlug,
-        courtName: profile.courtName,
-      },
+      target,
       ok: true,
       runId,
     };
@@ -63,11 +64,7 @@ export async function runScheduledSupremeCourtFetch(
     console.error(`Scheduled internal Supreme Court fetch failed for ${profile.courtSlug}: ${message}`);
     return {
       notePrefix: normalizedNotePrefix,
-      target: {
-        courtCode: profile.courtCode,
-        courtSlug: profile.courtSlug,
-        courtName: profile.courtName,
-      },
+      target,
       ok: false,
       error: message,
     };

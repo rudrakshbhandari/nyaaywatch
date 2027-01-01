@@ -140,6 +140,35 @@ describe("public alpha ops verification", () => {
     expect(() => assertPublicAlphaOperationsHealthy(summary)).not.toThrow();
   });
 
+  it.each([
+    { final: "HTTP", expected: "Expected https://nyaaywatch.in/operator/runs?stateCode=HP to return 200, received 503" },
+    { final: "exception", expected: "Failed to fetch https://nyaaywatch.in/operator/runs?stateCode=HP after transient retries: timeout" },
+  ])("reports the final $final error after both retry delays", async ({ final, expected }) => {
+    listPublicStateProfiles.mockReturnValueOnce([{ stateCode: "HP", stateName: "Himachal Pradesh", stateSlug: "himachal-pradesh" }]);
+    verifyPublicRelease.mockResolvedValueOnce(release("2026-06-01T00:00:00.000Z", "2026-06-01T03:00:00.000Z", 0));
+    fetchMock.mockRejectedValueOnce(new Error("connection reset")).mockResolvedValueOnce(new Response(null, { status: 502 }));
+    if (final === "HTTP") {
+      fetchMock.mockResolvedValueOnce(new Response(null, { status: 503 }));
+    } else {
+      fetchMock.mockRejectedValueOnce(new Error("timeout"));
+    }
+
+    const { verifyPublicAlphaOperations } = await import("../src/dev/public-alpha-ops.js");
+    vi.useFakeTimers();
+    try {
+      const sweep = verifyPublicAlphaOperations("https://nyaaywatch.in", { operatorToken: "operator-test-token" });
+      await vi.advanceTimersByTimeAsync(249);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(1);
+      expect((await sweep).targets[0].error).toBe(expected);
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("covers public High Court and Supreme Court release targets in the ops sweep", async () => {
     listPublicStateProfiles.mockReturnValueOnce([]);
     listPublicHighCourtProfiles.mockReturnValueOnce([

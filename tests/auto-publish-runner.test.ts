@@ -190,9 +190,18 @@ describe("runAutoPublish", () => {
     expect(outcome.decision?.previousPending).toBe(10000);
   });
 
-  it("notifies with failure subject when the publish call throws", async () => {
+  it.each([
+    { scenario: "unavailable", history: undefined },
+    { scenario: "an HTTP envelope", history: { publications: [{ run: { id: "run_abc" } }] } },
+    { scenario: "a different latest run", history: [{ run: { id: "other" } }, { run: { id: "run_abc" } }] },
+  ])("reports publish failure when publication history is $scenario", async ({ history }) => {
     const notifier = makeNotifier();
-    const runOperator = vi.fn().mockRejectedValue(new Error("boom"));
+    const runOperator = vi.fn().mockRejectedValueOnce(new Error("boom"));
+    if (history) {
+      runOperator.mockResolvedValueOnce(history);
+    } else {
+      runOperator.mockRejectedValueOnce(new Error("history unavailable"));
+    }
 
     const outcome = await runAutoPublish(
       {
