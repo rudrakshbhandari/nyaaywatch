@@ -61,7 +61,7 @@ export function renderDistrictsPage(
   const comparisonHref =
     highestBacklog && slowestClearance && highestBacklog.districtId !== slowestClearance.districtId
       ? context.routes.compare(highestBacklog.districtId, slowestClearance.districtId)
-      : context.routes.districts;
+      : null;
   const districtSuggestions = safeJsonForHtmlScript(
     snapshot.districts.map((d) => ({
       name: d.districtName,
@@ -128,8 +128,7 @@ export function renderDistrictsPage(
 
     ${renderInvestigationWorkflow({
       headline: "Explore the district list.",
-      lede:
-        "Sort the table, open a district page, compare two districts in this geography, or check how the numbers changed over time.",
+      lede: "Sort the table, open a district page, or check how the numbers changed over time.",
       steps: [
         {
           title: "Sort for pressure",
@@ -143,12 +142,12 @@ export function renderDistrictsPage(
           href: highestBacklog ? context.routes.district(highestBacklog.districtId) : context.routes.districts,
           cta: "Inspect biggest backlog",
         },
-        {
+        ...(comparisonHref ? [{
           title: "Compare two signals",
           body: "Compare two districts within this geography. The comparison does not represent the whole state or Union Territory.",
           href: comparisonHref,
           cta: "Open comparison",
-        },
+        }] : []),
         {
           title: "Check movement",
           body: "Movers compares two readings when at least two are available, showing recent change alongside case counts.",
