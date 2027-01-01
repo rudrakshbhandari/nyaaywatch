@@ -65,6 +65,26 @@ describe("renderStatTile — optional sparkline + delta", () => {
     expect(html).not.toContain("stat-tile__delta--bad");
   });
 
+  it.each([
+    { series: [1, 2, 1] },
+    { series: [0, 1, 0] },
+    { series: [10000, 9999] },
+  ])("keeps the sparkline without a chip for zero displayed change in $series", ({ series }) => {
+    const html = renderStatTile({ label: "Pending", value: String(series.at(-1)), series });
+    expect(html).toContain('<svg class="sparkline"');
+    expect(html).not.toContain("stat-tile__delta");
+  });
+
+  it("shows an absolute change from zero using only finite points", () => {
+    const html = renderStatTile({
+      label: "Backlog change",
+      value: "−1,500",
+      series: [NaN, 0, -1500, Infinity],
+    });
+    expect(html).toContain('<circle cx="94.0" cy="26.0"');
+    expect(html).toContain('stat-tile__delta--good">−1.5k</span>');
+  });
+
   it("keeps a current condition signal visible when a sparkline is present", () => {
     const html = renderStatTile({
       label: "Backlog change this month",

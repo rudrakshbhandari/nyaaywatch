@@ -500,28 +500,6 @@ export const BASE_CSS = `
     -webkit-overflow-scrolling: touch;
   }
 
-  /* --- meta-row (tight list of label:value pairs) --- */
-  .meta-row {
-    display: flex; flex-wrap: wrap; gap: 22px 34px;
-    margin: 0 0 28px; padding: 16px 0 18px;
-    border-top: 1px solid var(--rule);
-    border-bottom: 1px solid var(--rule);
-    font-size: 13px;
-  }
-  .meta-row > div { display: flex; align-items: baseline; gap: 10px; }
-  .meta-row dt {
-    margin: 0;
-    font-family: "IBM Plex Mono", ui-monospace, monospace;
-    font-size: 11px; font-weight: 600;
-    text-transform: uppercase; letter-spacing: 0.12em;
-    color: var(--ink-muted);
-  }
-  .meta-row dd {
-    margin: 0;
-    font-weight: 600; color: var(--ink);
-    font-variant-numeric: lining-nums tabular-nums;
-  }
-
   /* --- badges --- */
   .badge {
     display: inline-flex; align-items: center; gap: 6px;

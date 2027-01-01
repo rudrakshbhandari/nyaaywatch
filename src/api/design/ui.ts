@@ -193,13 +193,13 @@ function renderSparklineSvg(series: number[], ariaLabel: string): string {
   const pad = 2;
   const min = Math.min(...series);
   const max = Math.max(...series);
-  const range = max - min || 1;
+  const range = max - min;
   const points = series.map((value, index) => {
     const x = pad + (index * (width - pad * 2)) / (series.length - 1);
     const y = height - pad - ((value - min) / range) * (height - pad * 2);
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   });
-  const lastPoint = points[points.length - 1]?.split(",") ?? ["0", "0"];
+  const lastPoint = points[points.length - 1].split(",");
   return `<svg class="sparkline" viewBox="0 0 ${width} ${height}" aria-label="${escapeHtml(ariaLabel)}" role="img">
     <polyline points="${points.join(" ")}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
     <circle cx="${lastPoint[0]}" cy="${lastPoint[1]}" r="2" fill="currentColor" />
@@ -212,47 +212,15 @@ function renderDeltaChip(
 ): string {
   const first = series[0];
   const last = series[series.length - 1];
-  if (first === undefined || last === undefined) return "";
-  let display: string;
-  let direction: "up" | "down" | "flat";
-  if (first === 0) {
-    const diff = last - first;
-    if (diff === 0) {
-      direction = "flat";
-      display = "";
-    } else if (diff > 0) {
-      display = `+${formatCompactNumber(diff)}`;
-      direction = "up";
-    } else {
-      display = `−${formatCompactNumber(Math.abs(diff))}`;
-      direction = "down";
-    }
-  } else {
-    const pct = ((last - first) / Math.abs(first)) * 100;
-    const rounded = Math.round(pct * 10) / 10;
-    if (rounded === 0) {
-      direction = "flat";
-      display = "";
-    } else if (rounded > 0) {
-      display = `+${rounded.toFixed(1)}%`;
-      direction = "up";
-    } else {
-      display = `−${Math.abs(rounded).toFixed(1)}%`;
-      direction = "down";
-    }
-  }
-  // "Flat" = no chip. A row of "flat flat flat flat" chips across the hero
-  // tiles read as noise, not signal; the sparkline itself already shows the
-  // series going nowhere.
-  if (direction === "flat") return "";
-  const sentiment =
-    options.hint === "up-is-bad"
-      ? direction === "up"
-        ? "bad"
-        : "good"
-      : direction === "up"
-        ? "good"
-        : "bad";
+  const diff = last - first;
+  const change = first === 0 ? diff : Math.round((diff / Math.abs(first)) * 100 * 10) / 10;
+  if (change === 0) return "";
+
+  const rising = change > 0;
+  const magnitude = Math.abs(change);
+  const amount = first === 0 ? formatCompactNumber(magnitude) : `${magnitude.toFixed(1)}%`;
+  const display = `${rising ? "+" : "−"}${amount}`;
+  const sentiment = rising === (options.hint === "up-is-good") ? "good" : "bad";
   const label = options.label ? `${options.label} ` : "";
   return `<span class="stat-tile__delta stat-tile__delta--${sentiment}">${escapeHtml(`${label}${display}`)}</span>`;
 }
