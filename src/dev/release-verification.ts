@@ -358,7 +358,8 @@ async function fetchWithTransientRetry(url: string, expectedStatus: number): Pro
         const body = await readResponse(url, response, expectedStatus);
         return { body, response };
       }
-      await response.body?.cancel();
+      // A broken body can reject cancellation even though the status warrants a retry.
+      await response.body?.cancel().catch(() => {});
     } catch (error) {
       if (error instanceof SyntaxError || (response && response.status !== expectedStatus)) {
         throw error;

@@ -702,6 +702,7 @@ export const BASE_CSS = `
   @media print {
     @page { margin: 18mm; }
     body {
+      overflow: visible !important; /* Override the waiting room’s inline scroll lock. */
       background: #fff; color: #000;
       font-size: 10.5pt; line-height: 1.45;
       -webkit-print-color-adjust: exact; print-color-adjust: exact;
@@ -709,7 +710,7 @@ export const BASE_CSS = `
     .masthead, .state-switcher, .ticker, .colophon,
     .btn, .info, .anchor-link, .hero__cta, .national-hero__cta,
     .district-hero__crumb, .district-col__cta, .cite-block__copy,
-    .waiting-room, .waiting-room__overlay { display: none !important; }
+    .wr { display: none !important; }
     main { max-width: none; padding: 0; }
     a { color: #000; text-decoration: underline; }
     a[href^="http"]::after,

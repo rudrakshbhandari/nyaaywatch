@@ -22,6 +22,10 @@
    extraction and normalization steps.
 5. **Rollback:** append a publication event that restores a prior snapshot.
 
+A run keeps its original completion time when published. The daily fetch
+monitor uses that time to measure capture cadence. Use the publication event
+for the time the snapshot became public.
+
 A superseded candidate stays ineligible for direct publication even if the
 newer publication is later rolled back. If the historical source evidence
 needs to be corrected or reprocessed, explicitly replay the stored raw capture
