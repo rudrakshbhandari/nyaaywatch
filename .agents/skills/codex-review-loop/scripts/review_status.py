@@ -42,10 +42,9 @@ class Snapshot:
     checks: list[dict[str, Any]]
 
 
-def gh_json(*args: str, accepted: set[int] | None = None) -> Any:
-    accepted = accepted or {0}
+def gh_json(*args: str) -> Any:
     result = subprocess.run(["gh", *args], capture_output=True, text=True)
-    if result.returncode not in accepted or not result.stdout.strip():
+    if result.returncode != 0 or not result.stdout.strip():
         detail = result.stderr.strip() or result.stdout.strip() or "no output"
         raise GitHubError(detail)
     try:
@@ -81,7 +80,7 @@ def required_check_snapshot(
         if not isinstance(checks, list):
             raise GitHubError("required checks response was not a JSON array")
     else:
-        detail = result.stderr.strip() or result.stdout.strip() or "no output"
+        detail = result.stderr.strip() or "no output"
         expected_empty = re.search(
             r"no (?:required )?checks reported on the .+ branch",
             detail,
