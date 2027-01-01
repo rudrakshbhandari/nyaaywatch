@@ -238,7 +238,7 @@ export function renderHighCourtOverviewPage(
           })}
           ${renderStatTile({
             label: "Largest case type",
-            value: caseTypeConcentration.topCaseType ?? "—",
+            value: caseTypeConcentration.topCaseType,
             note: `${formatShare(caseTypeConcentration.topCaseShare)} of pending cases in this publication.`,
           })}
         </div>

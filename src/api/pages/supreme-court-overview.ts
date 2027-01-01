@@ -1,5 +1,4 @@
 import type { SupremeCourtPublishedSnapshot } from "../../domain/supreme-court-snapshot-schema.js";
-import type { SupremeCourtProfile } from "../../supreme-court.js";
 import { renderPageShell, snapshotFooter } from "../design/shell.js";
 import { renderBadge, renderSectionHead, renderStatTile } from "../design/ui.js";
 import type { PublicSupremeCourtPageContext } from "../public-supreme-court.js";
@@ -22,7 +21,6 @@ import {
 import { INVESTIGATION_WORKFLOW_CSS, renderInvestigationWorkflow } from "./investigation-workflow.js";
 
 export function renderSupremeCourtOverviewPage(
-  profile: SupremeCourtProfile,
   snapshot: SupremeCourtPublishedSnapshot,
   context: PublicSupremeCourtPageContext,
 ): string {
@@ -219,22 +217,22 @@ export function renderSupremeCourtOverviewPage(
         <article class="card">
           <h3>Supreme Court NJDG</h3>
           <p>Official aggregate pendency, institution, and disposal surface for the Supreme Court.</p>
-          <p><a class="btn btn--ghost btn--small" href="${profile.sourceUrls.scNjdg}">Open Supreme Court NJDG</a></p>
+          <p><a class="btn btn--ghost btn--small" href="${context.profile.sourceUrls.scNjdg}">Open Supreme Court NJDG</a></p>
         </article>
         <article class="card">
           <h3>Official court site</h3>
           <p>Case status, orders, cause lists, and institutional material remain on the official Supreme Court site.</p>
-          <p><a class="btn btn--ghost btn--small" href="${profile.sourceUrls.officialSite}">Open official site</a></p>
+          <p><a class="btn btn--ghost btn--small" href="${context.profile.sourceUrls.officialSite}">Open official site</a></p>
         </article>
         <article class="card">
           <h3>Onboarding note</h3>
           <p>The court's own note on Supreme Court onboarding to NJDG and its three-tier position inside the wider system.</p>
-          <p><a class="btn btn--ghost btn--small" href="${profile.sourceUrls.onboardingNote}">Open onboarding note</a></p>
+          <p><a class="btn btn--ghost btn--small" href="${context.profile.sourceUrls.onboardingNote}">Open onboarding note</a></p>
         </article>
         <article class="card">
           <h3>FAQ / ready reckoner</h3>
           <p>Official guidance on obtaining Supreme Court information.</p>
-          <p><a class="btn btn--ghost btn--small" href="${profile.sourceUrls.faq}">Open FAQ</a></p>
+          <p><a class="btn btn--ghost btn--small" href="${context.profile.sourceUrls.faq}">Open FAQ</a></p>
         </article>
       </div>
     </section>
