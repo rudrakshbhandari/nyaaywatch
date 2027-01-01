@@ -1,3 +1,4 @@
+import { setImmediate } from "node:timers/promises";
 import { PublicCacheInvalidationService } from "../src/services/public-cache-invalidation.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -73,12 +74,18 @@ describe("PublishedSnapshotService", () => {
   });
 
   it("delivers only the newly committed capture and awaits its digest attempt", async () => {
-    const sendDigest = vi.fn().mockResolvedValue(1);
+    let digestFinished = false;
+    const sendDigest = vi.fn(async () => {
+      await setImmediate();
+      digestFinished = true;
+      return 1;
+    });
     const context = await createTestContext({ newsletter: { sendDigest } });
     pools.push(context.pool);
     const captured = await context.service.captureRun();
     expect(sendDigest).not.toHaveBeenCalled();
     const published = await context.service.publishRun(captured.run.id);
+    expect(digestFinished).toBe(true);
     expect(sendDigest).toHaveBeenCalledExactlyOnceWith(published.snapshot.payload, "https://nyaaywatch.in", "HP", "himachal-pradesh");
     await expect(context.service.publishRun(captured.run.id)).rejects.toThrow("not ready to publish");
     await context.service.replayRun(captured.run.id);
