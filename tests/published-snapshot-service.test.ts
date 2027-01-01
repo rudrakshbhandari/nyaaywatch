@@ -2,7 +2,7 @@ import { setImmediate } from "node:timers/promises";
 import { PublicCacheInvalidationService } from "../src/services/public-cache-invalidation.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createScopedTestService, createTestContext, insertHistoricalPublishedSnapshot, seedTestSnapshot } from "./helpers.js";
+import { createTestContext, insertHistoricalPublishedSnapshot, seedTestSnapshot } from "./helpers.js";
 
 describe("PublishedSnapshotService", () => {
   const pools: Array<{ end: () => Promise<void> }> = [];
@@ -230,7 +230,7 @@ describe("PublishedSnapshotService", () => {
       ) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
       ["publication_repeat", "lower_court_state", "HP", "HP", current.snapshot.id, "rollback", current.publication.id],
     );
-    await seedTestSnapshot(createScopedTestService(context.pool, "PB"));
+    await seedTestSnapshot(context.publicServices.PB!);
 
     const query = vi.spyOn(context.pool, "query");
     const detail = await context.service.getDistrictDetail("kangra");
@@ -283,8 +283,8 @@ describe("PublishedSnapshotService", () => {
     const context = await createTestContext();
     pools.push(context.pool);
 
-    const himachalService = createScopedTestService(context.pool, "HP");
-    const punjabService = createScopedTestService(context.pool, "PB");
+    const himachalService = context.service;
+    const punjabService = context.publicServices.PB!;
     const capturedPunjab = await punjabService.captureRun("Punjab isolation capture");
     const publishedPunjab = await punjabService.publishRun(capturedPunjab.run.id, "Punjab internal publish");
 
