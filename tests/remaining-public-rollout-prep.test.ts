@@ -4,11 +4,11 @@ import request from "supertest";
 import { describe, expect, it } from "vitest";
 
 import { createVerificationContext, listen } from "./fixtures/verification.js";
-import { PublishedSnapshotSchema, type PublishedSnapshot } from "../src/domain/snapshot-schema.js";
+import type { PublishedSnapshot } from "../src/domain/snapshot-schema.js";
 import { verifyPublicRelease } from "../src/dev/release-verification.js";
 import type { SupportedStateCode } from "../src/geographies.js";
 import { createTestApp, insertPublishedSnapshot, seedTestSnapshot } from "./helpers.js";
-import { SYNTHETIC_STATE_PRESSURE_STATS } from "./fixtures/state.js";
+import { buildStateSnapshot } from "./fixtures/state.js";
 
 interface PublicPrepCase {
   stateCode: SupportedStateCode;
@@ -45,26 +45,15 @@ function buildPublishedSnapshot(input: PublicPrepCase): PublishedSnapshot {
   const districtSlugThree = `${input.districtId}-west`;
   const districtNameThree = `${input.districtName} West`;
 
-  return PublishedSnapshotSchema.parse({
-    snapshot: {
-      stateCode: input.stateCode,
-      stateName: input.stateName,
-      sourceName: `NJDG ${input.stateName} district dashboard`,
-      sourceSnapshotAt: input.sourceSnapshotAt,
-      publishedAt: "2026-04-18T08:00:00.000Z",
-      methodologyVersion: "2026.04-alpha",
-      qualityState: "complete",
-      freshnessDays: 0,
-      sourceAttribution: `National Judicial Data Grid public district dashboard for ${input.stateName}`,
-      publishedFromRunId: `run_${input.stateCode.toLowerCase()}_public`,
-    },
-    stats: {
-      pendingCases: input.pendingCases,
-      disposalRate: input.disposalRate,
-      medianCaseAgeDays: 365,
-      flaggedDistricts: 3,
-      ...SYNTHETIC_STATE_PRESSURE_STATS,
-    },
+  return buildStateSnapshot({
+    stateCode: input.stateCode,
+    stateName: input.stateName,
+    sourceSnapshotAt: input.sourceSnapshotAt,
+    publishedAt: "2026-04-18T08:00:00.000Z",
+    publishedFromRunId: `run_${input.stateCode.toLowerCase()}_public`,
+    pendingCases: input.pendingCases,
+    disposalRate: input.disposalRate,
+    medianCaseAgeDays: 365,
     districts: [
       {
         districtId: input.districtId,
@@ -98,13 +87,6 @@ function buildPublishedSnapshot(input: PublicPrepCase): PublishedSnapshot {
         filingVsDisposalGap: 1.3,
         flagReason: "This district still carries visible backlog pressure in the statewide snapshot even though disposal remains close to filings.",
         summary: `${districtNameThree} has ${Math.round(input.pendingCases * 0.09).toLocaleString("en-IN")} cases waiting. A typical pending case falls around 183 days old, and the district cleared ${(input.disposalRate - 1.3).toFixed(1)}% as many cases as it received last month. It stays on the list of districts to watch in this snapshot.`,
-      },
-    ],
-    trends: [
-      {
-        snapshotDate: input.sourceSnapshotAt,
-        pendingCases: input.pendingCases,
-        disposalRate: input.disposalRate,
       },
     ],
   });

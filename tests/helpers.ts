@@ -7,11 +7,7 @@ import { type Pool } from "pg";
 import { loadConfig, type AppConfig } from "../src/config/env.js";
 import { createMemoryPool } from "../src/db/memory-pool.js";
 import { createFixtureSourceClient } from "../src/dev/fixtures.js";
-import type { HighCourtCaptureBundle } from "../src/domain/high-court-capture-schema.js";
-import type { SupremeCourtCaptureBundle } from "../src/domain/supreme-court-capture-schema.js";
-import { getHighCourtProfile, listHighCourtProfiles, type SupportedHighCourtCode } from "../src/high-courts.js";
-import type { HighCourtSourceClient } from "../src/ingest/high-court-source-client.js";
-import type { SupremeCourtSourceClient } from "../src/ingest/supreme-court-source-client.js";
+import { listHighCourtProfiles, type SupportedHighCourtCode } from "../src/high-courts.js";
 import { PublishedSnapshotSchema, type PublishedSnapshot } from "../src/domain/snapshot-schema.js";
 import { getStateProfile, listStateProfiles, type SupportedStateCode } from "../src/geographies.js";
 import { PublishedHighCourtSnapshotService } from "../src/services/published-high-court-snapshot-service.js";
@@ -57,7 +53,7 @@ export async function createTestContext(options: { stateCode?: SupportedStateCod
         highCourtProfile,
         store,
         artifactStore,
-        createFixtureHighCourtSourceClient(highCourtProfile.courtCode),
+        { captureLatest: async () => buildHighCourtCaptureBundle(highCourtProfile) },
       ),
     ]),
   ) as Partial<Record<SupportedHighCourtCode, PublishedHighCourtSnapshotService>>;
@@ -66,7 +62,7 @@ export async function createTestContext(options: { stateCode?: SupportedStateCod
     getSupremeCourtProfile(),
     store,
     artifactStore,
-    createFixtureSupremeCourtSourceClient(),
+    { captureLatest: async () => buildSupremeCourtCaptureBundle() },
   );
 
   return { pool, config, service, publicServices, highCourtServices, supremeCourtService };
@@ -250,24 +246,6 @@ export async function insertPublishedSnapshot(
 
 export { createApp as createTestApp } from "../src/api/app.js";
 
-export function createScopedTestService(
-  pool: Pool,
-  stateCode: SupportedStateCode,
-  overrides: Partial<AppConfig> = {},
-) {
-  const config = createTestConfig(stateCode);
-  const mergedConfig = { ...config, ...overrides, STATE_CODE: stateCode } satisfies AppConfig;
-  const profile = getStateProfile(stateCode);
-
-  return new PublishedSnapshotService(
-    mergedConfig,
-    profile,
-    PgWarehouseStore.fromPool(pool),
-    new InMemoryArtifactStore(),
-    createFixtureSourceClient(stateCode),
-  );
-}
-
 function createTestConfig(stateCode: SupportedStateCode = "HP"): AppConfig {
   return loadConfig({
     NODE_ENV: "test",
@@ -289,45 +267,16 @@ function loadFixturePublishedSnapshot(): PublishedSnapshot {
   );
 }
 
-function createFixtureHighCourtSourceClient(courtCode: SupportedHighCourtCode): HighCourtSourceClient {
-  const profile = getHighCourtProfile(courtCode);
-
-  return {
-    async captureLatest(): Promise<HighCourtCaptureBundle> {
-      return buildHighCourtCaptureBundle(profile);
-    },
-  };
-}
-
-function createFixtureSupremeCourtSourceClient(): SupremeCourtSourceClient {
-  return {
-    async captureLatest(): Promise<SupremeCourtCaptureBundle> {
-      return buildSupremeCourtCaptureBundle();
-    },
-  };
-}
-
 export function buildPunjabTestSnapshot(): PublishedSnapshot {
-  return PublishedSnapshotSchema.parse({
-    snapshot: {
-      stateCode: "PB",
-      stateName: "Punjab",
-      sourceName: "NJDG Punjab district dashboard",
-      sourceSnapshotAt: "2026-04-16T00:00:00.000Z",
-      publishedAt: "2026-04-16T22:01:41.026Z",
-      methodologyVersion: "2026.04-alpha",
-      qualityState: "complete",
-      freshnessDays: 0,
-      sourceAttribution: "National Judicial Data Grid public district dashboard for Punjab",
-      publishedFromRunId: "run_726b1bb9-04c8-43dc-9dfe-c977abf812e0",
-    },
-    stats: {
-      pendingCases: 961280,
-      disposalRate: 102.7,
-      medianCaseAgeDays: 183,
-      flaggedDistricts: 3,
-      ...SYNTHETIC_STATE_PRESSURE_STATS,
-    },
+  return buildStateSnapshot({
+    stateCode: "PB",
+    stateName: "Punjab",
+    sourceSnapshotAt: "2026-04-16T00:00:00.000Z",
+    publishedAt: "2026-04-16T22:01:41.026Z",
+    publishedFromRunId: "run_726b1bb9-04c8-43dc-9dfe-c977abf812e0",
+    pendingCases: 961280,
+    disposalRate: 102.7,
+    medianCaseAgeDays: 183,
     districts: [
       {
         districtId: "ludhiana",
@@ -367,13 +316,6 @@ export function buildPunjabTestSnapshot(): PublishedSnapshot {
           "New cases are coming in faster than this district is clearing them, and the queue is already among the state's biggest.",
         summary:
           "Jalandhar has 79,899 cases waiting. A typical pending case falls around 183 days old, and the district cleared 79.1% as many cases as it received last month. It stays on the list of districts to watch in this snapshot.",
-      },
-    ],
-    trends: [
-      {
-        snapshotDate: "2026-04-16T00:00:00.000Z",
-        pendingCases: 961280,
-        disposalRate: 102.7,
       },
     ],
   });
