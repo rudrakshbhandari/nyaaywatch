@@ -29,7 +29,8 @@ import { renderHighCourtOverviewPage } from "./pages/high-court-overview.js";
 import { renderHighCourtsIndexPage } from "./pages/high-courts-index.js";
 import { renderLearnPage } from "./pages/learn.js";
 import { renderMethodologyPage } from "./pages/methodology.js";
-import { renderOldCaseWatchroomPage, type OldCaseWatchroomEntry } from "./pages/old-case-watchroom.js";
+import type { WatchroomEntry } from "./pages/watchroom-shared.js";
+import { renderOldCaseWatchroomPage } from "./pages/old-case-watchroom.js";
 import { renderPersistentPressureWatchroomPage } from "./pages/persistent-pressure-watchroom.js";
 import { renderPressPage } from "./pages/press.js";
 import { renderWatchIndexPage } from "./pages/watch-index.js";
@@ -1664,7 +1665,7 @@ async function listAvailablePublicProfiles(publicServices: PublicServiceMap, cur
   return profiles.filter((profile): profile is NjdgStateProfile => profile !== null);
 }
 
-async function listWatchroomEntries(publicServices: PublicServiceMap): Promise<OldCaseWatchroomEntry[]> {
+async function listWatchroomEntries(publicServices: PublicServiceMap): Promise<WatchroomEntry[]> {
   const entries = await Promise.all(
     listPublicStateProfiles().map(async (profile) => {
       const service = publicServices[profile.stateCode];
@@ -1677,7 +1678,7 @@ async function listWatchroomEntries(publicServices: PublicServiceMap): Promise<O
     }),
   );
 
-  return entries.filter((entry): entry is OldCaseWatchroomEntry => entry !== null);
+  return entries.filter((entry): entry is WatchroomEntry => entry !== null);
 }
 
 async function listAvailablePublicHighCourtProfiles(highCourtServices: HighCourtServiceMap, currentProfile: HighCourtProfile) {

@@ -1,5 +1,4 @@
 import type { BacklogConcentration, DistrictSnapshot, PublishedSnapshot } from "../../domain/snapshot-schema.js";
-import type { NjdgStateProfile } from "../../geographies.js";
 import { escapeHtml } from "../../lib/html.js";
 import { renderPageShell } from "../design/shell.js";
 import { renderStatTile } from "../design/ui.js";
@@ -7,25 +6,20 @@ import { buildPublicStateRoutes } from "../public-state.js";
 import { SITE_ORIGIN } from "../share/site-origin.js";
 import { EVIDENCE_ENTRY_POINTS_CSS, EVIDENCE_ENTRY_POINTS_SCRIPT, renderEvidenceEntryPoints } from "./evidence-entry-points.js";
 import { INVESTIGATION_WORKFLOW_CSS, renderInvestigationWorkflow } from "./investigation-workflow.js";
-import { watchroomShell, WATCHROOM_PAGE_CSS, renderWatchroomSiblingNav, renderWatchroomTable, formatPercent } from "./watchroom-shared.js";
-
-export interface BacklogConcentrationWatchroomEntry {
-  profile: NjdgStateProfile;
-  snapshot: PublishedSnapshot;
-}
+import { type WatchroomEntry, watchroomShell, WATCHROOM_PAGE_CSS, renderWatchroomSiblingNav, renderWatchroomTable, formatPercent } from "./watchroom-shared.js";
 
 interface RankedGeographyEntry {
-  entry: BacklogConcentrationWatchroomEntry;
+  entry: WatchroomEntry;
   concentration: BacklogConcentration;
 }
 
 interface RankedDistrictEntry {
-  entry: BacklogConcentrationWatchroomEntry;
+  entry: WatchroomEntry;
   district: DistrictSnapshot;
   districtShare: number;
 }
 
-export function rankConcentrationGeographies(entries: BacklogConcentrationWatchroomEntry[]) {
+export function rankConcentrationGeographies(entries: WatchroomEntry[]) {
   return entries
     .flatMap((entry) =>
       entry.snapshot.stats.backlogConcentration.state === "ok"
@@ -44,7 +38,7 @@ export function rankConcentrationGeographies(entries: BacklogConcentrationWatchr
     );
 }
 
-export function renderBacklogConcentrationWatchroomPage(entries: BacklogConcentrationWatchroomEntry[]): string {
+export function renderBacklogConcentrationWatchroomPage(entries: WatchroomEntry[]): string {
   const rankedGeographies = rankConcentrationGeographies(entries);
 
   const rankedDistricts = rankedGeographies
@@ -277,7 +271,7 @@ function renderDistrictTable(entries: RankedDistrictEntry[]): string {
   );
 }
 
-function renderMissingList(entries: BacklogConcentrationWatchroomEntry[]): string {
+function renderMissingList(entries: WatchroomEntry[]): string {
   const names = entries
     .map((entry) => entry.profile.stateName)
     .sort((a, b) => a.localeCompare(b, "en"))
