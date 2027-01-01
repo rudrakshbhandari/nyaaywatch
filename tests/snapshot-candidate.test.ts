@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { runAutoPublish } from "../src/ops/auto-publish-runner.js";
 
 import { PublishedSnapshotSchema, type PublishedSnapshot } from "../src/domain/snapshot-schema.js";
-import type { ExtractedNjdgMetrics, ExtractedNjdgSnapshot } from "../src/extract/njdg-html.js";
+import { createFixtureSourceClient } from "../src/dev/fixtures.js";
+import { extractCaptureBundle, type ExtractedNjdgMetrics, type ExtractedNjdgSnapshot } from "../src/extract/njdg-html.js";
 import { buildSnapshotCandidate } from "../src/normalize/snapshot-candidate.js";
 
 function singleDistrictCapture(input: {
@@ -85,6 +86,18 @@ function historySnapshot(input: {
 }
 
 describe("snapshot candidate normalization", () => {
+  it("uses descending district backlogs for the top five and ten shares", async () => {
+    const capture = await createFixtureSourceClient("HP").captureLatest();
+    const candidate = buildSnapshotCandidate(extractCaptureBundle(capture), []);
+    expect(candidate.districts.map((district) => district.backlogCases)).toEqual([
+      96893, 82943, 82362, 71930, 66514, 47386, 42473, 34819, 33483, 29196, 29087, 0,
+    ]);
+    expect(candidate.stats.backlogConcentration).toEqual({
+      state: "ok",
+      value: { topFiveDistrictsShare: 64.9, topTenDistrictsShare: 95.3 },
+    });
+  });
+
   it("falls back to captured_at when NJDG does not expose a defensible source date", () => {
     const candidate = buildSnapshotCandidate(
       singleDistrictCapture({

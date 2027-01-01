@@ -1,9 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import {
-  extractSupremeCourtCaptureBundle,
-  extractSupremeCourtSourceSnapshotAt,
-} from "../src/extract/supreme-court-njdg-html.js";
+import { extractSupremeCourtCaptureBundle } from "../src/extract/supreme-court-njdg-html.js";
 import { SupremeCourtNjdgSourceClient } from "../src/ingest/supreme-court-source-client.js";
 import { BASE_SUPREME_COURT_HTML, buildSupremeCourtCaptureBundle } from "./fixtures/supreme-court.js";
 
@@ -48,6 +45,7 @@ describe("Supreme Court NJDG extraction", () => {
   it("extracts the aggregate Supreme Court metrics from the source page", () => {
     const extracted = extractSupremeCourtCaptureBundle(buildSupremeCourtCaptureBundle());
 
+    expect(extracted.sourceSnapshotAt).toBeNull();
     expect(extracted.pendingCivil).toEqual({
       registeredCases: 54949,
       unregisteredCases: 17934,
@@ -81,10 +79,6 @@ describe("Supreme Court NJDG extraction", () => {
       criminalCases: 636,
       totalCases: 1640,
     });
-  });
-
-  it("keeps the source-date contract explicit when the page lacks a defensible source snapshot timestamp", () => {
-    expect(extractSupremeCourtSourceSnapshotAt(BASE_SUPREME_COURT_HTML)).toBeNull();
   });
 
   const currentCards = BASE_SUPREME_COURT_HTML

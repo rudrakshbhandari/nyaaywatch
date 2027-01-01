@@ -2,14 +2,12 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { NjdgCaptureBundleSchema, type NjdgCaptureBundle } from "../domain/njdg-capture-schema.js";
-import { getStateProfile, type NjdgStateProfile } from "../geographies.js";
+import type { NjdgStateProfile } from "../geographies.js";
 import { extractDistrictOptions } from "../extract/njdg-html.js";
 
 export interface NjdgSourceClient {
   captureLatest(): Promise<NjdgCaptureBundle>;
 }
-
-export type HimachalSourceClient = NjdgSourceClient;
 
 export class NjdgStateSourceClient implements NjdgSourceClient {
   constructor(private readonly profile: NjdgStateProfile) {}
@@ -87,12 +85,6 @@ export class FixtureNjdgStateSourceClient implements NjdgSourceClient {
       },
       districtPages,
     });
-  }
-}
-
-export class FixtureHimachalSourceClient extends FixtureNjdgStateSourceClient {
-  constructor(fixturesDirectory: string) {
-    super(getStateProfile("HP"), fixturesDirectory);
   }
 }
 

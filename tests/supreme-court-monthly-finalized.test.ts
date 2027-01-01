@@ -7,7 +7,7 @@ import {
 } from "../src/domain/supreme-court-snapshot-schema.js";
 import { buildSupremeCourtCaptureBundle } from "./fixtures/supreme-court.js";
 import { extractSupremeCourtCaptureBundle, type ExtractedSupremeCourtSnapshot } from "../src/extract/supreme-court-njdg-html.js";
-import { buildMonthlyFinalized, buildSupremeCourtSnapshotCandidate } from "../src/normalize/supreme-court-snapshot-candidate.js";
+import { buildSupremeCourtSnapshotCandidate } from "../src/normalize/supreme-court-snapshot-candidate.js";
 
 type PublishedSnapshotInput = {
   referenceDateAt: string;
@@ -93,14 +93,14 @@ function makeExtracted(input: {
   };
 }
 
-describe("buildMonthlyFinalized", () => {
+describe("Supreme Court candidate monthly totals", () => {
   it("returns an empty array when we have fewer than two captures", () => {
     const extracted = makeExtracted({
       capturedAt: "2026-04-19T00:00:00.000Z",
       institutedTotal: 6638,
       disposedTotal: 4735,
     });
-    expect(buildMonthlyFinalized([], extracted)).toEqual([]);
+    expect(buildSupremeCourtSnapshotCandidate(extracted, []).monthlyFinalized).toEqual([]);
   });
 
   it("returns an empty array while all captures stay within the same month (accumulator rising, no reset)", () => {
@@ -121,7 +121,7 @@ describe("buildMonthlyFinalized", () => {
       institutedTotal: 5000,
       disposedTotal: 4200,
     });
-    expect(buildMonthlyFinalized(previous, extracted)).toEqual([]);
+    expect(buildSupremeCourtSnapshotCandidate(extracted, previous).monthlyFinalized).toEqual([]);
   });
 
   it("emits one finalized entry when the accumulator resets between two captures", () => {
@@ -138,7 +138,7 @@ describe("buildMonthlyFinalized", () => {
       institutedTotal: 120,
       disposedTotal: 95,
     });
-    expect(buildMonthlyFinalized(previous, extracted)).toEqual([
+    expect(buildSupremeCourtSnapshotCandidate(extracted, previous).monthlyFinalized).toEqual([
       {
         yearMonth: "2026-04",
         institutedTotalCases: 6638,
@@ -168,7 +168,7 @@ describe("buildMonthlyFinalized", () => {
       institutedTotal: 300,
       disposedTotal: 250,
     });
-    const result = buildMonthlyFinalized(previous, extracted);
+    const result = buildSupremeCourtSnapshotCandidate(extracted, previous).monthlyFinalized;
     // Both readings around the drop are in May IST: this is not evidence of a
     // month boundary, and must not prematurely finalize May.
     expect(result).toEqual([]);
@@ -197,7 +197,7 @@ describe("buildMonthlyFinalized", () => {
       institutedTotal: 20,
       disposedTotal: 10,
     });
-    expect(buildMonthlyFinalized(previous, extracted)).toEqual([
+    expect(buildSupremeCourtSnapshotCandidate(extracted, previous).monthlyFinalized).toEqual([
       {
         yearMonth: "2026-05",
         institutedTotalCases: 7100,
@@ -246,7 +246,7 @@ describe("buildMonthlyFinalized", () => {
       disposedLastMonthTotalCases: 4735,
     });
 
-    const result = buildMonthlyFinalized([...previous, april], extracted);
+    const result = buildSupremeCourtSnapshotCandidate(extracted, [...previous, april]).monthlyFinalized;
     expect(result).toEqual([
       {
         yearMonth: "2026-02",
