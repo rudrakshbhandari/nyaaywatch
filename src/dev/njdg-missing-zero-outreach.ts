@@ -4,6 +4,7 @@ import { EmailClient } from "@azure/communication-email";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { buildPublicStateRoutes } from "../api/public-state.js";
 import { listPublicStateProfiles, type SupportedStateCode } from "../geographies.js";
 import { readFlag } from "./cli-flags.js";
 
@@ -165,10 +166,10 @@ async function findMissingMonthlyMovementIssues(baseUrl: string): Promise<Missin
   const issues: MissingMonthlyMovementIssue[] = [];
 
   for (const profile of listPublicStateProfiles()) {
-    const routes = buildStateApiRoutes(profile.stateSlug);
+    const routes = buildPublicStateRoutes(profile);
     const [statsPayload, districtsPayload] = await Promise.all([
-      fetchJson<PublicStatsPayload>(`${baseUrl}${routes.stats}`),
-      fetchJson<PublicDistrictsPayload>(`${baseUrl}${routes.districts}`),
+      fetchJson<PublicStatsPayload>(`${baseUrl}${routes.statsApi}`),
+      fetchJson<PublicDistrictsPayload>(`${baseUrl}${routes.districtsApi}`),
     ]);
 
     if (sourceReportsMissingMonthlyMovement(statsPayload.stats.pendingCases, statsPayload.stats.filedLastMonthCases, statsPayload.stats.clearedLastMonthCases)) {
@@ -437,22 +438,6 @@ async function archiveOutreachEmail(input: { accountUrl: string; container: stri
   await container.getBlockBlobClient(input.key).upload(body, Buffer.byteLength(body), {
     blobHTTPHeaders: { blobContentType: "application/json" },
   });
-}
-
-function buildStateApiRoutes(stateSlug: string) {
-  if (stateSlug === "himachal-pradesh") {
-    return {
-      home: "/states/himachal",
-      stats: "/v1/stats/himachal",
-      districts: "/v1/districts",
-    };
-  }
-
-  return {
-    home: `/states/${stateSlug}`,
-    stats: `/v1/states/${stateSlug}/stats`,
-    districts: `/v1/states/${stateSlug}/districts`,
-  };
 }
 
 async function fetchJson<T>(url: string): Promise<T> {

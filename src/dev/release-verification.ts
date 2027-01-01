@@ -1,6 +1,7 @@
 import { normalizeBaseUrl, readResponse } from "./operator-http.js";
 import { z } from "zod";
 
+import { buildPublicStateRoutes } from "../api/public-state.js";
 import {
   HighCourtSnapshotMetadataSchema,
   HighCourtStatsSchema,
@@ -300,23 +301,7 @@ function resolveReleaseTarget(options: { stateSlug?: string; highCourtSlug?: str
     throw new Error(`Unsupported public state slug: ${resolvedStateSlug}`);
   }
 
-  if (profile.stateCode === "HP") {
-    return {
-      tier: "lower_court_state" as const,
-      identifier: profile.stateCode,
-      label: profile.stateName,
-      stateCode: profile.stateCode,
-      stateName: profile.stateName,
-      stateSlug: profile.stateSlug,
-      statsPath: "/v1/stats/himachal",
-      districtsPath: "/v1/districts",
-      trendsPath: "/v1/trends",
-      dataPagePath: "/data",
-      districtsCsvPath: "/data/districts.csv",
-      operatorAuthPath: "/operator/publications",
-    };
-  }
-
+  const routes = buildPublicStateRoutes(profile);
   return {
     tier: "lower_court_state" as const,
     identifier: profile.stateCode,
@@ -324,11 +309,11 @@ function resolveReleaseTarget(options: { stateSlug?: string; highCourtSlug?: str
     stateCode: profile.stateCode,
     stateName: profile.stateName,
     stateSlug: profile.stateSlug,
-    statsPath: `/v1/states/${profile.stateSlug}/stats`,
-    districtsPath: `/v1/states/${profile.stateSlug}/districts`,
-    trendsPath: `/v1/states/${profile.stateSlug}/trends`,
-    dataPagePath: `/states/${profile.stateSlug}/data`,
-    districtsCsvPath: `/states/${profile.stateSlug}/data/districts.csv`,
+    statsPath: routes.statsApi,
+    districtsPath: routes.districtsApi,
+    trendsPath: routes.trendsApi,
+    dataPagePath: routes.data,
+    districtsCsvPath: routes.districtsCsv,
     operatorAuthPath: "/operator/publications",
   };
 }
