@@ -421,41 +421,43 @@ export class PgWarehouseStore {
     return result.rows.map(mapPublication);
   }
 
+  private async archivePage<T>(
+    scopeCode: string,
+    scopeType: ScopeType,
+    offset: number,
+    limit: number,
+    mapRow: (row: QueryResultRow) => T,
+  ): Promise<{ records: T[]; total: number }> {
+    const scope = [scopeType, scopeCode];
+    const membership = `FROM published_snapshots ps
+      WHERE ps.scope_type = $1 AND ps.scope_code = $2
+        AND ps.id IN (
+          SELECT ph.published_snapshot_id FROM publication_history ph
+          WHERE ph.scope_type = $1 AND ph.scope_code = $2
+        )`;
+    const referenceDate = "ps.payload->'snapshot'->>'referenceDateAt'";
+    const dateOrder = scopeType === "lower_court_state"
+      ? `COALESCE(${referenceDate}, ps.payload->'snapshot'->>'sourceSnapshotAt')`
+      : referenceDate;
+    const [result, countResult] = await Promise.all([
+      this.db.query(
+        `SELECT ps.* ${membership}
+        ORDER BY ${dateOrder} ASC, ps.payload->'snapshot'->>'publishedAt' ASC, ps.id ASC
+        LIMIT $3 OFFSET $4`,
+        [...scope, limit, offset],
+      ),
+      this.db.query(`SELECT COUNT(*) AS total ${membership}`, scope),
+    ]);
+    return { records: result.rows.map(mapRow), total: Number(countResult.rows[0]?.total ?? 0) };
+  }
+
   async listPublishedSnapshots(
     scopeCode: string,
     scopeType: ScopeType = inferScopeType(scopeCode),
     offset = 0,
     limit = 20,
   ): Promise<{ records: PublishedSnapshotRecord[]; total: number }> {
-    const [result, countResult] = await Promise.all([
-      this.db.query(
-        `SELECT ps.*
-        FROM published_snapshots ps
-        WHERE ps.scope_type = $1 AND ps.scope_code = $2
-          AND ps.id IN (
-            SELECT ph.published_snapshot_id FROM publication_history ph
-            WHERE ph.scope_type = $1 AND ph.scope_code = $2
-          )
-        ORDER BY COALESCE(
-          ps.payload->'snapshot'->>'referenceDateAt',
-          ps.payload->'snapshot'->>'sourceSnapshotAt'
-        ) ASC,
-          ps.payload->'snapshot'->>'publishedAt' ASC, ps.id ASC
-        LIMIT $3 OFFSET $4`,
-        [scopeType, scopeCode, limit, offset],
-      ),
-      this.db.query(
-        `SELECT COUNT(*) AS total
-        FROM published_snapshots ps
-        WHERE ps.scope_type = $1 AND ps.scope_code = $2
-          AND ps.id IN (
-            SELECT ph.published_snapshot_id FROM publication_history ph
-            WHERE ph.scope_type = $1 AND ph.scope_code = $2
-          )`,
-        [scopeType, scopeCode],
-      ),
-    ]);
-    return { records: result.rows.map(mapPublishedSnapshot), total: Number(countResult.rows[0]?.total ?? 0) };
+    return this.archivePage(scopeCode, scopeType, offset, limit, mapPublishedSnapshot);
   }
 
   async listPublishedHighCourtSnapshots(
@@ -463,32 +465,7 @@ export class PgWarehouseStore {
     offset = 0,
     limit = 20,
   ): Promise<{ records: HighCourtPublishedSnapshotRecord[]; total: number }> {
-    const [result, countResult] = await Promise.all([
-      this.db.query(
-        `SELECT ps.*
-        FROM published_snapshots ps
-        WHERE ps.scope_type = 'high_court' AND ps.scope_code = $1
-          AND ps.id IN (
-            SELECT ph.published_snapshot_id FROM publication_history ph
-            WHERE ph.scope_type = 'high_court' AND ph.scope_code = $1
-          )
-        ORDER BY ps.payload->'snapshot'->>'referenceDateAt' ASC,
-          ps.payload->'snapshot'->>'publishedAt' ASC, ps.id ASC
-        LIMIT $2 OFFSET $3`,
-        [scopeCode, limit, offset],
-      ),
-      this.db.query(
-        `SELECT COUNT(*) AS total
-        FROM published_snapshots ps
-        WHERE ps.scope_type = 'high_court' AND ps.scope_code = $1
-          AND ps.id IN (
-            SELECT ph.published_snapshot_id FROM publication_history ph
-            WHERE ph.scope_type = 'high_court' AND ph.scope_code = $1
-          )`,
-        [scopeCode],
-      ),
-    ]);
-    return { records: result.rows.map(mapHighCourtPublishedSnapshot), total: Number(countResult.rows[0]?.total ?? 0) };
+    return this.archivePage(scopeCode, "high_court", offset, limit, mapHighCourtPublishedSnapshot);
   }
 
   async listPublishedSupremeCourtSnapshots(
@@ -496,32 +473,7 @@ export class PgWarehouseStore {
     offset = 0,
     limit = 20,
   ): Promise<{ records: SupremeCourtPublishedSnapshotRecord[]; total: number }> {
-    const [result, countResult] = await Promise.all([
-      this.db.query(
-        `SELECT ps.*
-        FROM published_snapshots ps
-        WHERE ps.scope_type = 'supreme_court' AND ps.scope_code = $1
-          AND ps.id IN (
-            SELECT ph.published_snapshot_id FROM publication_history ph
-            WHERE ph.scope_type = 'supreme_court' AND ph.scope_code = $1
-          )
-        ORDER BY ps.payload->'snapshot'->>'referenceDateAt' ASC,
-          ps.payload->'snapshot'->>'publishedAt' ASC, ps.id ASC
-        LIMIT $2 OFFSET $3`,
-        [scopeCode, limit, offset],
-      ),
-      this.db.query(
-        `SELECT COUNT(*) AS total
-        FROM published_snapshots ps
-        WHERE ps.scope_type = 'supreme_court' AND ps.scope_code = $1
-          AND ps.id IN (
-            SELECT ph.published_snapshot_id FROM publication_history ph
-            WHERE ph.scope_type = 'supreme_court' AND ph.scope_code = $1
-          )`,
-        [scopeCode],
-      ),
-    ]);
-    return { records: result.rows.map(mapSupremeCourtPublishedSnapshot), total: Number(countResult.rows[0]?.total ?? 0) };
+    return this.archivePage(scopeCode, "supreme_court", offset, limit, mapSupremeCourtPublishedSnapshot);
   }
 
   async getHighCourtSnapshotForRun(runId: string): Promise<HighCourtPublishedSnapshotRecord | null> {
