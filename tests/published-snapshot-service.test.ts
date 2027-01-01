@@ -13,6 +13,20 @@ describe("PublishedSnapshotService", () => {
     }
   });
 
+  it("preserves the original fetch completion time when a run is published later", async () => {
+    const context = await createTestContext();
+    pools.push(context.pool);
+    const { run } = await context.service.captureRun();
+    expect(run.completedAt).not.toBeNull();
+    const completedAt = new Date(Date.now() - 5 * 86_400_000).toISOString();
+    await context.pool.query("UPDATE runs SET completed_at = $1 WHERE id = $2", [completedAt, run.id]);
+
+    const published = await context.service.publishRun(run.id);
+    expect(published.run.completedAt).toBe(completedAt);
+    expect((await context.service.listRuns())[0].completedAt).toBe(completedAt);
+    expect(Date.parse(published.publication.createdAt)).toBeGreaterThan(Date.parse(completedAt));
+  });
+
   it("keeps a committed replay published when the cache purge fails", async () => {
     const context = await createTestContext();
     pools.push(context.pool);

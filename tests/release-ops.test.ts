@@ -72,6 +72,7 @@ describe("release ops helpers", () => {
     expect(summary.evidencePath).toBe(outputPath);
     expect(summary.evidenceJsonPath).toBe(join(outputDir, `${published.publication.id}.json`));
     expect(fileContents).toContain("# Release Evidence");
+    expect(fileContents).toContain(`Public URL: \`${baseUrl}/states/himachal\``);
     expect(fileContents).toContain(published.publication.id);
 
     const nested = join(outputDir, "v1.2", "evidence");
@@ -109,6 +110,7 @@ describe("release ops helpers", () => {
     expect(result.historyPath).toBe(historyPath);
     expect(historyContents).toContain(published.publication.id);
     expect(historyContents).toContain("Tracked publish");
+    expect(historyContents).toContain(`Public URL: \`${baseUrl}/states/himachal\``);
     expect(jsonContents).toContain("\"publication\"");
   });
 

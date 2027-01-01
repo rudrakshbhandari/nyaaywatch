@@ -10,7 +10,7 @@ function parseArgs() {
 
   if (!runId || !baseUrl) {
     throw new Error(
-      "Usage: tsx src/dev/release-prepublish.ts [--state <HP|PB> | --state-slug <state-slug>] --run-id <run-id> --base-url <https://nyaaywatch.in>",
+      "Usage: tsx src/dev/release-prepublish.ts [--state <state-code> | --state-slug <state-slug>] --run-id <run-id> --base-url <https://nyaaywatch.in>",
     );
   }
 

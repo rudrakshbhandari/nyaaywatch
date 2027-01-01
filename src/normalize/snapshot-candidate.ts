@@ -154,13 +154,10 @@ function buildTrends(
   clearedLastMonthCases: number,
   disposalRate: number,
 ) {
-  // `previousSnapshots` arrives oldest→newest from loadHistoricalSnapshots.
-  // Walk newest-first so the first hit per UTC calendar day is the newest
-  // publication for that day. Bound history by calendar day (not raw timestamp)
-  // so a same-day shift from `captured_at` to an earlier `source_snapshot_at`
-  // midnight does not drop the live publish as "future". Always append the
-  // current point after trimming priors so auto-publish's trends[-2] stays the
-  // live baseline — including same-day re-fetches.
+  // Walk backwards to keep the latest reference time per UTC day, breaking
+  // ties by publication time. Comparing days keeps a same-day capture when
+  // the new source timestamp shifts back to midnight. Auto-publish treats
+  // the last point as current and the earlier points as baseline inputs.
   const currentDay = utcCalendarDay(snapshotDate);
   const seenDays = new Set<string>();
   const priorPoints: PublishedSnapshot["trends"] = [];

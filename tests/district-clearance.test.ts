@@ -19,10 +19,21 @@ it("excludes unavailable clearance but includes genuine zero clearance in distri
   ];
   const html = renderDistrictsPage(snapshot, options, context);
   expect(html.split("Slowest clearance")[1].split("Districts to watch")[0]).toContain(slow.districtName);
+  expect(html).toContain(`href="${context.routes.compare(big.districtId, slow.districtId)}">Open comparison</a>`);
   expect(html).toContain("5+ year share in the biggest backlog");
   expect(buildStateEvidencePack(snapshot, context).starterLinks.comparison?.label).toBe(big.districtName + " vs " + slow.districtName);
-  snapshot.districts = snapshot.districts.slice(0, 1);
-  expect(renderDistrictsPage(snapshot, options, context)).toContain("No district reported any filings");
+});
+
+it.each([10, 0])("omits the comparison without a distinct slowest district (%i filed in the largest backlog)", (filed) => {
+  const snapshot = buildPunjabTestSnapshot();
+  const [big, missing] = snapshot.districts;
+  snapshot.districts = [
+    { ...missing, backlogCases: 30, filedLastMonthCases: 0, clearedLastMonthCases: 0, disposalRate: 0 },
+    { ...big, backlogCases: 100, filedLastMonthCases: filed, clearedLastMonthCases: filed ? 8 : 0, disposalRate: filed ? 80 : 0 },
+  ];
+  const html = renderDistrictsPage(snapshot, options, context);
+  expect(html).not.toContain("Open comparison");
+  if (!filed) expect(html).toContain("No district reported any filings");
   expect(buildStateEvidencePack(snapshot, context).starterLinks.comparison).toBeNull();
 });
 

@@ -139,6 +139,18 @@ describe("verifyPublicRelease", () => {
     expect(trends).toHaveBeenCalledTimes(2);
   });
 
+  it("retries a 503 even when discarding its broken response body fails", async () => {
+    const trends = vi.fn(trendsResponse).mockImplementationOnce(() =>
+      new Response(new ReadableStream({
+        start(controller) { controller.error(new Error("connection closed")); },
+      }), { status: 503 }),
+    );
+    mockPublicFetch(trends);
+
+    expect((await verifyPublicRelease("https://nyaaywatch.in")).trendCount).toBe(1);
+    expect(trends).toHaveBeenCalledTimes(2);
+  });
+
   it.each([
     { status: 404, body: "missing", error: /received 404/ },
     { status: 401, body: "unauthorized", error: /received 401/ },

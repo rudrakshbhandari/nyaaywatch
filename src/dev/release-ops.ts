@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, parse, resolve } from "node:path";
 
 import type { PublishedSnapshotService, PublicationHistoryEntry, RunInspection } from "../services/published-snapshot-service.js";
+import { buildPublicStateRoutes } from "../api/public-state.js";
 import { getStateProfileByCode } from "../geographies.js";
 import { verifyPublicRelease, type ReleaseVerificationSummary } from "./release-verification.js";
 
@@ -174,7 +175,7 @@ function renderReleaseEvidence(summary: Omit<PostpublishSummary, "evidencePath" 
     "",
     `- Checked at: \`${summary.checkedAt}\``,
     `- Base URL: \`${summary.baseUrl}\``,
-    `- Public URL: \`${buildPublicUrl(summary.baseUrl, summary.currentPublicRelease)}\``,
+    `- Public URL: \`${buildPublicUrl(summary)}\``,
     `- Publication id: \`${summary.publication.publication.id}\``,
     `- Action: \`${summary.publication.publication.action}\``,
     `- Snapshot id: \`${summary.publication.snapshot.id}\``,
@@ -240,7 +241,7 @@ function renderReleaseHistoryEntry(summary: Omit<ReleaseRecordSummary, "historyP
     "",
     `- Reviewed at: \`${summary.checkedAt}\``,
     `- Reviewer: \`${summary.reviewer}\``,
-    `- Public URL: \`${buildPublicUrl(summary.baseUrl, summary.currentPublicRelease)}\``,
+    `- Public URL: \`${buildPublicUrl(summary)}\``,
     `- Action: \`${summary.publication.publication.action}\``,
     `- Reference date: \`${summary.publication.snapshot.referenceDateAt}\``,
     `- Reference date kind: \`${summary.publication.snapshot.referenceDateKind}\``,
@@ -279,6 +280,7 @@ function getRequiredReleaseStateProfile(stateCode: string) {
   return profile;
 }
 
-function buildPublicUrl(baseUrl: string, summary: ReleaseVerificationSummary) {
-  return summary.target.stateCode === "HP" ? baseUrl : `${baseUrl}/states/${summary.target.stateSlug}`;
+function buildPublicUrl(summary: Pick<PostpublishSummary, "baseUrl" | "publication">) {
+  const profile = getRequiredReleaseStateProfile(summary.publication.snapshot.stateCode);
+  return summary.baseUrl + buildPublicStateRoutes(profile).home;
 }
