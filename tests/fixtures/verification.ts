@@ -5,8 +5,8 @@ import { onTestFinished } from "vitest";
 
 import { createTestContext } from "../helpers.js";
 
-export async function createVerificationContext() {
-  const context = await createTestContext();
+export async function createVerificationContext(options?: Parameters<typeof createTestContext>[0]) {
+  const context = await createTestContext(options);
   onTestFinished(() => context.pool.end());
   return context;
 }

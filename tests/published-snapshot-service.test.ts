@@ -1,21 +1,13 @@
 import { setImmediate } from "node:timers/promises";
 import { PublicCacheInvalidationService } from "../src/services/public-cache-invalidation.js";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { createTestContext, insertHistoricalPublishedSnapshot, seedTestSnapshot } from "./helpers.js";
+import { createVerificationContext } from "./fixtures/verification.js";
+import { insertHistoricalPublishedSnapshot, seedTestSnapshot } from "./helpers.js";
 
 describe("PublishedSnapshotService", () => {
-  const pools: Array<{ end: () => Promise<void> }> = [];
-
-  afterEach(async () => {
-    while (pools.length > 0) {
-      await pools.pop()?.end();
-    }
-  });
-
   it("preserves the original fetch completion time when a run is published later", async () => {
-    const context = await createTestContext();
-    pools.push(context.pool);
+    const context = await createVerificationContext();
     const { run } = await context.service.captureRun();
     expect(run.completedAt).not.toBeNull();
     const completedAt = new Date(Date.now() - 5 * 86_400_000).toISOString();
@@ -28,8 +20,7 @@ describe("PublishedSnapshotService", () => {
   });
 
   it("keeps a committed replay published when the cache purge fails", async () => {
-    const context = await createTestContext();
-    pools.push(context.pool);
+    const context = await createVerificationContext();
     const captured = await context.service.captureRun();
     await context.service.publishRun(captured.run.id);
     const purge = vi.spyOn(PublicCacheInvalidationService.prototype, "invalidatePublishedData")
@@ -46,8 +37,7 @@ describe("PublishedSnapshotService", () => {
   });
 
   it("captures a real-source fixture run, stores a candidate, and publishes it", async () => {
-    const context = await createTestContext();
-    pools.push(context.pool);
+    const context = await createVerificationContext();
 
     const captured = await context.service.captureRun("Fixture capture");
     const statsBeforePublish = await context.service.getStats();
@@ -80,8 +70,7 @@ describe("PublishedSnapshotService", () => {
       digestFinished = true;
       return 1;
     });
-    const context = await createTestContext({ newsletter: { sendDigest } });
-    pools.push(context.pool);
+    const context = await createVerificationContext({ newsletter: { sendDigest } });
     const captured = await context.service.captureRun();
     expect(sendDigest).not.toHaveBeenCalled();
     const published = await context.service.publishRun(captured.run.id);
@@ -94,8 +83,7 @@ describe("PublishedSnapshotService", () => {
 
   it("sends the exact committed capture once even when cache purge fails", async () => {
     const sendDigest = vi.fn().mockResolvedValue(1);
-    const context = await createTestContext({ newsletter: { sendDigest } });
-    pools.push(context.pool);
+    const context = await createVerificationContext({ newsletter: { sendDigest } });
     const captured = await context.service.captureRun();
     const purge = vi.spyOn(PublicCacheInvalidationService.prototype, "invalidatePublishedData")
       .mockRejectedValue(new Error("fixture purge failure"));
@@ -116,8 +104,7 @@ describe("PublishedSnapshotService", () => {
 
   it("does not turn a committed publication into a failure when digest delivery fails", async () => {
     const sendDigest = vi.fn().mockRejectedValue(new Error("fixture email failure"));
-    const context = await createTestContext({ newsletter: { sendDigest } });
-    pools.push(context.pool);
+    const context = await createVerificationContext({ newsletter: { sendDigest } });
     const captured = await context.service.captureRun();
     const published = await context.service.publishRun(captured.run.id);
     expect(published.run.status).toBe("published");
@@ -125,8 +112,7 @@ describe("PublishedSnapshotService", () => {
   });
 
   it("blocks publish until a run is completed", async () => {
-    const context = await createTestContext();
-    pools.push(context.pool);
+    const context = await createVerificationContext();
 
     await context.pool.query(
       `INSERT INTO runs (
@@ -150,8 +136,7 @@ describe("PublishedSnapshotService", () => {
   });
 
   it("replays a published run from stored raw evidence and supports rollback", async () => {
-    const context = await createTestContext();
-    pools.push(context.pool);
+    const context = await createVerificationContext();
 
     const seeded = await seedTestSnapshot(context.service);
     const replayed = await context.service.replayRun(seeded.run.id, "Replay test");
@@ -188,8 +173,7 @@ describe("PublishedSnapshotService", () => {
   });
 
   it("derives district history, snapshot history, and CSV exports from published snapshots", async () => {
-    const context = await createTestContext();
-    pools.push(context.pool);
+    const context = await createVerificationContext();
 
     await insertHistoricalPublishedSnapshot(context.pool, {
       runId: "run_old",
@@ -259,8 +243,7 @@ describe("PublishedSnapshotService", () => {
   });
 
   it("can capture an internal Punjab trial without changing the public Himachal scope", async () => {
-    const context = await createTestContext({ stateCode: "PB" });
-    pools.push(context.pool);
+    const context = await createVerificationContext({ stateCode: "PB" });
 
     const captured = await context.service.captureRun("Punjab internal trial capture");
 
@@ -280,8 +263,7 @@ describe("PublishedSnapshotService", () => {
   });
 
   it("keeps internal Punjab runs isolated from the Himachal-scoped service", async () => {
-    const context = await createTestContext();
-    pools.push(context.pool);
+    const context = await createVerificationContext();
 
     const himachalService = context.service;
     const punjabService = context.publicServices.PB!;
