@@ -37,51 +37,32 @@ describe("verifyPublicRelease", () => {
     expect(result.snapshot.methodologyVersion).toBe("2026.04-alpha");
   });
 
-  it("verifies state-scoped Punjab public routes once Punjab is published", async () => {
+  it.each([
+    { stateCode: "PB", stateSlug: "punjab", build: buildPunjabTestSnapshot, districtCount: 3 },
+    { stateCode: "LA", stateSlug: "ladakh", build: buildLadakhTestSnapshot, districtCount: 2 },
+  ] as const)("verifies public routes for $stateSlug", async ({ stateCode, stateSlug, build, districtCount }) => {
     const context = await createVerificationContext();
     await seedTestSnapshot(context.service);
     await insertPublishedSnapshot(context.pool, {
-      publicationId: "publication_pb_release_verify",
-      snapshotId: "snapshot_pb_release_verify",
-      runId: "run_pb_release_verify",
-      stateCode: "PB",
-      payload: buildPunjabTestSnapshot(),
+      publicationId: `publication_${stateSlug}_release_verify`,
+      snapshotId: `snapshot_${stateSlug}_release_verify`,
+      runId: `run_${stateSlug}_release_verify`,
+      stateCode,
+      payload: build(),
     });
 
     const app = createTestApp(context.config, context.service, context.publicServices);
     const baseUrl = await listen(createServer(app));
+    const result = await verifyPublicRelease(baseUrl, { stateSlug });
 
-    const result = await verifyPublicRelease(baseUrl, { stateSlug: "punjab" });
-
-    expect(result.target.stateCode).toBe("PB");
-    expect(result.target.stateSlug).toBe("punjab");
-    expect(result.snapshot.methodologyVersion).toBe("2026.04-alpha");
-    expect(result.districtCount).toBe(3);
-    expect(result.trendCount).toBeGreaterThan(0);
-    expect(result.csvMetadataParity).toBe(true);
-    expect(result.publicDataCacheProtected).toBe(true);
-  });
-
-  it("verifies Union Territory public routes once Ladakh is published", async () => {
-    const context = await createVerificationContext();
-    await seedTestSnapshot(context.service);
-    await insertPublishedSnapshot(context.pool, {
-      publicationId: "publication_la_release_verify",
-      snapshotId: "snapshot_la_release_verify",
-      runId: "run_la_release_verify",
-      stateCode: "LA",
-      payload: buildLadakhTestSnapshot(),
+    expect(result.target).toMatchObject({
+      stateCode,
+      stateSlug,
+      statsPath: `/v1/states/${stateSlug}/stats`,
+      districtsCsvPath: `/states/${stateSlug}/data/districts.csv`,
     });
-
-    const app = createTestApp(context.config, context.service, context.publicServices);
-    const baseUrl = await listen(createServer(app));
-
-    const result = await verifyPublicRelease(baseUrl, { stateSlug: "ladakh" });
-
-    expect(result.target.stateCode).toBe("LA");
-    expect(result.target.stateSlug).toBe("ladakh");
     expect(result.snapshot.methodologyVersion).toBe("2026.04-alpha");
-    expect(result.districtCount).toBe(2);
+    expect(result.districtCount).toBe(districtCount);
     expect(result.trendCount).toBeGreaterThan(0);
     expect(result.csvMetadataParity).toBe(true);
     expect(result.publicDataCacheProtected).toBe(true);
