@@ -3,8 +3,8 @@ import type { DistrictHistoryPoint } from "../../services/published-snapshot-ser
 import { escapeHtml, safeJsonForHtmlScript } from "../../lib/html.js";
 import { renderPageShell, snapshotFooter } from "../design/shell.js";
 import type { PublicPageContext } from "../public-state.js";
-import { infoIcon, renderBadge, renderSectionHead, renderStatTile } from "../design/ui.js";
-import { describeLowerCourtReferenceDate, formatDate } from "../home/view-model.js";
+import { infoIcon, renderBadge, renderStatTile } from "../design/ui.js";
+import { describeReferenceDate, formatDate } from "../home/view-model.js";
 import { buildDistrictCitation } from "./district-citation.js";
 import { SITE_ORIGIN } from "../share/site-origin.js";
 import {
@@ -57,7 +57,7 @@ export function renderDistrictPage(
     snapshot.sourceAttribution,
     `${SITE_ORIGIN}${context.routes.district(district.districtId)}`,
   );
-  const referenceDateLabel = describeLowerCourtReferenceDate(snapshot);
+  const referenceDateLabel = describeReferenceDate(snapshot);
   const citationsJson = safeJsonForHtmlScript({
     plain: plainCitation,
     apa: `NyaayWatch. (${new Date(snapshot.referenceDateAt).getFullYear()}). ${district.districtName} district court backlog. ${snapshot.sourceAttribution}. ${SITE_ORIGIN}${context.routes.district(district.districtId)}`,

@@ -28,7 +28,7 @@ export function buildViewModel(snapshot: PublishedSnapshot): HomeViewModel {
     clearancePaceAvailable: snapshot.stats.filedLastMonthCases > 0,
     typicalWaitMonths: Math.round(snapshot.stats.medianCaseAgeDays / 30),
     flaggedCount: snapshot.stats.flaggedDistricts,
-    topDistrict: districtsByRank[0] ?? snapshot.districts[0],
+    topDistrict: districtsByRank[0],
     topThree: districtsByRank.slice(0, 3),
     allDistricts: districtsByRank,
     trendsOldestFirst: trends,
@@ -56,8 +56,6 @@ export function describeReferenceDate(
     : `Source snapshot ${formatDate(snapshot.referenceDateAt)}`;
 }
 
-export { describeReferenceDate as describeLowerCourtReferenceDate };
-
 export function formatMonth(iso: string): string {
   const parsed = new Date(iso);
   if (Number.isNaN(parsed.getTime())) {
@@ -77,21 +75,6 @@ export function formatLakh(value: number): string {
     return `${(value / 100_000).toFixed(value >= 1_000_000 ? 1 : 2)} lakh`;
   }
   return value.toLocaleString("en-IN");
-}
-
-export function formatShortNumber(value: number): string {
-  if (value >= 1_000_000) {
-    return `${(value / 1_000_000).toFixed(1)}M`;
-  }
-  if (value >= 1_000) {
-    return `${(value / 1_000).toFixed(1)}k`;
-  }
-  return String(value);
-}
-
-export function formatDelta(value: number, suffix = ""): string {
-  const sign = value > 0 ? "+" : value < 0 ? "\u2212" : "";
-  return `${sign}${Math.abs(value).toLocaleString("en-IN")}${suffix}`;
 }
 
 export { escapeHtml };

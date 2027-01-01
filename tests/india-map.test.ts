@@ -19,9 +19,12 @@ it("keeps unranked states linked without treating missing filings as zero cleara
   expect(html).toContain("Punjab — unranked");
   expect(html).toContain('href="/states/punjab"');
   const model = buildNationalHomeViewModel({
-    supremeCourtSnapshot: null, highCourtEntries: [], lowerCourtSnapshot: snapshot,
-    lowerCourtProfile: punjab.profile, stateMapEntries: [missing],
+    supremeCourtSnapshot: null,
+    highCourtEntries: [],
+    stateMapEntries: [missing],
   });
+  expect(model.lowerCourts.publicStateCount).toBe(1);
+  expect(model.lowerCourts.flaggedDistricts).toBe(missing.stats.flaggedDistricts);
   expect(model.lowerCourts.topStateHref).toBeNull();
   expect(model.lowerCourts.topStateName).toBe("N/A");
 });

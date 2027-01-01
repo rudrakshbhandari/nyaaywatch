@@ -267,12 +267,7 @@ function renderTrendChart(model: HomeViewModel): string {
   return `<ol class="trend-list" aria-label="Backlog over time">${rows}</ol>`;
 }
 
-/**
- * Homepage-only CSS. Everything site-wide (tokens, masthead, colophon,
- * info-icon, buttons, section-head, stat-grid, data-table) lives in
- * src/api/design/styles.ts; this block only covers the hero + colossal-
- * numbers centerpiece + watchlist cards + trend list that exist on `/`.
- */
+// State homepage styles.
 const HOME_PAGE_CSS = `
   .hero { padding: 40px 0 48px; }
   .hero__eyebrow {

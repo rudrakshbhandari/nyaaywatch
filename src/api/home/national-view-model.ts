@@ -1,7 +1,5 @@
-import type { NjdgStateProfile } from "../../geographies.js";
 import type { HighCourtProfile } from "../../high-courts.js";
 import type { HighCourtPublishedSnapshot } from "../../domain/high-court-snapshot-schema.js";
-import type { PublishedSnapshot } from "../../domain/snapshot-schema.js";
 import type { SupremeCourtPublishedSnapshot } from "../../domain/supreme-court-snapshot-schema.js";
 import { buildPublicStateRoutes } from "../public-state.js";
 import { formatClearancePer100 } from "../pages/metric-insights.js";
@@ -79,20 +77,9 @@ export interface NationalHomeViewModel {
 export function buildNationalHomeViewModel(input: {
   supremeCourtSnapshot: SupremeCourtPublishedSnapshot | null;
   highCourtEntries: NationalHighCourtEntry[];
-  lowerCourtSnapshot: PublishedSnapshot;
-  lowerCourtProfile: NjdgStateProfile;
   stateMapEntries: IndiaMapStateEntry[];
 }): NationalHomeViewModel {
-  const lowerCourtEntries =
-    input.stateMapEntries.length > 0
-      ? input.stateMapEntries
-      : [
-          {
-            profile: input.lowerCourtProfile,
-            stats: input.lowerCourtSnapshot.stats,
-            districtCount: input.lowerCourtSnapshot.districts.length,
-          },
-        ];
+  const lowerCourtEntries = input.stateMapEntries;
   const rankedLowerCourtStates = rankIndiaMapEntriesByPressure(lowerCourtEntries);
   const topState = rankedLowerCourtStates[0]?.entry;
   const aggregatedPendingCases = lowerCourtEntries.reduce((sum, entry) => sum + entry.stats.pendingCases, 0);
@@ -120,7 +107,6 @@ export function buildNationalHomeViewModel(input: {
         ? describePileChange(
             input.supremeCourtSnapshot.stats.institutedLastMonthTotalCases,
             input.supremeCourtSnapshot.stats.disposedLastMonthTotalCases,
-            "so far this month",
           ).display
         : null,
     },
