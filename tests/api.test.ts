@@ -609,7 +609,7 @@ describe("HTTP routes", () => {
     vi.resetModules();
   });
 
-  it("emits structured request logs for non-health routes and skips the ALB health check noise", async () => {
+  it("emits structured request logs for non-health routes and skips health checks", async () => {
     const context = await createTestContext();
     pools.push(context.pool);
     await seedTestSnapshot(context.service);
@@ -652,20 +652,26 @@ describe("HTTP routes", () => {
     logSpy.mockRestore();
   });
 
-  it("rejects invalid or conflicting state selectors before calling any lower-court operator service", async () => {
+  it("rejects invalid or conflicting state selectors before dispatching to Himachal or Punjab", async () => {
     const context = await createTestContext();
     pools.push(context.pool);
     const app = createTestApp(context.config, context.service, context.publicServices);
     const auth = { "x-operator-token": context.config.OPERATOR_API_TOKEN };
-    const capture = vi.spyOn(context.service, "captureRun");
+    const services = [context.service, context.publicServices.PB!];
+    const spies = services.flatMap((service) => [
+      vi.spyOn(service, "captureRun"),
+      vi.spyOn(service, "listRuns"),
+      vi.spyOn(service, "listPublicationHistory"),
+    ]);
     for (const state of ["unknown", "", null, ["HP"], 7]) {
       await request(app).post("/operator/runs/fetch").set(auth).send({ state }).expect(400);
     }
     await request(app).post("/operator/runs/fetch?state=HP").set(auth).send({ stateCode: "PB" }).expect(400);
     await request(app).get("/operator/runs?stateSlug=unknown").set(auth).expect(400);
     await request(app).get("/operator/publications?state=HP&state=PB").set(auth).expect(400);
-    expect(capture).not.toHaveBeenCalled();
+    for (const spy of spies) expect(spy).not.toHaveBeenCalled();
     await request(app).get("/operator/publications?stateCode=PB&stateSlug=punjab").set(auth).expect(200);
+    expect(context.publicServices.PB!.listPublicationHistory).toHaveBeenCalledOnce();
   });
 
   it("protects operator endpoints and exposes fetch, publish, replay, and rollback flows", async () => {
@@ -922,7 +928,7 @@ describe("HTTP routes", () => {
     expect(rollback.body.action).toBe("rollback");
   });
 
-  it("serves Himachal High Court through the public beta namespace once a published High Court snapshot exists", async () => {
+  it("serves public High Court routes for each published profile", async () => {
     const context = await createTestContext();
     pools.push(context.pool);
     const routes = [
