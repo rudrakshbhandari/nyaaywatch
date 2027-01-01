@@ -24,22 +24,22 @@ describe("scheduled entrypoint failure alerts", () => {
     expect(publish).toHaveBeenCalledWith("NyaayWatch scheduled fetch failed", "lower-court failed");
   });
 
-  it("publishes and rethrows Supreme Court failures", async () => {
-    const error = new Error("Supreme Court failed");
+  it("publishes and rethrows the error from a failed Supreme Court summary", async () => {
+    const message = "Scheduled internal Supreme Court fetch failed: source unavailable";
     const publish = vi.fn().mockRejectedValue(new Error("notification failed"));
     vi.doMock("../src/ops/alarm-notifier.js", () => ({
       createAlarmNotifier: () => ({ publish }),
     }));
-    vi.doMock("../src/dev/scheduled-supreme-court-fetch.js", () => ({
-      runScheduledSupremeCourtFetch: vi.fn().mockRejectedValue(error),
-      assertScheduledSupremeCourtFetchSucceeded: vi.fn(),
+    vi.doMock("../src/dev/operator-ops.js", () => ({
+      runOperatorInvocation: vi.fn().mockRejectedValue(new Error("source unavailable")),
     }));
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
     vi.spyOn(console, "error").mockImplementation(() => undefined);
 
     const { main } = await import("../src/dev/scheduled-supreme-court-fetch-entrypoint.js");
 
-    await expect(main()).rejects.toBe(error);
-    expect(publish).toHaveBeenCalledWith("NyaayWatch Supreme Court fetch failed", "Supreme Court failed");
+    await expect(main()).rejects.toThrow(message);
+    expect(publish).toHaveBeenCalledWith("NyaayWatch Supreme Court fetch failed", message);
   });
 
   it("publishes and rethrows High Court failures", async () => {
