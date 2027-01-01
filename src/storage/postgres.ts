@@ -222,16 +222,15 @@ export class PgWarehouseStore {
           note = COALESCE($4, note),
           source_snapshot_at = COALESCE($5, source_snapshot_at),
           completed_at = CASE WHEN $2 IN ('completed', 'published', 'replayed') THEN COALESCE(completed_at, NOW()) ELSE completed_at END
-      WHERE id = $1`,
+      WHERE id = $1 RETURNING *`,
       [runId, input.status, input.qualityState ?? null, input.note ?? null, input.sourceSnapshotAt ?? null],
     );
 
-    const refreshed = await this.getRunById(runId);
-    if (!refreshed) {
+    if (!result.rows[0]) {
       throw new Error(`Run ${runId} was not found after update.`);
     }
 
-    return refreshed;
+    return mapRun(result.rows[0]);
   }
 
   async insertArtifact(input: ArtifactInsert): Promise<ArtifactRecord> {

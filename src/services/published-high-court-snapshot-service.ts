@@ -355,8 +355,8 @@ export class PublishedHighCourtSnapshotService {
         artifactType: RAW_CAPTURE_ARTIFACT_TYPE,
         storageContainer: copiedArtifact.container,
         objectKey: copiedArtifact.key,
-        checksumSha256: copiedArtifact.checksumSha256 || rawArtifact.checksumSha256,
-        sizeBytes: copiedArtifact.sizeBytes || rawArtifact.sizeBytes,
+        checksumSha256: copiedArtifact.checksumSha256,
+        sizeBytes: copiedArtifact.sizeBytes,
         metadata: {
           replayOfRunId: sourceInspection.run.id,
           sourceArtifactId: rawArtifact.id,
@@ -366,7 +366,7 @@ export class PublishedHighCourtSnapshotService {
       await this.buildAndStoreSnapshotCandidate(
         replayRun.id,
         copiedArtifact.key,
-        copiedArtifact.checksumSha256 || rawArtifact.checksumSha256,
+        copiedArtifact.checksumSha256,
         note,
       );
       const replayResult = await this.publishRun(replayRun.id, note ?? `Replay publish of ${sourceInspection.run.id}`);
