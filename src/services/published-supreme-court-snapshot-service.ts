@@ -348,8 +348,8 @@ export class PublishedSupremeCourtSnapshotService {
         artifactType: RAW_CAPTURE_ARTIFACT_TYPE,
         storageContainer: copiedArtifact.container,
         objectKey: copiedArtifact.key,
-        checksumSha256: copiedArtifact.checksumSha256 || rawArtifact.checksumSha256,
-        sizeBytes: copiedArtifact.sizeBytes || rawArtifact.sizeBytes,
+        checksumSha256: copiedArtifact.checksumSha256,
+        sizeBytes: copiedArtifact.sizeBytes,
         metadata: {
           replayOfRunId: sourceInspection.run.id,
           sourceArtifactId: rawArtifact.id,
@@ -359,7 +359,7 @@ export class PublishedSupremeCourtSnapshotService {
       await this.buildAndStoreSnapshotCandidate(
         replayRun.id,
         copiedArtifact.key,
-        copiedArtifact.checksumSha256 || rawArtifact.checksumSha256,
+        copiedArtifact.checksumSha256,
         note,
       );
       const replayResult = await this.publishRun(replayRun.id, note ?? `Replayed publication from ${runId}.`);
@@ -442,7 +442,7 @@ export class PublishedSupremeCourtSnapshotService {
     const previousSnapshots = await this.loadHistoricalSnapshots();
     const candidate = buildSupremeCourtSnapshotCandidate(extractSupremeCourtCaptureBundle(bundle), previousSnapshots);
 
-    await this.persistSnapshotCandidate(runId, candidate, note);
+    await this.persistSnapshotCandidate(runId, candidate);
     await this.store.updateRun(runId, {
       status: "completed",
       sourceSnapshotAt: candidate.snapshot.referenceDateAt,
@@ -452,7 +452,7 @@ export class PublishedSupremeCourtSnapshotService {
     return candidate;
   }
 
-  private async persistSnapshotCandidate(runId: string, candidate: SupremeCourtSnapshotCandidate, _note?: string) {
+  private async persistSnapshotCandidate(runId: string, candidate: SupremeCourtSnapshotCandidate) {
     const candidateArtifact = await this.artifactStore.uploadJson(
       buildCandidateArtifactKey(this.config.DEPLOY_ENV, this.profile.courtCode, runId, candidate.snapshot.referenceDateAt),
       candidate,
