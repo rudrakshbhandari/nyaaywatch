@@ -1,5 +1,5 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join, parse, resolve } from "node:path";
+import { join, parse, resolve } from "node:path";
 
 import type { PublishedSnapshotService, PublicationHistoryEntry, RunInspection } from "../services/published-snapshot-service.js";
 import { buildPublicStateRoutes } from "../api/public-state.js";
