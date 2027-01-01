@@ -1,19 +1,5 @@
-/**
- * Express routes that serve OG card images as PNG.
- *
- * Routes:
- *   GET /og/state/:stateSlug.png       — state/district homepage card
- *   GET /og/district/:districtId.png   — Himachal Pradesh district card
- *   GET /og/state/:stateSlug/district/:districtId.png — state-scoped district card
- *   GET /og/national.png               — national homepage card
- *   GET /og/high-court/:courtSlug.png  — high court overview card
- *   GET /og/supreme-court.png          — supreme court overview card
- *
- * All images are served with Cache-Control: public, max-age=3600 and the
- * satori/resvg render pipeline is called at most once per (type, id, snapshot)
- * combination within a single process lifetime.
- */
-
+// Successful PNG renders are cached in this process. Concurrent requests can
+// both miss the cache before the first render finishes.
 import { Router, type Response } from "express";
 import type { SupportedStateCode } from "../../geographies.js";
 import type { SupportedHighCourtCode } from "../../high-courts.js";
@@ -179,27 +165,19 @@ export function registerOgRoutes(
       }
 
       // Fallback: no Supreme Court snapshot — mirror the lower-court hero.
-      const publishedRecords = (
-        await Promise.all(
-          Object.entries(publicServices).map(async ([stateCode, service]) => {
-            if (!service) {
-              return null;
-            }
-
-            const record = await service.getPublishedSnapshot();
-            return record ? { stateCode, record } : null;
-          }),
-        )
-      ).filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+      const records = await Promise.all(
+        Object.values(publicServices).map((service) => service?.getPublishedSnapshot()),
+      );
+      const publishedRecords = records.filter((record) => record != null);
 
       if (publishedRecords.length === 0) { res.status(404).end(); return; }
 
       const totalPendingCases = publishedRecords.reduce(
-        (sum, entry) => sum + entry.record.payload.stats.pendingCases,
+        (sum, record) => sum + record.payload.stats.pendingCases,
         0,
       );
       const latestPublishedAt = publishedRecords
-        .map((entry) => entry.record.payload.snapshot.publishedAt)
+        .map((record) => record.payload.snapshot.publishedAt)
         .sort()
         .at(-1);
       const totalPendingLakh = formatLakh(totalPendingCases);

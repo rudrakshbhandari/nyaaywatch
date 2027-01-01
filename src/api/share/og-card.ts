@@ -1,14 +1,7 @@
 /**
  * OG card image generation using satori + @resvg/resvg-js.
  *
- * Generates 1200×630 PNG cards for Twitter, LinkedIn, WhatsApp, and other
- * sharing surfaces. Cards use the locked editorial design language: Inter Tight
- * (headings), IBM Plex Mono (labels), warm paper palette (#f4efe3), ink/accent
- * color tokens.
- *
- * Rendered PNGs are cached keyed by (type + id + snapshotPublishedAt) so a
- * re-fetch is never triggered within the same deployment lifecycle unless the
- * snapshot data changes.
+ * Generates 1200×630 landscape and 1080×1080 square PNGs.
  */
 
 import { readFile } from "node:fs/promises";
@@ -128,11 +121,6 @@ export type HighCourtOgCardData = {
 
 const PNG_CACHE = new Map<string, Buffer>();
 
-async function svgToPng(svg: string, width: number): Promise<Buffer> {
-  const resvg = new Resvg(svg, { fitTo: { mode: "width", value: width } });
-  return Buffer.from(resvg.render().asPng());
-}
-
 async function generateCard(
   cacheKey: string,
   vnode: object,
@@ -144,7 +132,8 @@ async function generateCard(
 
   const fonts = await getFonts();
   const svg = await satori(vnode, { width, height, fonts });
-  const png = await svgToPng(svg, width);
+  const resvg = new Resvg(svg, { fitTo: { mode: "width", value: width } });
+  const png = Buffer.from(resvg.render().asPng());
   PNG_CACHE.set(cacheKey, png);
   return png;
 }

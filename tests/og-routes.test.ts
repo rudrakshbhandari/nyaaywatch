@@ -36,9 +36,9 @@ describe("share cards", () => {
 
   afterAll(async () => { await context.pool.end(); });
 
-  async function card(path: string, square = false) {
+  async function card(path: string, square = false, target = app) {
     vi.mocked(satori).mockClear();
-    const { body } = await request(app).get(path)
+    const { body } = await request(target).get(path)
       .expect(200)
       .expect("Content-Type", /image\/png/)
       .expect("Cache-Control", "public, max-age=3600, stale-while-revalidate=86400");
@@ -78,6 +78,18 @@ describe("share cards", () => {
     expect(district).toContain("Ludhiana");
     expect(district).toContain("N/A");
     await request(app).get("/og/state/unknown/district/kangra.png").expect(404);
+  });
+
+  it("uses only published lower-court snapshots when the Supreme Court is absent", async () => {
+    const { config, service } = context;
+    const fallback = createTestApp(config, service, { HP: service, PB: undefined });
+    const path = "/og/national.png";
+    expect(await card(path, false, fallback)).toContain("1 STATES & UNION TERRITORIES PUBLISHED");
+    await request(fallback).get(path).expect(200);
+    expect(satori).toHaveBeenCalledOnce();
+
+    vi.spyOn(service, "getPublishedSnapshot").mockResolvedValueOnce(null);
+    await request(fallback).get(path).expect(404);
   });
 
   it("identifies the court tier and does not turn missing filings into a zero rate", async () => {
