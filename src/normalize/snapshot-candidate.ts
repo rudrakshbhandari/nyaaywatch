@@ -370,26 +370,24 @@ function catchUpClearancesMetric(
   };
 }
 
-function buildBacklogConcentration(backlogCases: number[], totalPendingCases: number) {
-  const sorted = [...backlogCases].sort((left, right) => right - left);
-  return {
-    topFiveDistrictsShare: percentage(sumTop(sorted, 5), totalPendingCases),
-    topTenDistrictsShare: percentage(sumTop(sorted, 10), totalPendingCases),
-  };
-}
-
 function buildBacklogConcentrationMetric(
-  backlogCases: number[],
+  descendingBacklogs: number[],
   totalPendingCases: number,
 ): BacklogConcentrationMetric {
   if (totalPendingCases <= 0) {
     return { state: "missing", reason: "not-applicable" };
   }
-  if (backlogCases.length === 0) {
+  if (descendingBacklogs.length === 0) {
     return { state: "missing", reason: "incomplete-breakdown" };
   }
 
-  return { state: "ok", value: buildBacklogConcentration(backlogCases, totalPendingCases) };
+  return {
+    state: "ok",
+    value: {
+      topFiveDistrictsShare: percentage(sumTop(descendingBacklogs, 5), totalPendingCases),
+      topTenDistrictsShare: percentage(sumTop(descendingBacklogs, 10), totalPendingCases),
+    },
+  };
 }
 
 function sumTop(values: number[], limit: number) {

@@ -114,21 +114,9 @@ function buildChronologicalCaptureHistory(
   return [...byKey.values()].sort((left, right) => left.referenceDateAt.localeCompare(right.referenceDateAt));
 }
 
-// `instituted in last month` / `disposal in last month` are accumulators on the
-// NJDG dashboard that reset at each calendar-month boundary. When we observe a
-// drop between consecutive captures across an IST month boundary, the earlier
-// capture holds the last-known
-// pre-reset totals for its calendar month. Those become that month's finalized
-// values. Months without an observed reset (the currently-accumulating month,
-// or months where we lack before/after captures) are intentionally omitted —
-// they are not yet comparable.
-export function buildMonthlyFinalized(
-  previousSnapshots: SupremeCourtPublishedSnapshot[],
-  extracted: ExtractedSupremeCourtSnapshot,
-): SupremeCourtMonthlyFinalized[] {
-  return finalizeMonths(buildChronologicalCaptureHistory(previousSnapshots, extracted));
-}
-
+// NJDG resets monthly accumulators at the IST month boundary. Use the last
+// pre-reset totals only when filings drop across that boundary. Omit months
+// without an observed reset, including the month still accumulating.
 function finalizeMonths(points: SupremeCourtTrendPoint[]): SupremeCourtMonthlyFinalized[] {
   const finalized: SupremeCourtMonthlyFinalized[] = [];
   const seenMonths = new Set<string>();

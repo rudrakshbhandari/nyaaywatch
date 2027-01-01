@@ -32,10 +32,6 @@ export interface ExtractedSupremeCourtSnapshot {
   disposedCurrentYear: SupremeCourtMetricBreakdown;
 }
 
-export function extractSupremeCourtSourceSnapshotAt(_html: string): string | null {
-  return null;
-}
-
 export function extractSupremeCourtCaptureBundle(bundle: SupremeCourtCaptureBundle): ExtractedSupremeCourtSnapshot {
   const parsedBundle = SupremeCourtCaptureBundleSchema.parse(bundle);
   const html = parsedBundle.homePage.html;
@@ -93,7 +89,7 @@ export function extractSupremeCourtCaptureBundle(bundle: SupremeCourtCaptureBund
     courtName: parsedBundle.courtName,
     sourceName: parsedBundle.sourceName,
     sourceAttribution: parsedBundle.sourceAttribution,
-    sourceSnapshotAt: extractSupremeCourtSourceSnapshotAt(html),
+    sourceSnapshotAt: null, // The dashboard provides no reliable snapshot timestamp.
     pendingCivil: {
       totalCases: displayedCivil + scrutinyCivil,
       registeredCases: registeredValues[0] ?? 0,
