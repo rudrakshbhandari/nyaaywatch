@@ -251,7 +251,7 @@ describe("PublishedSnapshotService", () => {
     expect(archive.total).toBe(2);
     expect(archive.snapshots[0]?.snapshot.referenceDateAt).toBe("2026-03-31T00:00:00.000Z");
     expect(archiveSecondPage.snapshots[0]?.snapshot.referenceDateAt).toBe("2026-04-10T00:00:00.000Z");
-    expect(archivePastEnd.snapshots).toEqual([]);
+    expect(archivePastEnd).toMatchObject({ snapshots: [], total: 2 });
     expect(statewideCsv).toContain("snapshot_date,source_snapshot_at,reference_date_kind,published_at,methodology_version");
     expect(statewideCsv).toContain("summary");
     expect(districtCsv).toContain("2026-03-31T00:00:00.000Z");
