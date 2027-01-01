@@ -1,20 +1,11 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { PublicCacheInvalidationService } from "../src/services/public-cache-invalidation.js";
-import { createTestContext } from "./helpers.js";
+import { createVerificationContext } from "./fixtures/verification.js";
 
 describe("PublishedHighCourtSnapshotService", () => {
-  const pools: Array<{ end: () => Promise<void> }> = [];
-
-  afterEach(async () => {
-    while (pools.length > 0) {
-      await pools.pop()?.end();
-    }
-  });
-
   it("keeps a committed replay published when the cache purge fails", async () => {
-    const { pool, highCourtServices } = await createTestContext();
-    pools.push(pool);
+    const { highCourtServices } = await createVerificationContext();
     const service = highCourtServices.HPHC!;
     const captured = await service.captureRun();
     await service.publishRun(captured.run.id);
@@ -32,8 +23,7 @@ describe("PublishedHighCourtSnapshotService", () => {
   });
 
   it("captures a High Court run, stores a candidate, and publishes it with the explicit captured_at fallback", async () => {
-    const { pool, highCourtServices } = await createTestContext();
-    pools.push(pool);
+    const { highCourtServices } = await createVerificationContext();
     const service = highCourtServices.HPHC!;
 
     const captured = await service.captureRun("High Court fixture capture");
@@ -65,8 +55,7 @@ describe("PublishedHighCourtSnapshotService", () => {
   });
 
   it("replays a published High Court run from stored evidence and supports rollback", async () => {
-    const { pool, highCourtServices } = await createTestContext();
-    pools.push(pool);
+    const { highCourtServices } = await createVerificationContext();
     const service = highCourtServices.HPHC!;
 
     const captured = await service.captureRun("Initial High Court capture");
