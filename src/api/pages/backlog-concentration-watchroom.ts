@@ -242,8 +242,8 @@ function renderGeographyTable(entries: RankedGeographyEntry[]): string {
       <td class="num">${entry.snapshot.stats.pendingCases.toLocaleString("en-IN")}</td>
       <td class="num">${formatPercent(concentration.topFiveDistrictsShare)}</td>
       <td class="num">${formatPercent(concentration.topTenDistrictsShare)}</td>
-      <td>${topDistrict ? `<a href="${routes.district(topDistrict.districtId)}">${escapeHtml(topDistrict.districtName)}</a>` : "N/A"}</td>
-      <td class="num">${topDistrict ? formatPercent(districtShare(topDistrict, entry.snapshot.stats.pendingCases)) : "N/A"}</td>
+      <td><a href="${routes.district(topDistrict.districtId)}">${escapeHtml(topDistrict.districtName)}</a></td>
+      <td class="num">${formatPercent(districtShare(topDistrict, entry.snapshot.stats.pendingCases))}</td>
       <td><a href="${routes.stateEvidencePack}">Evidence JSON</a></td>
     </tr>`;
   }).join("");

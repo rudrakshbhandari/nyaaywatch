@@ -28,8 +28,7 @@ import { INVESTIGATION_WORKFLOW_CSS, renderInvestigationWorkflow } from "./inves
 /**
  * /districts/:id — district evidence page. Pairs the headline stats with the
  * published history of the same district, citation metadata, and caveats so
- * the page stands on its own as a citeable unit. Every number here is also
- * available on the district CSV export linked in the sidebar.
+ * the page can be cited on its own.
  */
 export function renderDistrictPage(
   snapshot: PublishedSnapshot["snapshot"],
@@ -41,12 +40,12 @@ export function renderDistrictPage(
     (point) =>
       point.snapshotDate === snapshot.referenceDateAt && point.publishedAt === snapshot.publishedAt,
   );
-  const currentPoint = currentIndex >= 0 ? history[currentIndex] : history[history.length - 1] ?? null;
+  const currentPoint = history[currentIndex];
   const previousPoint = currentIndex > 0 ? history[currentIndex - 1] : null;
-  const backlogDelta = currentPoint && previousPoint ? currentPoint.backlogCases - previousPoint.backlogCases : null;
+  const backlogDelta = previousPoint ? currentPoint.backlogCases - previousPoint.backlogCases : null;
   const disposalDelta =
-    currentPoint && previousPoint ? roundDelta(currentPoint.disposalRate - previousPoint.disposalRate) : null;
-  const rankDelta = currentPoint && previousPoint ? previousPoint.rank - currentPoint.rank : null;
+    previousPoint ? roundDelta(currentPoint.disposalRate - previousPoint.disposalRate) : null;
+  const rankDelta = previousPoint ? previousPoint.rank - currentPoint.rank : null;
 
   const typicalWaitMonths = Math.round(district.medianAgeDays / 30);
   const monthlyActivity = monthlyActivityInputs(district);

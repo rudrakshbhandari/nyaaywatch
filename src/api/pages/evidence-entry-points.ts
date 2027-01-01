@@ -5,7 +5,6 @@ export interface EvidenceEntryPoint {
   body: string;
   href: string;
   cta: string;
-  codeLabel?: string;
   citationText?: string;
 }
 
@@ -31,10 +30,6 @@ export function renderEvidenceEntryPoints(options: EvidenceEntryPointsOptions): 
 }
 
 function renderEvidenceEntryPoint(entry: EvidenceEntryPoint): string {
-  const codeLabel = entry.codeLabel ?? entry.href;
-  const code = codeLabel
-    ? `<code class="evidence-entry-points__code">${escapeHtml(codeLabel)}</code>`
-    : "";
   const citation = entry.citationText
     ? `<div class="evidence-entry-points__citation">
         <p>Citation text</p>
@@ -46,7 +41,7 @@ function renderEvidenceEntryPoint(entry: EvidenceEntryPoint): string {
     <article class="evidence-entry-point">
       <h3>${escapeHtml(entry.title)}</h3>
       <p>${escapeHtml(entry.body)}</p>
-      ${code}
+      <code class="evidence-entry-points__code">${escapeHtml(entry.href)}</code>
       ${citation}
       <a class="btn btn--ghost btn--small" href="${escapeHtml(entry.href)}">${escapeHtml(entry.cta)}</a>
     </article>

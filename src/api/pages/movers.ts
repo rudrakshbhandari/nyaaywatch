@@ -19,12 +19,12 @@ export function renderMoversPage(result: DistrictMoversResult, context: PublicPa
     .sort((a, b) => b.backlogDelta - a.backlogDelta)
     .slice(0, 10);
 
-  const fastestImproving = [...result.movers]
+  const fastestImproving = result.movers
     .filter((m) => m.backlogDelta < 0)
     .sort((a, b) => a.backlogDelta - b.backlogDelta)
     .slice(0, 10);
 
-  const biggestRankRises = [...result.movers]
+  const biggestRankRises = result.movers
     .filter((m) => m.rankDelta > 0)
     .sort((a, b) => b.rankDelta - a.rankDelta)
     .slice(0, 10);

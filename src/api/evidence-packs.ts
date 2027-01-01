@@ -95,7 +95,7 @@ export function buildStateEvidencePack(snapshot: PublishedSnapshot, context: Pub
   const highestBacklog = [...snapshot.districts].sort((left, right) => right.backlogCases - left.backlogCases)[0];
   const slowestClearance = findSlowestClearance(snapshot.districts);
   const comparison =
-    highestBacklog && slowestClearance && highestBacklog.districtId !== slowestClearance.districtId
+    slowestClearance && highestBacklog.districtId !== slowestClearance.districtId
       ? {
           label: `${highestBacklog.districtName} vs ${slowestClearance.districtName}`,
           url: `${SITE_ORIGIN}${context.routes.compare(highestBacklog.districtId, slowestClearance.districtId)}`,
