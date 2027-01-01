@@ -85,11 +85,6 @@ describe("runMigrations", () => {
       returns: DataType.integer,
       implementation: () => 0,
     });
-    db.public.registerFunction({
-      name: "version",
-      returns: DataType.text,
-      implementation: () => "pg-mem",
-    });
 
     const adapter = db.adapters.createPg();
     const pool = new adapter.Pool();
@@ -130,35 +125,14 @@ describe("runMigrations", () => {
       const executed = await runMigrations(pool);
       expect(executed).toContain("002_scope_identity.sql");
 
-      await expect(
-        pool.query("SELECT state_code, scope_type, scope_code FROM runs ORDER BY id"),
-      ).resolves.toMatchObject({
-        rows: [
+      for (const table of ["runs", "published_snapshots", "publication_history"]) {
+        const { rows } = await pool.query(`SELECT state_code, scope_type, scope_code FROM ${table} ORDER BY id`);
+        expect(rows, table).toEqual([
           { state_code: "HPHC", scope_type: "high_court", scope_code: "HPHC" },
           { state_code: "HP", scope_type: "lower_court_state", scope_code: "HP" },
           { state_code: "SCI", scope_type: "supreme_court", scope_code: "SCI" },
-        ],
-      });
-
-      await expect(
-        pool.query("SELECT state_code, scope_type, scope_code FROM published_snapshots ORDER BY id"),
-      ).resolves.toMatchObject({
-        rows: [
-          { state_code: "HPHC", scope_type: "high_court", scope_code: "HPHC" },
-          { state_code: "HP", scope_type: "lower_court_state", scope_code: "HP" },
-          { state_code: "SCI", scope_type: "supreme_court", scope_code: "SCI" },
-        ],
-      });
-
-      await expect(
-        pool.query("SELECT state_code, scope_type, scope_code FROM publication_history ORDER BY id"),
-      ).resolves.toMatchObject({
-        rows: [
-          { state_code: "HPHC", scope_type: "high_court", scope_code: "HPHC" },
-          { state_code: "HP", scope_type: "lower_court_state", scope_code: "HP" },
-          { state_code: "SCI", scope_type: "supreme_court", scope_code: "SCI" },
-        ],
-      });
+        ]);
+      }
     } finally {
       await pool.end();
     }

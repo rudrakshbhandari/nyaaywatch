@@ -12,11 +12,6 @@ export async function createMemoryPool() {
     returns: DataType.integer,
     implementation: () => 0,
   });
-  db.public.registerFunction({
-    name: "version",
-    returns: DataType.text,
-    implementation: () => "pg-mem",
-  });
 
   db.public.registerFunction({
     name: "pg_advisory_xact_lock",
