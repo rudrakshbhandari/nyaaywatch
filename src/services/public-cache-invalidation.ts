@@ -18,30 +18,25 @@ export type PublicCacheInvalidationConfig = Pick<
 export class PublicCacheInvalidationService {
   constructor(private readonly config: PublicCacheInvalidationConfig) {}
 
-  isConfigured() {
-    return Boolean(this.config.CLOUDFLARE_API_TOKEN && this.resolvePublicBaseUrl());
-  }
-
   async invalidatePublishedData(stateCode: SupportedStateCode, districtIds: string[]) {
-    await this.purgeUrls(`state:${stateCode}`, () => this.buildPublicDataUrls(stateCode, districtIds));
+    await this.purgeUrls(`state:${stateCode}`, (baseUrl) => this.buildPublicDataUrls(baseUrl, stateCode, districtIds));
   }
 
   async invalidateHighCourtRoutes(profile: HighCourtProfile) {
-    await this.purgeUrls(`high_court:${profile.courtSlug}`, () => this.buildHighCourtUrls(profile));
+    await this.purgeUrls(`high_court:${profile.courtSlug}`, (baseUrl) => this.buildHighCourtUrls(baseUrl, profile));
   }
 
   async invalidateSupremeCourtRoutes() {
-    await this.purgeUrls("supreme_court", () => this.buildSupremeCourtUrls());
+    await this.purgeUrls("supreme_court", (baseUrl) => this.buildSupremeCourtUrls(baseUrl));
   }
 
   async invalidateExplicitUrls(urls: string[], scope: string) {
     await this.purgeUrls(scope, () => urls);
   }
 
-  private buildPublicDataUrls(stateCode: SupportedStateCode, districtIds: string[]) {
+  private buildPublicDataUrls(baseUrl: string, stateCode: SupportedStateCode, districtIds: string[]) {
     const profile = getStateProfile(stateCode);
     const routes = buildPublicStateRoutes(profile);
-    const baseUrl = this.requirePublicBaseUrl();
 
     return [
       routes.data,
@@ -51,8 +46,7 @@ export class PublicCacheInvalidationService {
     ].map((path) => new URL(path, baseUrl).toString());
   }
 
-  private buildHighCourtUrls(profile: HighCourtProfile) {
-    const baseUrl = this.requirePublicBaseUrl();
+  private buildHighCourtUrls(baseUrl: string, profile: HighCourtProfile) {
     const routes = buildPublicHighCourtRoutes(profile);
 
     return [routes.index, routes.home, routes.data, routes.methodology, routes.api, routes.statsApi, routes.trendsApi].map((path) =>
@@ -60,8 +54,7 @@ export class PublicCacheInvalidationService {
     );
   }
 
-  private buildSupremeCourtUrls() {
-    const baseUrl = this.requirePublicBaseUrl();
+  private buildSupremeCourtUrls(baseUrl: string) {
     const routes = buildPublicSupremeCourtRoutes();
 
     return [routes.home, routes.data, routes.methodology, routes.api, routes.statsApi, routes.trendsApi].map((path) =>
@@ -69,8 +62,9 @@ export class PublicCacheInvalidationService {
     );
   }
 
-  private async purgeUrls(scope: string, buildUrls: () => string[]) {
-    if (!this.isConfigured()) {
+  private async purgeUrls(scope: string, buildUrls: (baseUrl: string) => string[]) {
+    const baseUrl = this.config.CLOUDFLARE_API_TOKEN && this.resolvePublicBaseUrl();
+    if (!baseUrl) {
       logInfo("public_cache_invalidation_skipped", {
         scope,
         reason: "cloudflare_not_configured",
@@ -78,7 +72,7 @@ export class PublicCacheInvalidationService {
       return;
     }
 
-    const urls = buildUrls();
+    const urls = buildUrls(baseUrl);
     const zoneId = await this.resolveZoneId();
     const chunks = chunkUrls(urls, CLOUDFLARE_SINGLE_FILE_PURGE_MAX_OPERATIONS);
 
@@ -102,15 +96,6 @@ export class PublicCacheInvalidationService {
       urlCount: urls.length,
       purgeRequestCount: chunks.length,
     });
-  }
-
-  private requirePublicBaseUrl() {
-    const baseUrl = this.resolvePublicBaseUrl();
-    if (!baseUrl) {
-      throw new Error("PUBLIC_BASE_URL or CANONICAL_HOST is required for cache invalidation.");
-    }
-
-    return baseUrl;
   }
 
   private resolvePublicBaseUrl() {
