@@ -290,9 +290,8 @@ async function fetchLatestSuccessfulRun(
 }
 
 async function fetchOperatorRunHistoryWithRetry(url: string, operatorToken: string): Promise<Response> {
-  let lastError: unknown;
-
-  for (let attempt = 0; attempt <= OPERATOR_RUN_FETCH_RETRY_DELAYS_MS.length; attempt += 1) {
+  for (let attempt = 0; ; attempt += 1) {
+    const delayMs = OPERATOR_RUN_FETCH_RETRY_DELAYS_MS[attempt];
     try {
       const response = await fetch(url, {
         headers: {
@@ -301,25 +300,17 @@ async function fetchOperatorRunHistoryWithRetry(url: string, operatorToken: stri
         },
         signal: AbortSignal.timeout(OPERATOR_RUN_FETCH_TIMEOUT_MS),
       });
-      if (response.ok || !TRANSIENT_HTTP_STATUSES.has(response.status)) {
+      if (response.ok || !TRANSIENT_HTTP_STATUSES.has(response.status) || delayMs === undefined) {
         return response;
       }
-      if (attempt === OPERATOR_RUN_FETCH_RETRY_DELAYS_MS.length) {
-        return response;
-      }
-      lastError = new Error(`Transient HTTP ${response.status}`);
     } catch (error) {
-      lastError = error;
+      if (delayMs === undefined) {
+        const message = error instanceof Error ? error.message : String(error);
+        throw new Error(`Failed to fetch ${url} after transient retries: ${message}`);
+      }
     }
-
-    const delayMs = OPERATOR_RUN_FETCH_RETRY_DELAYS_MS[attempt];
-    if (delayMs !== undefined) {
-      await sleep(delayMs);
-    }
+    await sleep(delayMs);
   }
-
-  const message = lastError instanceof Error ? lastError.message : String(lastError);
-  throw new Error(`Failed to fetch ${url} after transient retries: ${message}`);
 }
 
 function formatTargetIdentifier(target: Pick<PublicAlphaOpsTargetSummary, "tier" | "identifier">) {
