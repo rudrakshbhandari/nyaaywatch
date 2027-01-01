@@ -23,8 +23,7 @@ const OUTPUT = resolve(
   'src/api/home/india-geography.ts',
 );
 
-// Map source `st_nm` → our SupportedStateCode (plus UT placeholders we draw
-// for shape completeness). J&K and Ladakh are separate features post-2019,
+// Map source names to shape IDs. J&K and Ladakh are separate features post-2019,
 // and both contain India-claimed territory currently administered by Pakistan
 // (PoK, Gilgit-Baltistan) or China (Aksai Chin).
 const NAME_TO_CODE = {
@@ -58,7 +57,7 @@ const NAME_TO_CODE = {
   'Uttar Pradesh': 'UP',
   'Uttarakhand': 'UK',
   'West Bengal': 'WB',
-  // UTs drawn for shape completeness (not interactive):
+  // The renderer links these UT shapes to profiles, including two shapes for DNHDD.
   'Delhi': 'DL_UT',
   'Chandigarh': 'CH_UT',
   'Puducherry': 'PY_UT',
