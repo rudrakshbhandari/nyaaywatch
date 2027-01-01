@@ -37,6 +37,16 @@ describe("HTTP routes", () => {
       .expect(status, { error: message });
   });
 
+  it("preserves archive validation order when the default service is missing", async () => {
+    const context = await createTestContext();
+    pools.push(context.pool);
+    const app = createTestApp(context.config, context.service, {});
+
+    await request(app).get("/v1/archive?limit=0").expect(400);
+    await request(app).get("/v1/archive").expect(500, { error: "Unexpected error" });
+    await request(app).get("/v1/states/himachal/archive?limit=0").expect(404, { error: "Lower-court geography not found." });
+  });
+
   it("serves the public API and HTML from the latest published snapshot", async () => {
     const context = await createTestContext();
     pools.push(context.pool);

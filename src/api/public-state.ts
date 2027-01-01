@@ -104,19 +104,19 @@ export function buildPublicStateRoutes(profile: NjdgStateProfile, scope: "nation
 
   return {
     home,
-    districts: htmlBase ? `${htmlBase}/districts` : "/districts",
-    district: (districtId) => `${htmlBase ? `${htmlBase}/districts` : "/districts"}/${districtId}`,
+    districts: `${htmlBase}/districts`,
+    district: (districtId) => `${htmlBase}/districts/${districtId}`,
     compare: (leftDistrictId, rightDistrictId) =>
-      `${htmlBase ? `${htmlBase}/compare` : "/compare"}/${leftDistrictId}-vs-${rightDistrictId}`,
-    movers: htmlBase ? `${htmlBase}/movers` : "/movers",
-    data: htmlBase ? `${htmlBase}/data` : "/data",
-    stateEvidencePack: htmlBase ? `${htmlBase}/data/evidence/state.json` : "/data/evidence/state.json",
-    districtsCsv: htmlBase ? `${htmlBase}/data/districts.csv` : "/data/districts.csv",
+      `${htmlBase}/compare/${leftDistrictId}-vs-${rightDistrictId}`,
+    movers: `${htmlBase}/movers`,
+    data: `${htmlBase}/data`,
+    stateEvidencePack: `${htmlBase}/data/evidence/state.json`,
+    districtsCsv: `${htmlBase}/data/districts.csv`,
     districtCsv: (districtId) =>
-      `${htmlBase ? `${htmlBase}/data/districts` : "/data/districts"}/${districtId}.csv`,
+      `${htmlBase}/data/districts/${districtId}.csv`,
     districtEvidencePack: (districtId) =>
-      `${htmlBase ? `${htmlBase}/data/evidence/districts` : "/data/evidence/districts"}/${districtId}.json`,
-    methodology: htmlBase ? `${htmlBase}/methodology` : "/methodology",
+      `${htmlBase}/data/evidence/districts/${districtId}.json`,
+    methodology: `${htmlBase}/methodology`,
     api: htmlBase ? `${htmlBase}/api` : scope === "national" ? "/api" : "/states/himachal/api",
     statsApi: apiBase.stats,
     districtsApi: apiBase.districts,
