@@ -142,25 +142,14 @@ export class PublishedSnapshotService {
   }
 
   async getDistrictDetail(districtId: string): Promise<DistrictDetail | null> {
-    const record = await this.getPublishedSnapshot();
-    if (!record) {
-      return null;
-    }
-
-    const district = record.payload.districts.find((item) => item.districtId === districtId);
-    if (!district) {
-      return null;
-    }
+    const current = await this.getDistrict(districtId);
+    if (!current) return null;
 
     const history = (await this.loadHistoricalSnapshots())
       .map((snapshot) => buildDistrictHistoryPoint(snapshot, districtId))
       .filter((point): point is DistrictHistoryPoint => point !== null);
 
-    return {
-      snapshot: record.payload.snapshot,
-      district,
-      history,
-    };
+    return { ...current, history };
   }
 
   async getTrends(): Promise<{ snapshot: PublishedSnapshot["snapshot"]; trends: PublishedSnapshot["trends"] } | null> {
