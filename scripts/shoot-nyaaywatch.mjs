@@ -17,7 +17,6 @@ const context = await browser.newContext({
 const page = await context.newPage();
 
 const TOP_PADDING = 24;
-const BOTTOM_PADDING = 48;
 
 async function shoot(name, clip) {
   const pageSize = await page.evaluate(() => ({
@@ -77,7 +76,7 @@ async function nextHeadingY(afterY, fallbackHeight) {
   );
 }
 
-async function shootBetween(name, startY, endY, { bottomPadding = BOTTOM_PADDING } = {}) {
+async function shootBetween(name, startY, endY, bottomPadding) {
   const y = Math.max(0, startY - TOP_PADDING);
   await shoot(name, {
     x: 0,
@@ -90,18 +89,18 @@ async function shootBetween(name, startY, endY, { bottomPadding = BOTTOM_PADDING
 async function shootFromHeadingToNext(name, selector, text, { startOffset = -40, fallbackHeight = 1200 } = {}) {
   const startY = await pageYForText(selector, text, startOffset);
   const endY = await nextHeadingY(startY, fallbackHeight);
-  await shootBetween(name, startY, endY, { bottomPadding: 0 });
+  await shootBetween(name, startY, endY, 0);
 }
 
 async function shootBetweenText(
   name,
   startText,
   endText,
-  { selector = "h2", startOffset = -40, endOffset = -80, fallbackHeight = 1400 } = {},
+  { startOffset, fallbackHeight },
 ) {
-  const startY = await pageYForText(selector, startText, startOffset);
-  const endY = (await maybePageYForText(selector, endText, endOffset)) ?? startY + fallbackHeight;
-  await shootBetween(name, startY, Math.max(endY, startY + 500), { bottomPadding: 24 });
+  const startY = await pageYForText("h2", startText, startOffset);
+  const endY = (await maybePageYForText("h2", endText, -72)) ?? startY + fallbackHeight;
+  await shootBetween(name, startY, Math.max(endY, startY + 500), 24);
 }
 
 async function heroBottomY(fallbackHeight) {
@@ -120,13 +119,11 @@ await shoot("01-homepage-hero", { x: 0, y: 0, width: VIEWPORT_WIDTH, height: awa
 
 await shootBetweenText("02-high-courts-grid", "High Courts across India", "Lower courts show", {
   startOffset: -40,
-  endOffset: -72,
   fallbackHeight: 1600,
 });
 
 await shootBetweenText("03-pressure-map", "Where is delay piling up", "Methodology", {
   startOffset: -56,
-  endOffset: -72,
   fallbackHeight: 1550,
 });
 
