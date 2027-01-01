@@ -306,31 +306,10 @@ describe("high court profiles", () => {
   });
 
   it("resolves high court profiles by slug", () => {
-    expect(getHighCourtProfileBySlug("himachal")?.courtCode).toBe("HPHC");
+    for (const { courtSlug, courtCode } of listHighCourtProfiles()) {
+      expect(getHighCourtProfileBySlug(courtSlug)?.courtCode, courtSlug).toBe(courtCode);
+    }
     expect(getHighCourtProfileBySlug("HIMACHAL")?.courtCode).toBe("HPHC");
-    expect(getHighCourtProfileBySlug("delhi")?.courtCode).toBe("DLHC");
-    expect(getHighCourtProfileBySlug("jammu-kashmir-and-ladakh")?.courtCode).toBe("JKLHC");
-    expect(getHighCourtProfileBySlug("kerala")?.courtCode).toBe("KLHC");
-    expect(getHighCourtProfileBySlug("madras")?.courtCode).toBe("MDHC");
-    expect(getHighCourtProfileBySlug("uttar-pradesh")?.courtCode).toBe("UPHC");
-    expect(getHighCourtProfileBySlug("gujarat")?.courtCode).toBe("GJHC");
-    expect(getHighCourtProfileBySlug("madhya-pradesh")?.courtCode).toBe("MPHC");
-    expect(getHighCourtProfileBySlug("andhra-pradesh")?.courtCode).toBe("APHC");
-    expect(getHighCourtProfileBySlug("bihar")?.courtCode).toBe("BRHC");
-    expect(getHighCourtProfileBySlug("bombay")?.courtCode).toBe("BOHC");
-    expect(getHighCourtProfileBySlug("calcutta")?.courtCode).toBe("CLHC");
-    expect(getHighCourtProfileBySlug("gauhati")?.courtCode).toBe("GHHC");
-    expect(getHighCourtProfileBySlug("punjab-and-haryana")?.courtCode).toBe("PHHC");
-    expect(getHighCourtProfileBySlug("chhattisgarh")?.courtCode).toBe("CGHC");
-    expect(getHighCourtProfileBySlug("jharkhand")?.courtCode).toBe("JHHC");
-    expect(getHighCourtProfileBySlug("karnataka")?.courtCode).toBe("KAHC");
-    expect(getHighCourtProfileBySlug("manipur")?.courtCode).toBe("MNHC");
-    expect(getHighCourtProfileBySlug("meghalaya")?.courtCode).toBe("MLHC");
-    expect(getHighCourtProfileBySlug("odisha")?.courtCode).toBe("ODHC");
-    expect(getHighCourtProfileBySlug("sikkim")?.courtCode).toBe("SKHC");
-    expect(getHighCourtProfileBySlug("tripura")?.courtCode).toBe("TRHC");
-    expect(getHighCourtProfileBySlug("uttarakhand")?.courtCode).toBe("UKHC");
-    expect(getHighCourtProfileBySlug("telangana")?.courtCode).toBe("TSHC");
     expect(getHighCourtProfileBySlug("unknown")).toBeNull();
     expect(listHighCourtProfiles()).toHaveLength(25);
     expect(listPublicHighCourtProfiles().map((profile) => profile.courtSlug)).toEqual([
